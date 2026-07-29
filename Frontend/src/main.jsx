@@ -8,6 +8,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppLoader } from '@/components/shared/AppLoader'
 import { DataSeeder } from '@/components/DataSeeder'
+import { AuthSession } from '@/components/auth/AuthSession'
 import App from './App'
 import './index.css'
 
@@ -18,7 +19,9 @@ createRoot(document.getElementById('root')).render(
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>
             <DataSeeder>
-              <App />
+              <AuthSession>
+                <App />
+              </AuthSession>
               <Toaster richColors position="top-right" />
             </DataSeeder>
           </TooltipProvider>

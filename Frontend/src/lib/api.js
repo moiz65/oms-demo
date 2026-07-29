@@ -1,9 +1,21 @@
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
 
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+export function isUnauthorizedError(err) {
+  return err instanceof ApiError && err.status === 401
+}
+
 async function parseResponse(response) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(body.message || 'Request failed')
+    throw new ApiError(body.message || 'Request failed', response.status)
   }
   return body.data
 }
@@ -51,11 +63,13 @@ export async function createOrder(token, payload) {
   return data.order
 }
 
-export async function updateOrderStatusRequest(token, id, status) {
+export async function updateOrderStatusRequest(token, id, status, rejectionReason) {
+  const body = { status }
+  if (rejectionReason) body.rejectionReason = rejectionReason
   const data = await apiRequest(`/orders/${id}/status`, {
     method: 'PATCH',
     token,
-    body: { status },
+    body,
   })
   return data.order
 }
@@ -79,4 +93,208 @@ export async function deleteCustomerRequest(token, id) {
     method: 'DELETE',
     token,
   })
+}
+
+export async function fetchTrackingSettings(token) {
+  const data = await apiRequest('/settings/tracking', { token })
+  return data.settings
+}
+
+export async function updateTrackingSettings(token, payload) {
+  const data = await apiRequest('/settings/tracking', {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.settings
+}
+
+// Catalog
+export async function fetchCatalogProducts(token) {
+  const data = await apiRequest('/catalog/products', { token })
+  return data.products
+}
+
+export async function createProductRequest(token, payload) {
+  const data = await apiRequest('/catalog/products', { method: 'POST', token, body: payload })
+  return data.product
+}
+
+export async function updateProductRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/products/${id}`, { method: 'PATCH', token, body: payload })
+  return data.product
+}
+
+export async function deleteProductRequest(token, id) {
+  return apiRequest(`/catalog/products/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogCategories(token) {
+  const data = await apiRequest('/catalog/categories', { token })
+  return data.categories
+}
+
+export async function createCategoryRequest(token, payload) {
+  const data = await apiRequest('/catalog/categories', { method: 'POST', token, body: payload })
+  return data.category
+}
+
+export async function updateCategoryRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/categories/${id}`, { method: 'PATCH', token, body: payload })
+  return data.category
+}
+
+export async function deleteCategoryRequest(token, id) {
+  return apiRequest(`/catalog/categories/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogBrands(token) {
+  const data = await apiRequest('/catalog/brands', { token })
+  return data.brands
+}
+
+export async function fetchCatalogAddons(token) {
+  const data = await apiRequest('/catalog/addons', { token })
+  return data.addons
+}
+
+export async function createAddonRequest(token, payload) {
+  const data = await apiRequest('/catalog/addons', { method: 'POST', token, body: payload })
+  return data.addon
+}
+
+export async function updateAddonRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/addons/${id}`, { method: 'PATCH', token, body: payload })
+  return data.addon
+}
+
+export async function deleteAddonRequest(token, id) {
+  return apiRequest(`/catalog/addons/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogDrinks(token) {
+  const data = await apiRequest('/catalog/drinks', { token })
+  return data.drinks
+}
+
+export async function createDrinkRequest(token, payload) {
+  const data = await apiRequest('/catalog/drinks', { method: 'POST', token, body: payload })
+  return data.drink
+}
+
+export async function updateDrinkRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/drinks/${id}`, { method: 'PATCH', token, body: payload })
+  return data.drink
+}
+
+export async function deleteDrinkRequest(token, id) {
+  return apiRequest(`/catalog/drinks/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogCoupons(token) {
+  const data = await apiRequest('/catalog/coupons', { token })
+  return data.coupons
+}
+
+export async function createCouponRequest(token, payload) {
+  const data = await apiRequest('/catalog/coupons', { method: 'POST', token, body: payload })
+  return data.coupon
+}
+
+export async function updateCouponRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/coupons/${id}`, { method: 'PATCH', token, body: payload })
+  return data.coupon
+}
+
+export async function deleteCouponRequest(token, id) {
+  return apiRequest(`/catalog/coupons/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogDiscounts(token) {
+  const data = await apiRequest('/catalog/discounts', { token })
+  return data.discounts
+}
+
+export async function createDiscountRequest(token, payload) {
+  const data = await apiRequest('/catalog/discounts', { method: 'POST', token, body: payload })
+  return data.discount
+}
+
+export async function updateDiscountRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/discounts/${id}`, { method: 'PATCH', token, body: payload })
+  return data.discount
+}
+
+export async function deleteDiscountRequest(token, id) {
+  return apiRequest(`/catalog/discounts/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogOffers(token) {
+  const data = await apiRequest('/catalog/offers', { token })
+  return data.offers
+}
+
+export async function createOfferRequest(token, payload) {
+  const data = await apiRequest('/catalog/offers', { method: 'POST', token, body: payload })
+  return data.offer
+}
+
+export async function updateOfferRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/offers/${id}`, { method: 'PATCH', token, body: payload })
+  return data.offer
+}
+
+export async function deleteOfferRequest(token, id) {
+  return apiRequest(`/catalog/offers/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogDeals(token) {
+  const data = await apiRequest('/catalog/deals', { token })
+  return data.deals
+}
+
+export async function createDealRequest(token, payload) {
+  const data = await apiRequest('/catalog/deals', { method: 'POST', token, body: payload })
+  return data.deal
+}
+
+export async function updateDealRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/deals/${id}`, { method: 'PATCH', token, body: payload })
+  return data.deal
+}
+
+export async function deleteDealRequest(token, id) {
+  return apiRequest(`/catalog/deals/${id}`, { method: 'DELETE', token })
+}
+
+export async function uploadCatalogImage(token, file) {
+  const formData = new FormData()
+  formData.append('image', file)
+  const response = await fetch(`${API_BASE}/catalog/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(body.message || 'Upload failed')
+  return body.data.url
+}
+
+export async function generateCatalogImageRequest(token, { title, description, kind }) {
+  const data = await apiRequest('/catalog/generate-image', {
+    method: 'POST',
+    token,
+    body: { title, description, kind },
+  })
+  return data
+}
+
+export function resolveMediaUrl(path) {
+  if (!path) return ''
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path
+  }
+  if (path.startsWith('/uploads')) return path
+  if (path.length <= 4) return '' // emoji placeholder
+  return path.startsWith('/') ? path : `/${path}`
 }

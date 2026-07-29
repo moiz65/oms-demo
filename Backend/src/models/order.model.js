@@ -78,10 +78,17 @@ export async function insertOrder(connection, order, items) {
   }
 }
 
-export async function updateOrderStatusRecord(id, status) {
+export async function updateOrderStatusRecord(id, status, rejectionReason = null) {
+  const storeReason = ['rejected', 'cancelled'].includes(status)
   await pool.query(
-    'UPDATE orders SET status = :status WHERE id = :id',
-    { id, status }
+    `UPDATE orders
+     SET status = :status, rejection_reason = :rejectionReason
+     WHERE id = :id`,
+    {
+      id,
+      status,
+      rejectionReason: storeReason ? rejectionReason?.trim() || null : null,
+    }
   )
   return findOrderById(id)
 }

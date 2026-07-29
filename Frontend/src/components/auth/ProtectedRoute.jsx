@@ -2,10 +2,10 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useAppSelector } from '@/store/hooks'
 
 export function ProtectedRoute({ children }) {
-  const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated)
+  const { isAuthenticated, token } = useAppSelector((s) => s.auth)
   const location = useLocation()
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !token) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 
@@ -13,9 +13,9 @@ export function ProtectedRoute({ children }) {
 }
 
 export function GuestRoute({ children }) {
-  const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated)
+  const { isAuthenticated, token } = useAppSelector((s) => s.auth)
 
-  if (isAuthenticated) {
+  if (isAuthenticated && token) {
     return <Navigate to="/" replace />
   }
 

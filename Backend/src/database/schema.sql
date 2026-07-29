@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS orders (
   status         ENUM('pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
   total          DECIMAL(12,2) NOT NULL DEFAULT 0,
   notes          TEXT          NULL,
+  rejection_reason TEXT        NULL,
   source         VARCHAR(50)   NOT NULL DEFAULT 'admin',
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -71,4 +72,232 @@ CREATE TABLE IF NOT EXISTS order_items (
   CONSTRAINT fk_order_items_order
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   INDEX idx_order_items_order (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tracking_settings (
+  id                    VARCHAR(36)   NOT NULL PRIMARY KEY,
+  restaurant_name       VARCHAR(120)  NOT NULL,
+  phone                 VARCHAR(30)   NULL,
+  support_email         VARCHAR(255)  NULL,
+  address               TEXT          NULL,
+  logo_url              VARCHAR(500)  NULL,
+  help_text             TEXT          NULL,
+  poll_interval_seconds INT           NOT NULL DEFAULT 20,
+  show_rejection_reason TINYINT(1)    NOT NULL DEFAULT 1,
+  status_messages       JSON          NOT NULL,
+  updated_at            DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS categories (
+  id            VARCHAR(36)  NOT NULL PRIMARY KEY,
+  name          VARCHAR(120) NOT NULL,
+  slug          VARCHAR(160) NOT NULL UNIQUE,
+  image         VARCHAR(500) NULL,
+  sort_order    INT          NOT NULL DEFAULT 0,
+  is_visible    TINYINT(1)   NOT NULL DEFAULT 1,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_categories_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS brands (
+  id            VARCHAR(36)  NOT NULL PRIMARY KEY,
+  name          VARCHAR(120) NOT NULL,
+  logo          VARCHAR(32)  NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_brands_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS products (
+  id                VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name              VARCHAR(255)  NOT NULL,
+  category_id       VARCHAR(36)   NULL,
+  brand_id          VARCHAR(36)   NULL,
+  price             DECIMAL(12,2) NOT NULL DEFAULT 0,
+  discounted_price  DECIMAL(12,2) NULL,
+  stock             INT           NOT NULL DEFAULT 0,
+  status            ENUM('active', 'inactive', 'out_of_stock') NOT NULL DEFAULT 'active',
+  image             VARCHAR(500)  NULL,
+  description       TEXT          NULL,
+  tag               VARCHAR(60)   NULL,
+  rating            DECIMAL(2,1)  NOT NULL DEFAULT 4.5,
+  is_featured       TINYINT(1)    NOT NULL DEFAULT 0,
+  sort_order        INT           NOT NULL DEFAULT 0,
+  sales             INT           NOT NULL DEFAULT 0,
+  created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
+  CONSTRAINT fk_products_brand FOREIGN KEY (brand_id) REFERENCES brands(id) ON DELETE SET NULL,
+  INDEX idx_products_name (name),
+  INDEX idx_products_status (status),
+  INDEX idx_products_featured (is_featured)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS addons (
+  id            VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name          VARCHAR(120)  NOT NULL,
+  price         DECIMAL(12,2) NOT NULL DEFAULT 0,
+  status        ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_addons_status (status),
+  INDEX idx_addons_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS drinks (
+  id            VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name          VARCHAR(120)  NOT NULL,
+  description   TEXT          NULL,
+  price         DECIMAL(12,2) NOT NULL DEFAULT 0,
+  stock         INT           NOT NULL DEFAULT -1,
+  image         VARCHAR(255)  NULL,
+  status        ENUM('active', 'inactive', 'out_of_stock') NOT NULL DEFAULT 'active',
+  sort_order    INT           NOT NULL DEFAULT 0,
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_drinks_status (status),
+  INDEX idx_drinks_sort (sort_order),
+  INDEX idx_drinks_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_addons (
+  product_id    VARCHAR(36) NOT NULL,
+  addon_id      VARCHAR(36) NOT NULL,
+  PRIMARY KEY (product_id, addon_id),
+  CONSTRAINT fk_product_addons_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  CONSTRAINT fk_product_addons_addon FOREIGN KEY (addon_id) REFERENCES addons(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id             VARCHAR(36)  NOT NULL PRIMARY KEY,
+  product_id     VARCHAR(36)  NULL,
+  customer_name  VARCHAR(120) NOT NULL,
+  rating         TINYINT      NOT NULL DEFAULT 5,
+  comment        TEXT         NULL,
+  status         ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reviews_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+  INDEX idx_reviews_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS coupons (
+  id          VARCHAR(36)   NOT NULL PRIMARY KEY,
+  code        VARCHAR(60)   NOT NULL UNIQUE,
+  type        ENUM('percentage', 'fixed') NOT NULL DEFAULT 'percentage',
+  value       DECIMAL(12,2) NOT NULL DEFAULT 0,
+  min_order   DECIMAL(12,2) NOT NULL DEFAULT 0,
+  max_uses    INT           NOT NULL DEFAULT 0,
+  used_count  INT           NOT NULL DEFAULT 0,
+  expiry      DATETIME      NULL,
+  active      TINYINT(1)    NOT NULL DEFAULT 1,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS discounts (
+  id          VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name        VARCHAR(120)  NOT NULL,
+  type        ENUM('percentage', 'fixed') NOT NULL DEFAULT 'percentage',
+  value       DECIMAL(12,2) NOT NULL DEFAULT 0,
+  category    VARCHAR(120)  NULL,
+  active      TINYINT(1)    NOT NULL DEFAULT 1,
+  start_date  DATETIME      NULL,
+  end_date    DATETIME      NULL,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS offers (
+  id          VARCHAR(36)  NOT NULL PRIMARY KEY,
+  title       VARCHAR(180) NOT NULL,
+  type        VARCHAR(60)  NOT NULL DEFAULT 'bundle',
+  conditions  TEXT         NULL,
+  active      TINYINT(1)   NOT NULL DEFAULT 1,
+  start_date  DATETIME     NULL,
+  end_date    DATETIME     NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS deals (
+  id              VARCHAR(36)  NOT NULL PRIMARY KEY,
+  title           VARCHAR(180) NOT NULL,
+  description     TEXT         NULL,
+  badge_text      VARCHAR(80)  NULL,
+  image           VARCHAR(255) NULL,
+  price           DECIMAL(12,2) NOT NULL DEFAULT 0,
+  original_price  DECIMAL(12,2) NULL,
+  coupon_id       VARCHAR(36)  NULL,
+  discount_id     VARCHAR(36)  NULL,
+  offer_id        VARCHAR(36)  NULL,
+  start_at        DATETIME     NULL,
+  end_at          DATETIME     NULL,
+  days_of_week    JSON         NULL,
+  daily_start_time TIME        NULL,
+  daily_end_time   TIME        NULL,
+  show_countdown  TINYINT(1)   NOT NULL DEFAULT 1,
+  active          TINYINT(1)   NOT NULL DEFAULT 1,
+  sort_order      INT          NOT NULL DEFAULT 0,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_deals_coupon FOREIGN KEY (coupon_id) REFERENCES coupons(id) ON DELETE SET NULL,
+  CONSTRAINT fk_deals_discount FOREIGN KEY (discount_id) REFERENCES discounts(id) ON DELETE SET NULL,
+  CONSTRAINT fk_deals_offer FOREIGN KEY (offer_id) REFERENCES offers(id) ON DELETE SET NULL,
+  INDEX idx_deals_active_schedule (active, start_at, end_at),
+  INDEX idx_deals_sort (sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS deal_items (
+  id          VARCHAR(36)   NOT NULL PRIMARY KEY,
+  deal_id     VARCHAR(36)   NOT NULL,
+  item_type   ENUM('product', 'drink', 'addon') NOT NULL DEFAULT 'product',
+  product_id  VARCHAR(36)   NULL,
+  drink_id    VARCHAR(36)   NULL,
+  addon_id    VARCHAR(36)   NULL,
+  name        VARCHAR(255)  NOT NULL,
+  qty         INT           NOT NULL DEFAULT 1,
+  unit_price  DECIMAL(12,2) NOT NULL DEFAULT 0,
+  sort_order  INT           NOT NULL DEFAULT 0,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_deal_items_deal FOREIGN KEY (deal_id) REFERENCES deals(id) ON DELETE CASCADE,
+  CONSTRAINT fk_deal_items_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL,
+  CONSTRAINT fk_deal_items_drink FOREIGN KEY (drink_id) REFERENCES drinks(id) ON DELETE SET NULL,
+  CONSTRAINT fk_deal_items_addon FOREIGN KEY (addon_id) REFERENCES addons(id) ON DELETE SET NULL,
+  INDEX idx_deal_items_deal (deal_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payment_gateways (
+  id          VARCHAR(36)  NOT NULL PRIMARY KEY,
+  name        VARCHAR(120) NOT NULL,
+  description TEXT         NULL,
+  icon        VARCHAR(32)  NULL,
+  enabled     TINYINT(1)   NOT NULL DEFAULT 1,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shipping_methods (
+  id             VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name           VARCHAR(120)  NOT NULL,
+  description    TEXT          NULL,
+  price          DECIMAL(12,2) NOT NULL DEFAULT 0,
+  estimated_time VARCHAR(60)   NULL,
+  enabled        TINYINT(1)    NOT NULL DEFAULT 1,
+  created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS abandoned_carts (
+  id             VARCHAR(36)   NOT NULL PRIMARY KEY,
+  customer_id    VARCHAR(36)   NULL,
+  customer_name  VARCHAR(120)  NOT NULL,
+  email          VARCHAR(255)  NULL,
+  items          JSON          NOT NULL,
+  value          DECIMAL(12,2) NOT NULL DEFAULT 0,
+  abandoned_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  recovered      TINYINT(1)    NOT NULL DEFAULT 0,
+  created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_carts_recovered (recovered)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

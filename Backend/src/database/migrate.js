@@ -18,6 +18,36 @@ async function migrate() {
     for (const statement of statements) {
       await connection.query(statement)
     }
+
+    const migrationsDir = path.join(__dirname, 'migrations')
+    if (fs.existsSync(migrationsDir)) {
+      const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()
+      for (const file of files) {
+        const migrationSql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
+        const migrationStatements = migrationSql
+          .split(';')
+          .map((s) => s.trim())
+          .filter(Boolean)
+        for (const statement of migrationStatements) {
+          try {
+            await connection.query(statement)
+          } catch (err) {
+            if (
+              err.code === 'ER_DUP_FIELDNAME' ||
+              err.code === 'ER_TABLE_EXISTS_ERROR' ||
+              err.code === 'ER_DUP_KEYNAME' ||
+              err.code === 'ER_FK_DUP_NAME'
+            ) {
+              console.log(`Skipped (already applied): ${file} (${err.code})`)
+              continue
+            }
+            throw err
+          }
+        }
+        console.log(`Applied migration: ${file}`)
+      }
+    }
+
     console.log('Database migration completed.')
   } finally {
     connection.release()

@@ -1,0 +1,160 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Studio 7teas — Red & Black design system.
+ * All design tokens live here. Never hardcode colors in components.
+ */
+
+@theme inline {
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-glow: var(--primary-glow);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --shadow-glow: 0 10px 40px -10px color-mix(in oklab, var(--primary) 50%, transparent);
+  --shadow-elegant: 0 20px 60px -20px oklch(0 0 0 / 0.6);
+}
+
+:root,
+.dark {
+  --radius: 0.75rem;
+
+  /* Base — pure black canvas */
+  --background: oklch(0.08 0.005 17);          /* #0a0a0a-ish */
+  --foreground: oklch(0.985 0 0);              /* white */
+  --surface: oklch(0.135 0.005 17);            /* #111111 */
+  --card: oklch(0.175 0.008 17);               /* #1a1a1a */
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.175 0.008 17);
+  --popover-foreground: oklch(0.985 0 0);
+
+  /* Brand red */
+  --primary: oklch(0.585 0.245 27);            /* #ff0000-ish vivid red */
+  --primary-foreground: oklch(0.985 0 0);
+  --primary-glow: oklch(0.68 0.22 25);         /* #ff4444 accent */
+
+  --secondary: oklch(0.22 0.008 17);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.22 0.008 17);
+  --muted-foreground: oklch(0.68 0.01 17);
+  --accent: oklch(0.68 0.22 25);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.62 0.24 27);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.585 0.245 27);
+
+  --chart-1: oklch(0.62 0.24 27);
+  --chart-2: oklch(0.72 0.18 25);
+  --chart-3: oklch(0.5 0.2 27);
+  --chart-4: oklch(0.82 0.12 25);
+  --chart-5: oklch(0.4 0.16 27);
+
+  --sidebar: oklch(0.11 0.005 17);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.585 0.245 27);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.18 0.008 17);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.585 0.245 27);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+@utility text-gradient-primary {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-glow));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility bg-gradient-primary {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-glow));
+}
+
+@utility bg-radial-glow {
+  background: radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--color-primary) 25%, transparent), transparent 60%);
+}
+
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, white 6%, transparent),
+      transparent
+    );
+    animation: shimmer 1.8s infinite;
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}

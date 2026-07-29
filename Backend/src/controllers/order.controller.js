@@ -30,8 +30,8 @@ export async function create(req, res, next) {
 
 export async function updateStatus(req, res, next) {
   try {
-    const { status } = req.body
-    const order = await orderService.updateOrderStatus(req.params.id, status)
+    const { status, rejectionReason } = req.body
+    const order = await orderService.updateOrderStatus(req.params.id, status, rejectionReason)
     sendSuccess(res, { order })
   } catch (err) {
     next(err)

@@ -8,6 +8,8 @@ import RejectedOrdersPage from '@/features/orders/RejectedOrdersPage'
 import CustomersPage from '@/features/customers/CustomersPage'
 import ProductsPage from '@/features/products/ProductsPage'
 import CategoriesPage from '@/features/products/CategoriesPage'
+import AddonsPage from '@/features/products/AddonsPage'
+import DrinksPage from '@/features/products/DrinksPage'
 import BrandsPage from '@/features/products/BrandsPage'
 import ReviewsPage from '@/features/products/ReviewsPage'
 import AbandonedCartsPage from '@/features/abandoned-carts/AbandonedCartsPage'
@@ -15,9 +17,11 @@ import ReportsPage from '@/features/reports/ReportsPage'
 import CouponsPage from '@/features/marketing/CouponsPage'
 import DiscountsPage from '@/features/marketing/DiscountsPage'
 import OffersPage from '@/features/marketing/OffersPage'
+import DealsPage from '@/features/marketing/DealsPage'
 import PaymentPage from '@/features/settings/PaymentPage'
 import ShippingPage from '@/features/settings/ShippingPage'
 import UsersPage from '@/features/settings/UsersPage'
+import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
 
 export const router = createBrowserRouter([
   {
@@ -42,15 +46,19 @@ export const router = createBrowserRouter([
       { path: 'customers', element: <CustomersPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'products/categories', element: <CategoriesPage /> },
+      { path: 'products/drinks', element: <DrinksPage /> },
+      { path: 'products/addons', element: <AddonsPage /> },
       { path: 'products/brands', element: <BrandsPage /> },
       { path: 'products/reviews', element: <ReviewsPage /> },
       { path: 'abandoned-carts', element: <AbandonedCartsPage /> },
       { path: 'reports', element: <ReportsPage /> },
+      { path: 'marketing/deals', element: <DealsPage /> },
       { path: 'marketing/coupons', element: <CouponsPage /> },
       { path: 'marketing/discounts', element: <DiscountsPage /> },
       { path: 'marketing/offers', element: <OffersPage /> },
       { path: 'settings/payment', element: <PaymentPage /> },
       { path: 'settings/shipping', element: <ShippingPage /> },
+      { path: 'settings/tracking', element: <OrderTrackingPage /> },
       { path: 'settings/users', element: <UsersPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

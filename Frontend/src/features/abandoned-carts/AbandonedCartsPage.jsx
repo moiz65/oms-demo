@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { Mail } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { markCartRecovered } from '@/store/slices/cartsSlice'
@@ -26,9 +26,7 @@ export default function AbandonedCartsPage() {
     {
       header: 'Status',
       render: (r) => (
-        <Badge variant={r.recovered ? 'default' : 'secondary'}>
-          {r.recovered ? 'Recovered' : 'Abandoned'}
-        </Badge>
+        <StatusBadge status={r.recovered ? 'recovered' : 'abandoned'} />
       ),
     },
     {

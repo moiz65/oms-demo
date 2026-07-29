@@ -1,13 +1,19 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { MoreHorizontal, Eye } from 'lucide-react'
+import { ArrowDownUp, Eye, MoreHorizontal, Search, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
-import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -35,6 +41,22 @@ import { createCustomer, deleteCustomerRequest, fetchCustomers } from '@/lib/api
 
 const emptyForm = { name: '', email: '', phone: '' }
 
+const SORT_OPTIONS = [
+  { value: 'name', label: 'Name' },
+  { value: 'email', label: 'Email' },
+  { value: 'totalOrders', label: 'Orders' },
+  { value: 'spent', label: 'Total spent' },
+  { value: 'joinedAt', label: 'Joined date' },
+]
+
+const defaultFilters = {
+  search: '',
+  activity: 'all',
+  spent: 'all',
+  sortBy: 'name',
+  sortDir: 'asc',
+}
+
 export default function CustomersPage() {
   const dispatch = useAppDispatch()
   const customers = useAppSelector(selectCustomers)
@@ -45,6 +67,55 @@ export default function CustomersPage() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [filters, setFilters] = useState(defaultFilters)
+
+  const setFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }))
+
+  const hasActiveFilters =
+    filters.search.trim() !== '' ||
+    filters.activity !== 'all' ||
+    filters.spent !== 'all' ||
+    filters.sortBy !== defaultFilters.sortBy ||
+    filters.sortDir !== defaultFilters.sortDir
+
+  const filteredCustomers = useMemo(() => {
+    const q = filters.search.trim().toLowerCase()
+    let list = customers.filter((c) => {
+      const ordersCount = Number(c.totalOrders ?? 0)
+      const spent = Number(c.spent ?? 0)
+
+      if (filters.activity === 'has_orders' && ordersCount <= 0) return false
+      if (filters.activity === 'no_orders' && ordersCount > 0) return false
+      if (filters.spent === 'has_spent' && spent <= 0) return false
+      if (filters.spent === 'no_spent' && spent > 0) return false
+      if (filters.spent === 'high' && spent < 500) return false
+
+      if (!q) return true
+      const haystack = [c.name, c.email, c.phone].join(' ').toLowerCase()
+      return haystack.includes(q)
+    })
+
+    const dir = filters.sortDir === 'desc' ? -1 : 1
+    list = [...list].sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'email':
+          return String(a.email || '').localeCompare(String(b.email || '')) * dir
+        case 'totalOrders':
+          return (Number(a.totalOrders ?? 0) - Number(b.totalOrders ?? 0)) * dir
+        case 'spent':
+          return (Number(a.spent ?? 0) - Number(b.spent ?? 0)) * dir
+        case 'joinedAt': {
+          const aTime = a.joinedAt ? new Date(a.joinedAt).getTime() : 0
+          const bTime = b.joinedAt ? new Date(b.joinedAt).getTime() : 0
+          return (aTime - bTime) * dir
+        }
+        case 'name':
+        default:
+          return String(a.name || '').localeCompare(String(b.name || '')) * dir
+      }
+    })
+    return list
+  }, [customers, filters])
 
   const customerOrders = selected
     ? orders.filter((o) => o.customerId === selected.id)
@@ -127,7 +198,83 @@ export default function CustomersPage() {
         actionLabel="Add Customer"
         onAction={() => { setForm(emptyForm); setOpen(true) }}
       />
-      <DataTable data={customers} columns={columns} searchKey="name" searchPlaceholder="Search customers..." />
+
+      <div className="mb-4 rounded-lg border bg-card p-4 space-y-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search name, email, phone..."
+              value={filters.search}
+              onChange={(e) => setFilter('search', e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <Select value={filters.activity} onValueChange={(v) => setFilter('activity', v)}>
+              <SelectTrigger className="w-[150px]"><SelectValue placeholder="Activity" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All activity</SelectItem>
+                <SelectItem value="has_orders">Has orders</SelectItem>
+                <SelectItem value="no_orders">No orders</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filters.spent} onValueChange={(v) => setFilter('spent', v)}>
+              <SelectTrigger className="w-[150px]"><SelectValue placeholder="Spending" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All spending</SelectItem>
+                <SelectItem value="has_spent">Has spent</SelectItem>
+                <SelectItem value="high">High spenders (500+)</SelectItem>
+                <SelectItem value="no_spent">No spend</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5">
+              <ArrowDownUp className="h-3.5 w-3.5" /> Sort
+            </span>
+            <Select value={filters.sortBy} onValueChange={(v) => setFilter('sortBy', v)}>
+              <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filters.sortDir} onValueChange={(v) => setFilter('sortDir', v)}>
+              <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="asc">Ascending</SelectItem>
+                <SelectItem value="desc">Descending</SelectItem>
+              </SelectContent>
+            </Select>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilters(defaultFilters)}
+                className="text-muted-foreground"
+              >
+                <X className="h-4 w-4 mr-1" /> Clear
+              </Button>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Showing <span className="font-medium text-foreground">{filteredCustomers.length}</span>
+            {' '}of {customers.length} customers
+          </p>
+        </div>
+      </div>
+
+      <DataTable
+        data={filteredCustomers}
+        columns={columns}
+        emptyMessage={hasActiveFilters ? 'No customers match your filters.' : 'No customers yet.'}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

@@ -1,0 +1,92 @@
+// store/CartStore.ts
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+export type CartAddon = {
+  id: string;
+  name: string;
+  price: number;
+};
+
+export type CartItem = {
+  id: string;
+  productId: string;
+  name: string;
+  desc: string;
+  price: number;
+  currency: string;
+  quantity: number;
+  src: string;
+  addons?: string[];
+  selectedAddons?: CartAddon[];
+  specialInstructions?: string;
+};
+
+type CartStore = {
+  items: CartItem[];
+  addItem: (item: Omit<CartItem, "quantity" | "id"> & { id?: string; quantity?: number }) => void;
+  removeItem: (id: string) => void;
+  updateQuantity: (id: string, quantity: number) => void;
+  clearCart: () => void;
+};
+
+function buildLineId(item: {
+  productId: string;
+  selectedAddons?: CartAddon[];
+  specialInstructions?: string;
+}) {
+  const addonKey = (item.selectedAddons || [])
+    .map((a) => a.id)
+    .sort()
+    .join(",");
+  const note = item.specialInstructions?.trim() || "";
+  return `${item.productId}|${addonKey}|${note}`;
+}
+
+export const useCartStore = create<CartStore>()(
+  persist(
+    (set) => ({
+      items: [],
+      addItem: (item) =>
+        set((state) => {
+          const productId = item.productId || item.id || "";
+          const lineId = item.id || buildLineId({ ...item, productId });
+          const quantity = item.quantity || 1;
+          const existing = state.items.find((i) => i.id === lineId);
+          if (existing) {
+            return {
+              items: state.items.map((i) =>
+                i.id === lineId ? { ...i, quantity: i.quantity + quantity } : i
+              ),
+            };
+          }
+          return {
+            items: [
+              ...state.items,
+              {
+                ...item,
+                id: lineId,
+                productId,
+                quantity,
+              },
+            ],
+          };
+        }),
+      removeItem: (id) =>
+        set((state) => ({
+          items: state.items.filter((i) => i.id !== id),
+        })),
+      updateQuantity: (id, quantity) =>
+        set((state) => ({
+          items:
+            quantity <= 0
+              ? state.items.filter((i) => i.id !== id)
+              : state.items.map((i) => (i.id === id ? { ...i, quantity } : i)),
+        })),
+      clearCart: () => set({ items: [] }),
+    }),
+    {
+      name: "cart-storage",
+    }
+  )
+);

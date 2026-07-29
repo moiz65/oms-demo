@@ -2,12 +2,25 @@ import { createSlice } from '@reduxjs/toolkit'
 
 const marketingSlice = createSlice({
   name: 'marketing',
-  initialState: { coupons: [], discounts: [], offers: [] },
+  initialState: { coupons: [], discounts: [], offers: [], deals: [] },
   reducers: {
     setMarketing: (state, action) => {
-      state.coupons = action.payload.coupons
-      state.discounts = action.payload.discounts
-      state.offers = action.payload.offers
+      state.coupons = action.payload.coupons ?? state.coupons
+      state.discounts = action.payload.discounts ?? state.discounts
+      state.offers = action.payload.offers ?? state.offers
+      state.deals = action.payload.deals ?? state.deals
+    },
+    setCoupons: (state, action) => {
+      state.coupons = action.payload
+    },
+    setDiscounts: (state, action) => {
+      state.discounts = action.payload
+    },
+    setOffers: (state, action) => {
+      state.offers = action.payload
+    },
+    setDeals: (state, action) => {
+      state.deals = action.payload
     },
     addCoupon: (state, action) => {
       state.coupons.unshift(action.payload)
@@ -39,13 +52,28 @@ const marketingSlice = createSlice({
     deleteOffer: (state, action) => {
       state.offers = state.offers.filter((o) => o.id !== action.payload)
     },
+    addDeal: (state, action) => {
+      state.deals.unshift(action.payload)
+    },
+    updateDeal: (state, action) => {
+      const idx = state.deals.findIndex((d) => d.id === action.payload.id)
+      if (idx !== -1) state.deals[idx] = action.payload
+    },
+    deleteDeal: (state, action) => {
+      state.deals = state.deals.filter((d) => d.id !== action.payload)
+    },
   },
 })
 
 export const {
   setMarketing,
+  setCoupons,
+  setDiscounts,
+  setOffers,
+  setDeals,
   addCoupon, updateCoupon, deleteCoupon,
   addDiscount, updateDiscount, deleteDiscount,
   addOffer, updateOffer, deleteOffer,
+  addDeal, updateDeal, deleteDeal,
 } = marketingSlice.actions
 export default marketingSlice.reducer

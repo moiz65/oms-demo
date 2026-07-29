@@ -28,7 +28,7 @@ import { logout } from '@/store/slices/authSlice'
 const routeLabels = {
   '': 'Dashboard',
   orders: 'Orders',
-  upcoming: 'Upcoming Orders',
+  upcoming: 'Incoming Orders',
   rejected: 'Rejected Orders',
   customers: 'Customers',
   products: 'Products',

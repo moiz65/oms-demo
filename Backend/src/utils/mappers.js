@@ -37,6 +37,7 @@ export function mapOrder(row, items = []) {
     total: toNumber(row.total),
     status: row.status,
     notes: row.notes,
+    rejectionReason: row.rejection_reason,
     source: row.source,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

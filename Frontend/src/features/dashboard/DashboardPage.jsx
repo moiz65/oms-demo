@@ -12,7 +12,7 @@ import {
   selectRecentOrders,
   selectTopProducts,
 } from '@/store/selectors'
-import { formatCurrency, formatCurrencyCompact, formatDateTime } from '@/lib/formatters'
+import { formatCurrency, formatCurrencyCompact, formatDateTime, formatOrderId } from '@/lib/formatters'
 
 export default function DashboardPage() {
   const stats = useAppSelector(selectDashboardStats)
@@ -22,7 +22,13 @@ export default function DashboardPage() {
   const topProducts = useAppSelector(selectTopProducts)
 
   const recentColumns = [
-    { header: 'Order', key: 'id', render: (r) => <span className="font-mono text-xs">{r.id}</span> },
+    {
+      header: 'Order',
+      key: 'id',
+      render: (r) => (
+        <span className="font-mono text-xs" title={r.id}>{formatOrderId(r.id)}</span>
+      ),
+    },
     { header: 'Customer', key: 'customerName' },
     { header: 'Total', render: (r) => formatCurrency(r.total) },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },

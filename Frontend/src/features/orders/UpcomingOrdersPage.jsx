@@ -4,16 +4,18 @@ import { MoreHorizontal, Eye, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { ProductSearchSelect } from '@/components/shared/ProductSearchSelect'
+import { CustomerSearchSelect } from '@/components/shared/CustomerSearchSelect'
+import {
+  OrderStatusSelect,
+  getUpcomingStatusOptions,
+  MANUAL_ORDER_STATUS_OPTIONS,
+} from '@/components/shared/OrderStatusSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -35,11 +37,21 @@ import {
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOrder, setOrders, updateOrderStatus } from '@/store/slices/ordersSlice'
-import { selectAuth, selectCustomers, selectUpcomingOrders } from '@/store/selectors'
-import { formatCurrency, formatDateTime } from '@/lib/formatters'
+import { selectAuth, selectCustomers, selectProducts, selectUpcomingOrders } from '@/store/selectors'
+import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { createOrder, fetchOrders, updateOrderStatusRequest } from '@/lib/api'
+import { ORDER_ADDONS, calcAddonsTotal, getAddonNames } from '@/lib/orderAddons'
+import { buildManualOrderNotes, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 
-const emptyItem = { name: '', qty: '1', price: '' }
+const emptyItem = {
+  productId: '',
+  name: '',
+  qty: '1',
+  price: '',
+  basePrice: '',
+  addons: [],
+  itemNote: '',
+}
 
 const emptyForm = {
   customerId: '',
@@ -51,35 +63,146 @@ const emptyForm = {
   items: [{ ...emptyItem }],
 }
 
+function DetailRow({ label, value, mono = false, capitalize = false }) {
+  if (value == null || value === '') return null
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p
+        className={`mt-0.5 text-sm font-medium break-words whitespace-pre-wrap ${
+          mono ? 'font-mono text-xs' : ''
+        } ${capitalize ? 'capitalize' : ''}`}
+      >
+        {value}
+      </p>
+    </div>
+  )
+}
+
+function DetailSection({ title, children }) {
+  return (
+    <section className="rounded-xl border bg-card/40 p-3.5 space-y-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
 export default function UpcomingOrdersPage() {
   const dispatch = useAppDispatch()
   const orders = useAppSelector(selectUpcomingOrders)
   const customers = useAppSelector(selectCustomers)
+  const products = useAppSelector(selectProducts)
   const { token } = useAppSelector(selectAuth)
   const [selected, setSelected] = useState(null)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectTarget, setRejectTarget] = useState(null)
+
+  const parsedNotes = selected ? parseOrderNotes(selected.notes) : null
 
   const refreshOrders = async () => {
     const data = await fetchOrders(token)
     dispatch(setOrders(data))
   }
 
-  const handleStatus = async (id, status) => {
+  const handleStatus = async (id, status, rejectionReason) => {
     try {
-      await updateOrderStatusRequest(token, id, status)
-      dispatch(updateOrderStatus({ id, status }))
-      toast.success(`Order updated to ${status}`)
-    } catch {
-      toast.error('Failed to update order')
+      const order = await updateOrderStatusRequest(token, id, status, rejectionReason)
+      dispatch(updateOrderStatus({
+        id,
+        status,
+        rejectionReason: order.rejectionReason ?? null,
+      }))
+      const label =
+        status === 'confirmed'
+          ? 'Received'
+          : status === 'pending'
+            ? 'New (unreceived)'
+            : status
+      toast.success(`Order updated to ${label}`)
+    } catch (err) {
+      toast.error(err.message || 'Failed to update order')
+    }
+  }
+
+  const handleStatusChange = (order, status) => {
+    if (status === order.status) return
+    if (status === 'rejected' || status === 'cancelled') {
+      setRejectTarget({ id: order.id, status })
+      setRejectReason('')
+      setRejectOpen(true)
+      return
+    }
+    handleStatus(order.id, status)
+  }
+
+  const confirmReject = async () => {
+    if (!rejectTarget) return
+    if (!rejectReason.trim()) {
+      toast.error('Please enter a rejection reason')
+      return
+    }
+    await handleStatus(rejectTarget.id, rejectTarget.status, rejectReason.trim())
+    setRejectOpen(false)
+    setRejectTarget(null)
+    setRejectReason('')
+  }
+
+  const syncItemPrice = (item, next = {}) => {
+    const merged = { ...item, ...next }
+    const base = parseFloat(merged.basePrice) || 0
+    const addonsTotal = calcAddonsTotal(merged.addons || [])
+    return {
+      ...merged,
+      price: String(base + addonsTotal),
     }
   }
 
   const updateItem = (index, field, value) => {
     setForm((prev) => ({
       ...prev,
-      items: prev.items.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
+      items: prev.items.map((item, i) => {
+        if (i !== index) return item
+        if (field === 'price') {
+          return { ...item, price: value, basePrice: value, addons: [] }
+        }
+        if (field === 'name') {
+          return { ...item, name: value, productId: '' }
+        }
+        return { ...item, [field]: value }
+      }),
+    }))
+  }
+
+  const handleProductSelect = (index, product) => {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) => {
+        if (i !== index) return item
+        return syncItemPrice(item, {
+          productId: product.id,
+          name: product.name,
+          basePrice: String(product.price),
+          addons: item.addons || [],
+        })
+      }),
+    }))
+  }
+
+  const toggleAddon = (index, addonId) => {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) => {
+        if (i !== index) return item
+        const addons = item.addons.includes(addonId)
+          ? item.addons.filter((id) => id !== addonId)
+          : [...item.addons, addonId]
+        return syncItemPrice(item, { addons })
+      }),
     }))
   }
 
@@ -94,27 +217,39 @@ export default function UpcomingOrdersPage() {
     }))
   }
 
-  const handleCustomerSelect = (customerId) => {
-    const customer = customers.find((c) => c.id === customerId)
+  const handleCustomerPick = (customer) => {
     setForm((prev) => ({
       ...prev,
-      customerId,
-      customerName: customer?.name || '',
-      customerEmail: customer?.email || '',
-      customerPhone: customer?.phone || '',
+      customerId: customer.id,
+      customerName: customer.name || '',
+      customerEmail: customer.email || '',
+      customerPhone: customer.phone || '',
+    }))
+  }
+
+  const handleCustomerClear = () => {
+    setForm((prev) => ({
+      ...prev,
+      customerId: '',
+      customerName: '',
+      customerEmail: '',
+      customerPhone: '',
     }))
   }
 
   const handleSave = async () => {
-    const items = form.items
+    const prepared = form.items
       .filter((item) => item.name.trim())
       .map((item) => ({
+        productId: item.productId || undefined,
         name: item.name.trim(),
         qty: parseInt(item.qty, 10) || 1,
         price: parseFloat(item.price) || 0,
+        addonNames: getAddonNames(item.addons),
+        itemNote: item.itemNote,
       }))
 
-    if (!items.length) {
+    if (!prepared.length) {
       toast.error('Add at least one item')
       return
     }
@@ -126,15 +261,25 @@ export default function UpcomingOrdersPage() {
 
     setSaving(true)
     try {
+      const notes = buildManualOrderNotes({
+        freeNotes: form.notes,
+        items: prepared,
+      })
+
       const payload = {
         customerId: form.customerId || undefined,
         customerName: form.customerName.trim(),
         customerEmail: form.customerEmail.trim() || undefined,
         customerPhone: form.customerPhone.trim() || undefined,
         status: form.status,
-        notes: form.notes.trim() || undefined,
+        notes,
         source: 'admin',
-        items,
+        items: prepared.map(({ productId, name, qty, price }) => ({
+          productId,
+          name,
+          qty,
+          price,
+        })),
       }
 
       const order = await createOrder(token, payload)
@@ -151,11 +296,28 @@ export default function UpcomingOrdersPage() {
   }
 
   const columns = [
-    { header: 'Order ID', key: 'id', render: (r) => <span className="font-mono text-xs">{r.id}</span> },
+    {
+      header: 'Order ID',
+      key: 'id',
+      render: (r) => (
+        <span className="font-mono text-xs" title={r.id}>{formatOrderId(r.id)}</span>
+      ),
+    },
     { header: 'Customer', key: 'customerName' },
+    { header: 'Source', render: (r) => <StatusBadge status={r.source || 'admin'} /> },
     { header: 'Items', render: (r) => r.items.length },
     { header: 'Total', render: (r) => formatCurrency(r.total) },
-    { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+    {
+      header: 'Status',
+      render: (r) => (
+        <OrderStatusSelect
+          key={`${r.id}-${r.status}`}
+          value={r.status}
+          options={getUpcomingStatusOptions(r.status)}
+          onChange={(status) => handleStatusChange(r, status)}
+        />
+      ),
+    },
     { header: 'Date', render: (r) => formatDateTime(r.createdAt) },
     {
       header: 'Actions',
@@ -167,18 +329,6 @@ export default function UpcomingOrdersPage() {
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => setSelected(r)}>
               <Eye className="mr-2 h-4 w-4" /> View
-            </DropdownMenuItem>
-            {r.status === 'pending' && (
-              <DropdownMenuItem onClick={() => handleStatus(r.id, 'confirmed')}>Confirm</DropdownMenuItem>
-            )}
-            {r.status === 'confirmed' && (
-              <DropdownMenuItem onClick={() => handleStatus(r.id, 'preparing')}>Start Preparing</DropdownMenuItem>
-            )}
-            {r.status === 'preparing' && (
-              <DropdownMenuItem onClick={() => handleStatus(r.id, 'delivered')}>Mark Delivered</DropdownMenuItem>
-            )}
-            <DropdownMenuItem className="text-destructive" onClick={() => handleStatus(r.id, 'rejected')}>
-              Reject
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -204,15 +354,14 @@ export default function UpcomingOrdersPage() {
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
               <Label>Existing Customer</Label>
-              <Select value={form.customerId || 'none'} onValueChange={(v) => handleCustomerSelect(v === 'none' ? '' : v)}>
-                <SelectTrigger><SelectValue placeholder="Select customer (optional)" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">New / manual customer</SelectItem>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name} — {c.email}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <CustomerSearchSelect
+                customers={customers}
+                customerId={form.customerId}
+                customerName={form.customerName}
+                onSelect={handleCustomerPick}
+                onClear={handleCustomerClear}
+                placeholder="Search customer by name, email, or phone..."
+              />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
@@ -221,14 +370,12 @@ export default function UpcomingOrdersPage() {
               </div>
               <div className="grid gap-2">
                 <Label>Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="confirmed">Confirmed</SelectItem>
-                    <SelectItem value="preparing">Preparing</SelectItem>
-                  </SelectContent>
-                </Select>
+                <OrderStatusSelect
+                  value={form.status}
+                  options={MANUAL_ORDER_STATUS_OPTIONS}
+                  onChange={(status) => setForm({ ...form, status })}
+                  className="w-full h-9 text-sm"
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -241,7 +388,7 @@ export default function UpcomingOrdersPage() {
                 <Input value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
               </div>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <Label>Order Items</Label>
                 <Button type="button" variant="outline" size="sm" onClick={addItemRow}>
@@ -249,22 +396,54 @@ export default function UpcomingOrdersPage() {
                 </Button>
               </div>
               {form.items.map((item, index) => (
-                <div key={index} className="grid grid-cols-[1fr_80px_120px_40px] gap-2 items-end">
-                  <div className="grid gap-1">
-                    {index === 0 && <Label className="text-xs">Item</Label>}
-                    <Input placeholder="Item name" value={item.name} onChange={(e) => updateItem(index, 'name', e.target.value)} />
+                <div key={index} className="rounded-lg border p-3 space-y-3">
+                  <div className="grid grid-cols-[1fr_80px_120px_40px] gap-2 items-end">
+                    <div className="grid gap-1">
+                      <Label className="text-xs">Product</Label>
+                      <ProductSearchSelect
+                        products={products}
+                        value={item.name}
+                        productId={item.productId}
+                        onSelect={(product) => handleProductSelect(index, product)}
+                        onNameChange={(name) => updateItem(index, 'name', name)}
+                        placeholder="Select a product..."
+                      />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label className="text-xs">Qty</Label>
+                      <Input type="number" min="1" value={item.qty} onChange={(e) => updateItem(index, 'qty', e.target.value)} />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label className="text-xs">Price (PKR)</Label>
+                      <Input type="number" min="0" step="0.01" value={item.price} onChange={(e) => updateItem(index, 'price', e.target.value)} />
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeItemRow(index)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-xs">Add-ons</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ORDER_ADDONS.map((addon) => (
+                        <label key={addon.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                          <Checkbox
+                            checked={item.addons.includes(addon.id)}
+                            onCheckedChange={() => toggleAddon(index, addon.id)}
+                          />
+                          <span>{addon.name}</span>
+                          <span className="text-muted-foreground">+{formatCurrency(addon.price)}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                   <div className="grid gap-1">
-                    {index === 0 && <Label className="text-xs">Qty</Label>}
-                    <Input type="number" min="1" value={item.qty} onChange={(e) => updateItem(index, 'qty', e.target.value)} />
+                    <Label className="text-xs">Item note</Label>
+                    <Input
+                      placeholder="Special instructions for this item"
+                      value={item.itemNote}
+                      onChange={(e) => updateItem(index, 'itemNote', e.target.value)}
+                    />
                   </div>
-                  <div className="grid gap-1">
-                    {index === 0 && <Label className="text-xs">Price (PKR)</Label>}
-                    <Input type="number" min="0" step="0.01" value={item.price} onChange={(e) => updateItem(index, 'price', e.target.value)} />
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeItemRow(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
                 </div>
               ))}
             </div>
@@ -280,31 +459,132 @@ export default function UpcomingOrdersPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject order</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-2 py-2">
+            <Label htmlFor="reject-reason">Why is this order being rejected?</Label>
+            <Textarea
+              id="reject-reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Item out of stock, invalid address, customer request..."
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={confirmReject}>Confirm Reject</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Sheet open={!!selected} onOpenChange={() => setSelected(null)}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Order {selected?.id}</SheetTitle>
+        <SheetContent className="sm:max-w-md overflow-y-auto p-0">
+          <SheetHeader className="border-b px-4 py-4 pr-12">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <SheetTitle className="text-lg">Order details</SheetTitle>
+                <p className="mt-1 font-mono text-sm text-muted-foreground" title={selected?.id}>
+                  {selected ? formatOrderId(selected.id) : ''}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                {selected && <StatusBadge status={selected.status} />}
+                {selected && <StatusBadge status={selected.source || 'admin'} />}
+              </div>
+            </div>
           </SheetHeader>
-          {selected && (
-            <div className="mt-6 space-y-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Customer</p>
-                <p className="font-medium">{selected.customerName}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground mb-2">Items</p>
-                {selected.items.map((item, i) => (
-                  <div key={i} className="flex justify-between py-1 border-b">
-                    <span>{item.qty}x {item.name}</span>
-                    <span>{formatCurrency(item.qty * item.price)}</span>
+          {selected && parsedNotes && (
+            <div className="space-y-3 p-4">
+              <DetailSection title="Order info">
+                <div className="grid grid-cols-2 gap-3">
+                  <DetailRow label="Created" value={formatDateTime(selected.createdAt)} />
+                  <DetailRow label="Updated" value={formatDateTime(selected.updatedAt)} />
+                </div>
+              </DetailSection>
+
+              <DetailSection title="Customer">
+                <div className="grid grid-cols-2 gap-3">
+                  <DetailRow label="Name" value={selected.customerName} />
+                  <DetailRow label="Phone" value={selected.customerPhone} />
+                  <DetailRow label="Email" value={selected.customerEmail} />
+                  <DetailRow label="Alt. phone" value={parsedNotes.alternatePhone} />
+                </div>
+              </DetailSection>
+
+              {(parsedNotes.deliveryType || parsedNotes.address || parsedNotes.branch || parsedNotes.payment) && (
+                <DetailSection title="Delivery & payment">
+                  <div className="grid grid-cols-2 gap-3">
+                    <DetailRow label="Type" value={parsedNotes.deliveryType} capitalize />
+                    <DetailRow label="Payment" value={parsedNotes.payment} capitalize />
+                    <DetailRow label="Address" value={parsedNotes.address} />
+                    <DetailRow label="Branch" value={parsedNotes.branch} />
+                    <DetailRow label="Landmark" value={parsedNotes.landmark} />
                   </div>
-                ))}
-              </div>
-              <div className="flex justify-between font-bold">
-                <span>Total</span>
-                <span>{formatCurrency(selected.total)}</span>
-              </div>
-              <StatusBadge status={selected.status} />
+                  {parsedNotes.instructions && (
+                    <DetailRow label="Instructions" value={parsedNotes.instructions} />
+                  )}
+                </DetailSection>
+              )}
+
+              <DetailSection title="Items">
+                <div className="space-y-2">
+                  {selected.items.map((item, i) => {
+                    const extras = getItemExtras(parsedNotes, item.name)
+                    return (
+                      <div
+                        key={item.id || i}
+                        className="rounded-lg border border-border/60 bg-background/50 px-3 py-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium leading-snug">
+                              <span className="text-muted-foreground">{item.qty}×</span> {item.name}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {formatCurrency(item.price)} each
+                            </p>
+                            {extras.addons && (
+                              <p className="mt-1 text-xs text-muted-foreground">+ {extras.addons}</p>
+                            )}
+                            {extras.note && (
+                              <p className="mt-0.5 text-xs italic text-muted-foreground">{extras.note}</p>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-sm font-semibold tabular-nums">
+                            {formatCurrency(item.qty * item.price)}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="flex items-center justify-between border-t pt-3">
+                  <span className="text-sm font-medium text-muted-foreground">Total</span>
+                  <span className="text-base font-bold tabular-nums">{formatCurrency(selected.total)}</span>
+                </div>
+              </DetailSection>
+
+              {parsedNotes.other && (
+                <DetailSection title="Other notes">
+                  <p className="text-sm whitespace-pre-wrap text-muted-foreground">{parsedNotes.other}</p>
+                </DetailSection>
+              )}
+
+              {!parsedNotes.deliveryType && !parsedNotes.other && selected.notes && (
+                <DetailSection title="Notes">
+                  <p className="text-sm whitespace-pre-wrap text-muted-foreground">{selected.notes}</p>
+                </DetailSection>
+              )}
+
+              {selected.rejectionReason && (
+                <DetailSection title="Rejection reason">
+                  <p className="text-sm whitespace-pre-wrap text-destructive">{selected.rejectionReason}</p>
+                </DetailSection>
+              )}
             </div>
           )}
         </SheetContent>

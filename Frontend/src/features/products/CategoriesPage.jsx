@@ -1,43 +1,131 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2, Upload } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCategory, updateCategory, deleteCategory } from '@/store/slices/categoriesSlice'
-import { generateId } from '@/lib/formatters'
+import { selectAuth } from '@/store/selectors'
+import {
+  createCategoryRequest,
+  updateCategoryRequest,
+  deleteCategoryRequest,
+  uploadCatalogImage,
+  resolveMediaUrl,
+} from '@/lib/api'
+
+const emptyForm = { name: '', slug: '', image: '', sortOrder: '0', isVisible: true }
 
 export default function CategoriesPage() {
   const dispatch = useAppDispatch()
   const categories = useAppSelector((s) => s.categories.items)
+  const { token } = useAppSelector(selectAuth)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
-  const [name, setName] = useState('')
+  const [form, setForm] = useState(emptyForm)
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
-  const openCreate = () => { setEditing(null); setName(''); setOpen(true) }
-  const openEdit = (cat) => { setEditing(cat); setName(cat.name); setOpen(true) }
+  const openCreate = () => {
+    setEditing(null)
+    setForm(emptyForm)
+    setOpen(true)
+  }
 
-  const handleSave = () => {
-    const slug = name.toLowerCase().replace(/\s+/g, '-')
-    if (editing) {
-      dispatch(updateCategory({ ...editing, name, slug }))
-      toast.success('Category updated')
-    } else {
-      dispatch(addCategory({ id: generateId('cat'), name, slug, productCount: 0 }))
-      toast.success('Category created')
+  const openEdit = (cat) => {
+    setEditing(cat)
+    setForm({
+      name: cat.name,
+      slug: cat.slug || '',
+      image: cat.image || '',
+      sortOrder: String(cat.sortOrder ?? 0),
+      isVisible: cat.isVisible !== false,
+    })
+    setOpen(true)
+  }
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file || !token) return
+    setUploading(true)
+    try {
+      const url = await uploadCatalogImage(token, file)
+      setForm((prev) => ({ ...prev, image: url }))
+      toast.success('Image uploaded')
+    } catch (err) {
+      toast.error(err.message || 'Upload failed')
+    } finally {
+      setUploading(false)
+      e.target.value = ''
     }
-    setOpen(false)
+  }
+
+  const handleSave = async () => {
+    if (!form.name.trim() || !token) {
+      toast.error('Name is required')
+      return
+    }
+    setSaving(true)
+    const payload = {
+      name: form.name.trim(),
+      slug: form.slug.trim() || undefined,
+      image: form.image,
+      sortOrder: parseInt(form.sortOrder, 10) || 0,
+      isVisible: form.isVisible,
+    }
+    try {
+      if (editing) {
+        const category = await updateCategoryRequest(token, editing.id, payload)
+        dispatch(updateCategory(category))
+        toast.success('Category updated')
+      } else {
+        const category = await createCategoryRequest(token, payload)
+        dispatch(addCategory(category))
+        toast.success('Category created')
+      }
+      setOpen(false)
+    } catch (err) {
+      toast.error(err.message || 'Failed to save category')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteId || !token) return
+    try {
+      await deleteCategoryRequest(token, deleteId)
+      dispatch(deleteCategory(deleteId))
+      toast.success('Deleted')
+      setDeleteId(null)
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete')
+    }
   }
 
   const columns = [
+    {
+      header: '',
+      render: (r) => {
+        const src = resolveMediaUrl(r.image)
+        return src ? (
+          <img src={src} alt="" className="h-8 w-8 rounded object-cover" />
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )
+      },
+    },
     { header: 'Name', key: 'name' },
     { header: 'Slug', key: 'slug' },
+    { header: 'Order', key: 'sortOrder' },
+    { header: 'Visible', render: (r) => (r.isVisible !== false ? 'Yes' : 'No') },
     { header: 'Products', key: 'productCount' },
     {
       header: 'Actions',
@@ -50,6 +138,8 @@ export default function CategoriesPage() {
     },
   ]
 
+  const previewSrc = resolveMediaUrl(form.image)
+
   return (
     <div>
       <PageHeader title="Categories" description="Organize products into categories" actionLabel="Add Category" onAction={openCreate} />
@@ -57,17 +147,64 @@ export default function CategoriesPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Category</DialogTitle></DialogHeader>
-          <div className="grid gap-2 py-4">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label>Image</Label>
+              <div className="flex items-center gap-3">
+                {previewSrc ? (
+                  <img src={previewSrc} alt="" className="h-12 w-12 rounded object-cover border" />
+                ) : null}
+                <Label htmlFor="cat-image" className="cursor-pointer">
+                  <span className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+                    <Upload className="h-4 w-4" />
+                    {uploading ? 'Uploading…' : 'Upload'}
+                  </span>
+                </Label>
+                <Input id="cat-image" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Name</Label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Slug</Label>
+              <Input
+                value={form.slug}
+                onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                placeholder="auto from name"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Sort Order</Label>
+              <Input
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-md border px-3 py-2">
+              <Label htmlFor="visible">Visible on website</Label>
+              <Switch
+                id="visible"
+                checked={form.isVisible}
+                onCheckedChange={(v) => setForm({ ...form, isVisible: v })}
+              />
+            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave}>Save</Button>
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} title="Delete Category" description="Delete this category?" onConfirm={() => { dispatch(deleteCategory(deleteId)); toast.success('Deleted') }} />
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={() => setDeleteId(null)}
+        title="Delete Category"
+        description="Delete this category?"
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

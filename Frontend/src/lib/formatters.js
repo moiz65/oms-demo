@@ -43,3 +43,11 @@ export function isInDateRange(date, from, to) {
 export function generateId(prefix = 'id') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
 }
+
+/** Short display for long IDs like ord_1783619747537_f23ccab7 → #f23ccab7 */
+export function formatOrderId(id) {
+  if (!id) return '—'
+  const parts = String(id).split('_')
+  const short = parts.length > 1 ? parts[parts.length - 1] : id
+  return `#${short.slice(0, 8)}`
+}

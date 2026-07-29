@@ -16,8 +16,15 @@ const config = {
     secret: process.env.JWT_SECRET || 'dev-secret-change-in-production',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
-  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  corsOrigin: (() => {
+    const raw = process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:5174'
+    if (raw === '*') return true
+    const list = raw.split(',').map((s) => s.trim()).filter(Boolean)
+    return list.length <= 1 ? list[0] : list
+  })(),
   apiKey: process.env.API_KEY || '',
+  openaiApiKey: process.env.OPENAI_API_KEY || '',
+  openaiImageModel: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1',
 }
 
 export default config

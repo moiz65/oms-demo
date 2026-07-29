@@ -15,6 +15,8 @@ import customersReducer from './slices/customersSlice'
 import productsReducer from './slices/productsSlice'
 import categoriesReducer from './slices/categoriesSlice'
 import brandsReducer from './slices/brandsSlice'
+import addonsReducer from './slices/addonsSlice'
+import drinksReducer from './slices/drinksSlice'
 import reviewsReducer from './slices/reviewsSlice'
 import cartsReducer from './slices/cartsSlice'
 import marketingReducer from './slices/marketingSlice'
@@ -27,6 +29,7 @@ import { setCustomers } from './slices/customersSlice'
 import { setProducts } from './slices/productsSlice'
 import { setCategories } from './slices/categoriesSlice'
 import { setBrands } from './slices/brandsSlice'
+import { setDrinks } from './slices/drinksSlice'
 import { setReviews } from './slices/reviewsSlice'
 import { setCarts } from './slices/cartsSlice'
 import { setMarketing } from './slices/marketingSlice'
@@ -39,6 +42,8 @@ const rootReducer = combineReducers({
   products: productsReducer,
   categories: categoriesReducer,
   brands: brandsReducer,
+  addons: addonsReducer,
+  drinks: drinksReducer,
   reviews: reviewsReducer,
   carts: cartsReducer,
   marketing: marketingReducer,
@@ -50,10 +55,11 @@ const persistConfig = {
   key: 'restaurant-admin-store',
   version: 1,
   storage,
-  whitelist: ['auth', 'orders', 'customers', 'products', 'categories', 'brands', 'reviews', 'carts', 'marketing', 'settings'],
+  whitelist: ['auth', 'orders', 'customers', 'products', 'categories', 'brands', 'addons', 'drinks', 'reviews', 'carts', 'marketing', 'settings'],
   migrate: (state) => Promise.resolve({
     ...state,
     auth: state?.auth ?? { isAuthenticated: false, user: null, token: null },
+    drinks: state?.drinks ?? { items: [] },
   }),
 }
 
@@ -74,15 +80,18 @@ export const persistor = persistStore(store)
 export function seedMockData(dispatch) {
   dispatch(setCustomers([]))
   dispatch(setOrders([]))
-  dispatch(setProducts(mockData.products))
-  dispatch(setCategories(mockData.categories))
-  dispatch(setBrands(mockData.brands))
+  // Catalog is loaded from API via CatalogSync; keep empty until sync
+  dispatch(setProducts([]))
+  dispatch(setCategories([]))
+  dispatch(setBrands([]))
+  dispatch(setDrinks([]))
   dispatch(setReviews(mockData.reviews))
   dispatch(setCarts(mockData.carts))
   dispatch(setMarketing({
-    coupons: mockData.coupons,
-    discounts: mockData.discounts,
-    offers: mockData.offers,
+    coupons: [],
+    discounts: [],
+    offers: [],
+    deals: [],
   }))
   dispatch(setSettings(mockData.settings))
 }

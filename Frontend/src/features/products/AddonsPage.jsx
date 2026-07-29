@@ -1,0 +1,164 @@
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Pencil, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { DataTable } from '@/components/shared/DataTable'
+import { StatusBadge } from '@/components/shared/StatusBadge'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { addAddon, updateAddon, deleteAddon } from '@/store/slices/addonsSlice'
+import { selectAddons, selectAuth } from '@/store/selectors'
+import { formatCurrency } from '@/lib/formatters'
+import {
+  createAddonRequest,
+  updateAddonRequest,
+  deleteAddonRequest,
+} from '@/lib/api'
+
+const emptyForm = { name: '', price: '', status: 'active' }
+
+export default function AddonsPage() {
+  const dispatch = useAppDispatch()
+  const addons = useAppSelector(selectAddons)
+  const { token } = useAppSelector(selectAuth)
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [deleteId, setDeleteId] = useState(null)
+  const [form, setForm] = useState(emptyForm)
+  const [saving, setSaving] = useState(false)
+
+  const openCreate = () => {
+    setEditing(null)
+    setForm(emptyForm)
+    setOpen(true)
+  }
+
+  const openEdit = (addon) => {
+    setEditing(addon)
+    setForm({
+      name: addon.name,
+      price: String(addon.price ?? ''),
+      status: addon.status || 'active',
+    })
+    setOpen(true)
+  }
+
+  const handleSave = async () => {
+    if (!form.name.trim() || !token) {
+      toast.error('Name is required')
+      return
+    }
+    setSaving(true)
+    const payload = {
+      name: form.name.trim(),
+      price: parseFloat(form.price) || 0,
+      status: form.status,
+    }
+    try {
+      if (editing) {
+        const addon = await updateAddonRequest(token, editing.id, payload)
+        dispatch(updateAddon(addon))
+        toast.success('Addon updated')
+      } else {
+        const addon = await createAddonRequest(token, payload)
+        dispatch(addAddon(addon))
+        toast.success('Addon created')
+      }
+      setOpen(false)
+    } catch (err) {
+      toast.error(err.message || 'Failed to save addon')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteId || !token) return
+    try {
+      await deleteAddonRequest(token, deleteId)
+      dispatch(deleteAddon(deleteId))
+      toast.success('Deleted')
+      setDeleteId(null)
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete')
+    }
+  }
+
+  const columns = [
+    { header: 'Name', key: 'name' },
+    { header: 'Price', render: (r) => formatCurrency(r.price) },
+    { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+    {
+      header: 'Actions',
+      render: (r) => (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title="Addons"
+        description="Extras customers can add to menu items"
+        actionLabel="Add Addon"
+        onAction={openCreate}
+      />
+      <DataTable data={addons} columns={columns} searchKey="name" />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Addon</DialogTitle></DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label>Name</Label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Price</Label>
+              <Input
+                type="number"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Status</Label>
+              <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={() => setDeleteId(null)}
+        title="Delete Addon"
+        description="Delete this addon?"
+        onConfirm={handleDelete}
+      />
+    </div>
+  )
+}

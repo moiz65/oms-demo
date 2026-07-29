@@ -6,12 +6,23 @@ export const selectCustomers = (state) => state.customers.items
 export const selectProducts = (state) => state.products.items
 export const selectCategories = (state) => state.categories.items
 export const selectBrands = (state) => state.brands.items
+export const selectAddons = (state) => state.addons.items
+export const selectDrinks = (state) => state.drinks?.items || []
+export const selectCoupons = (state) => state.marketing.coupons || []
+export const selectDiscounts = (state) => state.marketing.discounts || []
+export const selectOffers = (state) => state.marketing.offers || []
+export const selectDeals = (state) => state.marketing.deals || []
 export const selectAuth = (state) => state.auth
 export const selectIsAuthenticated = (state) => state.auth.isAuthenticated
 export const selectCurrentUser = (state) => state.auth.user
 
 export const selectUpcomingOrders = createSelector([selectOrders], (orders) =>
   orders.filter((o) => ['pending', 'confirmed', 'preparing'].includes(o.status))
+)
+
+/** Orders placed but not yet received/confirmed by admin */
+export const selectPendingOrders = createSelector([selectOrders], (orders) =>
+  orders.filter((o) => o.status === 'pending')
 )
 
 export const selectRejectedOrders = createSelector([selectOrders], (orders) =>

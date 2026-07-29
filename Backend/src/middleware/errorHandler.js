@@ -5,6 +5,14 @@ export function errorHandler(err, _req, res, _next) {
     return sendError(res, err.statusCode, err.message)
   }
 
+  if (err?.code === 'LIMIT_FILE_SIZE') {
+    return sendError(res, 400, 'Image must be 5MB or smaller')
+  }
+
+  if (err?.statusCode) {
+    return sendError(res, err.statusCode, err.message || 'Request failed')
+  }
+
   console.error(err)
   return sendError(res, 500, 'Internal server error')
 }

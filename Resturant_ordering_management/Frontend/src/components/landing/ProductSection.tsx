@@ -1,0 +1,346 @@
+import { motion, AnimatePresence } from "motion/react";
+import { Plus, Star, Minus, X, ShoppingBag } from "lucide-react";
+import { SectionHeader } from "./HotDeals";
+import { Skeleton } from "../ui/skeleton";
+import { useState } from "react";
+import { useCartStore } from "../../store/CartStore";
+import type { DisplayProduct, MenuAddon } from "@/lib/api";
+
+type ProductSectionProps = {
+  title?: string;
+  eyebrow?: string;
+  subtitle?: string;
+  products: DisplayProduct[];
+  loading?: boolean;
+  emptyMessage?: string;
+  showHeader?: boolean;
+};
+
+export function ProductSection({
+  title = "Popular Items",
+  eyebrow = "Featured",
+  subtitle = "Hand-picked favorites trending this week.",
+  products,
+  loading = false,
+  emptyMessage = "No items available right now.",
+  showHeader = true,
+}: ProductSectionProps) {
+  const [selectedProduct, setSelectedProduct] = useState<DisplayProduct | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const { addItem } = useCartStore();
+
+  const availableAddons: MenuAddon[] = selectedProduct?.addons || [];
+
+  const openPopup = (product: DisplayProduct) => {
+    setSelectedProduct(product);
+    setQuantity(1);
+    setSpecialInstructions("");
+    setSelectedAddons([]);
+    setShowSuccess(false);
+    document.body.style.overflow = "hidden";
+  };
+
+  const closePopup = () => {
+    setSelectedProduct(null);
+    document.body.style.overflow = "auto";
+  };
+
+  const toggleAddon = (addonId: string) => {
+    setSelectedAddons((prev) =>
+      prev.includes(addonId) ? prev.filter((id) => id !== addonId) : [...prev, addonId]
+    );
+  };
+
+  const getUnitPrice = () => {
+    if (!selectedProduct) return 0;
+    const basePrice = selectedProduct.discountedPrice ?? selectedProduct.price;
+    const addonsTotal = availableAddons
+      .filter((a) => selectedAddons.includes(a.id))
+      .reduce((sum, a) => sum + a.price, 0);
+    return basePrice + addonsTotal;
+  };
+
+  const getTotalPrice = () => getUnitPrice() * quantity;
+
+  const handleAddToCart = () => {
+    if (!selectedProduct) return;
+
+    const chosen = availableAddons.filter((a) => selectedAddons.includes(a.id));
+    const addonNames = chosen.map((a) => a.name);
+
+    addItem({
+      productId: selectedProduct.id,
+      name: selectedProduct.name,
+      desc: selectedProduct.desc,
+      price: getUnitPrice(),
+      currency: selectedProduct.currency,
+      src: selectedProduct.src,
+      addons: addonNames,
+      selectedAddons: chosen,
+      specialInstructions: specialInstructions || undefined,
+      quantity,
+    });
+
+    setShowSuccess(true);
+    setTimeout(() => closePopup(), 1200);
+  };
+
+  return (
+    <>
+      <section className="py-20 lg:py-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {showHeader && <SectionHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />}
+          <div className={`${showHeader ? "mt-12" : ""} grid sm:grid-cols-2 lg:grid-cols-4 gap-5`}>
+            {loading
+              ? Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
+              : products.length === 0
+                ? (
+                  <p className="col-span-full text-center text-muted-foreground py-12">{emptyMessage}</p>
+                )
+                : products.map((p, i) => (
+                    <ProductCard key={p.id} p={p} i={i} onAddToCart={() => openPopup(p)} />
+                  ))}
+          </div>
+        </div>
+      </section>
+
+      <AnimatePresence>
+        {selectedProduct && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={closePopup}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="relative bg-card rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto border border-border shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={closePopup}
+                className="absolute top-4 right-4 z-10 h-10 w-10 rounded-full bg-background/80 backdrop-blur border border-border flex items-center justify-center hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="grid md:grid-cols-2 gap-6 p-6">
+                <div className="relative aspect-square rounded-2xl overflow-hidden bg-gradient-to-br from-surface to-card border border-border">
+                  {selectedProduct.src ? (
+                    <img
+                      src={selectedProduct.src}
+                      alt={selectedProduct.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : null}
+                  {selectedProduct.tag && (
+                    <span className="absolute top-3 left-3 text-[10px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
+                      {selectedProduct.tag}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-4">
+                  <div>
+                    <h2 className="text-2xl font-bold">{selectedProduct.name}</h2>
+                    <p className="text-sm text-muted-foreground mt-1">{selectedProduct.desc}</p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl font-bold text-primary">
+                      {selectedProduct.currency}
+                      {getTotalPrice().toFixed(2)}
+                    </span>
+                    {selectedProduct.discountedPrice != null && (
+                      <span className="text-sm text-muted-foreground line-through">
+                        {selectedProduct.currency}
+                        {selectedProduct.price.toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+
+                  {availableAddons.length > 0 && (
+                    <div className="border-t border-border pt-4">
+                      <h3 className="text-sm font-semibold mb-3">Add-ons</h3>
+                      <div className="space-y-2">
+                        {availableAddons.map((addon) => (
+                          <label
+                            key={addon.id}
+                            className="flex items-center justify-between p-3 rounded-xl border border-border hover:border-primary/50 cursor-pointer transition-colors"
+                          >
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={selectedAddons.includes(addon.id)}
+                                onChange={() => toggleAddon(addon.id)}
+                                className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
+                              />
+                              <span className="text-sm">{addon.name}</span>
+                            </div>
+                            <span className="text-sm font-medium">
+                              {selectedProduct.currency}
+                              {addon.price.toFixed(2)}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="border-t border-border pt-4">
+                    <h3 className="text-sm font-semibold mb-2">Special Instructions</h3>
+                    <textarea
+                      value={specialInstructions}
+                      onChange={(e) => setSpecialInstructions(e.target.value)}
+                      placeholder="Add any special requests..."
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm focus:outline-none focus:border-primary transition-colors resize-none"
+                      rows={2}
+                    />
+                  </div>
+
+                  <div className="border-t border-border pt-4 mt-auto">
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-2 bg-surface rounded-full border border-border p-1">
+                        <button
+                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="w-8 text-center font-medium text-sm">{quantity}</span>
+                        <button
+                          onClick={() => setQuantity(quantity + 1)}
+                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+
+                      <button
+                        onClick={handleAddToCart}
+                        className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                      >
+                        <ShoppingBag className="h-4 w-4" />
+                        Add to Cart — {selectedProduct.currency}
+                        {getTotalPrice().toFixed(2)}
+                      </button>
+                    </div>
+                  </div>
+
+                  <AnimatePresence>
+                    {showSuccess && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 10 }}
+                        className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full shadow-lg font-medium text-sm"
+                      >
+                        Added to cart!
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function ProductCard({
+  p,
+  i,
+  onAddToCart,
+}: {
+  p: DisplayProduct;
+  i: number;
+  onAddToCart: () => void;
+}) {
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.5, delay: i * 0.06 }}
+      whileHover={{ y: -6 }}
+      className="group rounded-3xl bg-card border border-border overflow-hidden hover:border-primary/50 transition-colors"
+    >
+      <div
+        className="relative aspect-[1/1] grid place-items-center bg-gradient-to-br from-surface to-card overflow-hidden cursor-pointer"
+        onClick={onAddToCart}
+      >
+        <div className="absolute inset-0 bg-radial-glow opacity-40" />
+        {p.src ? (
+          <img
+            src={p.src}
+            alt={p.name}
+            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <span className="text-5xl relative z-10">🍽️</span>
+        )}
+        {p.tag && (
+          <span className="absolute top-3 left-3 text-[10px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
+            {p.tag}
+          </span>
+        )}
+        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-background/70 backdrop-blur text-xs">
+          <Star className="h-3 w-3 fill-primary text-primary" />
+          {p.rating}
+        </div>
+      </div>
+      <div className="p-5 flex flex-col gap-3">
+        <div>
+          <h3 className="font-bold truncate">{p.name}</h3>
+          <p className="text-xs text-muted-foreground truncate">{p.desc}</p>
+        </div>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-lg font-display font-bold">
+              {p.currency}
+              {(p.discountedPrice ?? p.price).toFixed(2)}
+            </span>
+            {p.discountedPrice != null && (
+              <span className="text-xs text-muted-foreground line-through">
+                {p.currency}
+                {p.price.toFixed(2)}
+              </span>
+            )}
+          </div>
+          <button
+            onClick={onAddToCart}
+            aria-label={`Add ${p.name} to cart`}
+            className="grid place-items-center h-10 w-10 rounded-full bg-gradient-primary text-primary-foreground shadow-glow active:scale-90 hover:scale-110 transition-transform cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
+function ProductSkeleton() {
+  return (
+    <div className="rounded-3xl bg-card border border-border overflow-hidden">
+      <Skeleton className="aspect-[1/1] rounded-none border-0" />
+      <div className="p-5 space-y-3">
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-3 w-1/2" />
+        <div className="flex justify-between items-center pt-2">
+          <Skeleton className="h-6 w-16" />
+          <Skeleton className="h-10 w-10 rounded-full" />
+        </div>
+      </div>
+    </div>
+  );
+}

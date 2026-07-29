@@ -72,7 +72,9 @@ export async function createOrder(payload) {
     if (!item.name?.trim()) throw new ApiError(400, 'Each item must have a name')
   }
 
-  const status = payload.status || 'pending'
+  const source = payload.source || 'admin'
+  // Website orders always start unreceived; admin must receive/confirm them.
+  const status = source === 'website' ? 'pending' : payload.status || 'pending'
   if (!VALID_STATUSES.includes(status)) {
     throw new ApiError(400, 'Invalid order status')
   }
@@ -95,7 +97,7 @@ export async function createOrder(payload) {
       status,
       total,
       notes: payload.notes?.trim() || null,
-      source: payload.source || 'admin',
+      source,
       createdAt: payload.createdAt || new Date(),
     }, normalizedItems)
 
@@ -111,15 +113,19 @@ export async function createOrder(payload) {
   }
 }
 
-export async function updateOrderStatus(id, status) {
+export async function updateOrderStatus(id, status, rejectionReason) {
   if (!VALID_STATUSES.includes(status)) {
     throw new ApiError(400, 'Invalid order status')
+  }
+
+  if (['rejected', 'cancelled'].includes(status) && !rejectionReason?.trim()) {
+    throw new ApiError(400, 'Rejection reason is required')
   }
 
   const existing = await findOrderById(id)
   if (!existing) throw new ApiError(404, 'Order not found')
 
-  const order = await updateOrderStatusRecord(id, status)
+  const order = await updateOrderStatusRecord(id, status, rejectionReason)
 
   if (existing.customerId) {
     const connection = await pool.getConnection()

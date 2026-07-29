@@ -11,6 +11,8 @@ import {
   ChevronRight,
   UtensilsCrossed,
 } from 'lucide-react'
+import { useAppSelector } from '@/store/hooks'
+import { selectPendingOrders } from '@/store/selectors'
 import {
   Sidebar,
   SidebarContent,
@@ -39,7 +41,7 @@ const navItems = [
     title: 'Orders',
     icon: ShoppingCart,
     children: [
-      { title: 'Upcoming Orders', href: '/orders/upcoming' },
+      { title: 'Incoming Orders', href: '/orders/upcoming' },
       { title: 'Rejected Orders', href: '/orders/rejected' },
     ],
   },
@@ -50,6 +52,8 @@ const navItems = [
     children: [
       { title: 'All Products', href: '/products' },
       { title: 'Categories', href: '/products/categories' },
+      { title: 'Drinks', href: '/products/drinks' },
+      { title: 'Addons', href: '/products/addons' },
       { title: 'Brands/Collections', href: '/products/brands' },
       { title: 'Product Reviews', href: '/products/reviews' },
     ],
@@ -60,6 +64,7 @@ const navItems = [
     title: 'Marketing & Promotions',
     icon: Megaphone,
     children: [
+      { title: 'Deals', href: '/marketing/deals' },
       { title: 'Coupons', href: '/marketing/coupons' },
       { title: 'Discounts', href: '/marketing/discounts' },
       { title: 'Offers', href: '/marketing/offers' },
@@ -71,26 +76,40 @@ const navItems = [
     children: [
       { title: 'Payment Gateways', href: '/settings/payment' },
       { title: 'Shipping Methods', href: '/settings/shipping' },
+      { title: 'Order Tracking', href: '/settings/tracking' },
       { title: 'Users & Roles', href: '/settings/users' },
     ],
   },
 ]
 
-function NavItem({ item }) {
+function PendingBadge({ count }) {
+  if (!count) return null
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-amber-500 px-1 text-[10px] font-bold text-amber-950">
+      {count}
+    </span>
+  )
+}
+
+function NavItem({ item, pendingCount = 0 }) {
   const location = useLocation()
+  const isOrders = item.title === 'Orders'
   const isActive = item.href
     ? location.pathname === item.href
     : item.children?.some((c) => location.pathname === c.href)
 
   if (item.children) {
     return (
-      <Collapsible defaultOpen={isActive} className="group/collapsible">
+      <Collapsible defaultOpen={isActive || (isOrders && pendingCount > 0)} className="group/collapsible">
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
             <SidebarMenuButton tooltip={item.title}>
               <item.icon />
               <span>{item.title}</span>
-              <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
+              <span className="ml-auto flex items-center gap-1">
+                {isOrders ? <PendingBadge count={pendingCount} /> : null}
+                <ChevronRight className="transition-transform group-data-[state=open]/collapsible:rotate-90" />
+              </span>
             </SidebarMenuButton>
           </CollapsibleTrigger>
           <CollapsibleContent>
@@ -98,7 +117,12 @@ function NavItem({ item }) {
               {item.children.map((child) => (
                 <SidebarMenuSubItem key={child.href}>
                   <SidebarMenuSubButton asChild isActive={location.pathname === child.href}>
-                    <Link to={child.href}>{child.title}</Link>
+                    <Link to={child.href} className="flex w-full items-center justify-between gap-2">
+                      <span>{child.title}</span>
+                      {child.href === '/orders/upcoming' ? (
+                        <PendingBadge count={pendingCount} />
+                      ) : null}
+                    </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
               ))}
@@ -122,6 +146,8 @@ function NavItem({ item }) {
 }
 
 export function AppSidebar() {
+  const pendingCount = useAppSelector(selectPendingOrders).length
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -147,7 +173,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {navItems.map((item) => (
-                <NavItem key={item.title} item={item} />
+                <NavItem key={item.title} item={item} pendingCount={pendingCount} />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>

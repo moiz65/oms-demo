@@ -11,9 +11,17 @@ const ordersSlice = createSlice({
       state.items.unshift(action.payload)
     },
     updateOrderStatus: (state, action) => {
-      const { id, status } = action.payload
+      const { id, status, rejectionReason } = action.payload
       const order = state.items.find((o) => o.id === id)
-      if (order) order.status = status
+      if (order) {
+        order.status = status
+        if (rejectionReason !== undefined) {
+          order.rejectionReason = rejectionReason
+        }
+        if (!['rejected', 'cancelled'].includes(status)) {
+          order.rejectionReason = null
+        }
+      }
     },
     deleteOrder: (state, action) => {
       state.items = state.items.filter((o) => o.id !== action.payload)

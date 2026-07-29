@@ -3,17 +3,32 @@ import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useAppSelector } from '@/store/hooks'
 import { selectRejectedOrders } from '@/store/selectors'
-import { formatCurrency, formatDateTime } from '@/lib/formatters'
+import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
 
 export default function RejectedOrdersPage() {
   const orders = useAppSelector(selectRejectedOrders)
 
   const columns = [
-    { header: 'Order ID', key: 'id', render: (r) => <span className="font-mono text-xs">{r.id}</span> },
+    {
+      header: 'Order ID',
+      key: 'id',
+      render: (r) => (
+        <span className="font-mono text-xs" title={r.id}>{formatOrderId(r.id)}</span>
+      ),
+    },
     { header: 'Customer', key: 'customerName' },
     { header: 'Items', render: (r) => r.items.length },
     { header: 'Total', render: (r) => formatCurrency(r.total) },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+    {
+      header: 'Reason',
+      key: 'rejectionReason',
+      render: (r) => (
+        <span className="text-sm text-muted-foreground max-w-[200px] truncate block" title={r.rejectionReason}>
+          {r.rejectionReason || '—'}
+        </span>
+      ),
+    },
     { header: 'Date', render: (r) => formatDateTime(r.createdAt) },
   ]
 
