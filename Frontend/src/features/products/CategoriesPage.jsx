@@ -33,6 +33,17 @@ export default function CategoriesPage() {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const openCreate = () => {
     setEditing(null)
     setForm(emptyForm)
@@ -90,7 +101,7 @@ export default function CategoriesPage() {
         dispatch(addCategory(category))
         toast.success('Category created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save category')
     } finally {
@@ -144,7 +155,7 @@ export default function CategoriesPage() {
     <div>
       <PageHeader title="Categories" description="Organize products into categories" actionLabel="Add Category" onAction={openCreate} />
       <DataTable data={categories} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Category</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
@@ -193,14 +204,14 @@ export default function CategoriesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
+            <Button variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       <ConfirmDialog
         open={!!deleteId}
-        onOpenChange={() => setDeleteId(null)}
+        onOpenChange={(o) => !o && setDeleteId(null)}
         title="Delete Category"
         description="Delete this category?"
         onConfirm={handleDelete}

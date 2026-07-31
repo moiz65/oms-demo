@@ -151,7 +151,7 @@ export type PublicOrder = {
   statusLabel: string;
   statusMessage: string;
   eta: string | null;
-  items: Array<{ name: string; qty: number; price: number }>;
+  items: Array<{ productId?: string | null; name: string; qty: number; price: number }>;
   total: number;
   createdAt: string;
   updatedAt: string;
@@ -173,6 +173,54 @@ export type PublicOrder = {
   };
   pollIntervalSeconds: number;
 };
+
+export type PublicReviewEligibility = {
+  canReview: boolean;
+  hasReview: boolean;
+  reviewSummary: {
+    id: string;
+    overallRating: number;
+    status: string;
+    source: string;
+    createdAt: string;
+  } | null;
+  items: Array<{ productId: string | null; name: string }>;
+};
+
+export type SubmitPublicReviewPayload = {
+  overallRating: number;
+  comment?: string;
+  items?: Array<{
+    productId?: string | null;
+    productName: string;
+    rating: number;
+    comment?: string;
+  }>;
+};
+
+export async function fetchPublicReviewEligibility(
+  orderId: string,
+  phone?: string,
+): Promise<PublicReviewEligibility> {
+  const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
+  return parseResponse(await fetch(`${API_BASE}/public/orders/${orderId}/review${query}`));
+}
+
+export async function submitPublicReview(
+  orderId: string,
+  payload: SubmitPublicReviewPayload,
+  phone?: string,
+) {
+  const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/orders/${orderId}/review${query}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+  return data.review;
+}
 
 export async function fetchTrackingSettings(): Promise<TrackingSettings> {
   const data = await parseResponse(await fetch(`${API_BASE}/public/tracking-settings`));

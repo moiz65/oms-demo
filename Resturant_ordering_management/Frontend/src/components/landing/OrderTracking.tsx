@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { fetchPublicOrder, formatOrderId, type PublicOrder } from "@/lib/api";
+import { OrderReviewForm } from "@/components/landing/OrderReviewForm";
 import logo from "@/assets/main_logo.png";
 
 type OrderTrackingProps = {
@@ -215,6 +216,8 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                 <p className="text-sm text-muted-foreground">{order.rejectionReason}</p>
               </div>
             )}
+
+            <OrderReviewForm order={order} phone={phone} />
 
             <div>
               <h3 className="font-semibold mb-3">Order details</h3>

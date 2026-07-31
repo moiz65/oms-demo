@@ -153,6 +153,20 @@ export async function fetchCatalogBrands(token) {
   return data.brands
 }
 
+export async function createBrandRequest(token, payload) {
+  const data = await apiRequest('/catalog/brands', { method: 'POST', token, body: payload })
+  return data.brand
+}
+
+export async function updateBrandRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/brands/${id}`, { method: 'PATCH', token, body: payload })
+  return data.brand
+}
+
+export async function deleteBrandRequest(token, id) {
+  return apiRequest(`/catalog/brands/${id}`, { method: 'DELETE', token })
+}
+
 export async function fetchCatalogAddons(token) {
   const data = await apiRequest('/catalog/addons', { token })
   return data.addons
@@ -297,4 +311,86 @@ export function resolveMediaUrl(path) {
   if (path.startsWith('/uploads')) return path
   if (path.length <= 4) return '' // emoji placeholder
   return path.startsWith('/') ? path : `/${path}`
+}
+
+export async function fetchOrderReviews(token) {
+  const data = await apiRequest('/reviews', { token })
+  return data.reviews
+}
+
+export async function updateOrderReviewRequest(token, id, payload) {
+  const data = await apiRequest(`/reviews/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.review
+}
+
+export async function deleteOrderReviewRequest(token, id) {
+  return apiRequest(`/reviews/${id}`, {
+    method: 'DELETE',
+    token,
+  })
+}
+
+export async function fetchReviewSettings(token) {
+  const data = await apiRequest('/settings/reviews', { token })
+  return data.settings
+}
+
+export async function updateReviewSettings(token, payload) {
+  const data = await apiRequest('/settings/reviews', {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.settings
+}
+
+export async function fetchPaymentGateways(token) {
+  const data = await apiRequest('/catalog/payment-gateways', { token })
+  return data.paymentGateways
+}
+
+export async function updatePaymentGatewayRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/payment-gateways/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.paymentGateway
+}
+
+export async function fetchShippingMethods(token) {
+  const data = await apiRequest('/catalog/shipping-methods', { token })
+  return data.shippingMethods
+}
+
+export async function updateShippingMethodRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/shipping-methods/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.shippingMethod
+}
+
+export async function fetchAdminUsers(token) {
+  const data = await apiRequest('/catalog/users', { token })
+  return data.users
+}
+
+export async function createAdminUserRequest(token, payload) {
+  const data = await apiRequest('/catalog/users', { method: 'POST', token, body: payload })
+  return data.user
+}
+
+export async function updateAdminUserRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/users/${id}`, { method: 'PATCH', token, body: payload })
+  return data.user
+}
+
+export async function deleteAdminUserRequest(token, id) {
+  return apiRequest(`/catalog/users/${id}`, { method: 'DELETE', token })
 }

@@ -7,8 +7,10 @@ import { setBrands } from '@/store/slices/brandsSlice'
 import { setAddons } from '@/store/slices/addonsSlice'
 import { setDrinks } from '@/store/slices/drinksSlice'
 import { setMarketing } from '@/store/slices/marketingSlice'
+import { setSettings } from '@/store/slices/settingsSlice'
 import { selectAuth } from '@/store/selectors'
 import {
+  fetchAdminUsers,
   fetchCatalogAddons,
   fetchCatalogBrands,
   fetchCatalogCategories,
@@ -18,6 +20,8 @@ import {
   fetchCatalogDrinks,
   fetchCatalogOffers,
   fetchCatalogProducts,
+  fetchPaymentGateways,
+  fetchShippingMethods,
   isUnauthorizedError,
 } from '@/lib/api'
 import { logout } from '@/store/slices/authSlice'
@@ -33,18 +37,33 @@ export function CatalogSync() {
 
     async function load(showError = false) {
       try {
-        const [products, categories, brands, addons, drinks, coupons, discounts, offers, deals] =
-          await Promise.all([
-            fetchCatalogProducts(token),
-            fetchCatalogCategories(token),
-            fetchCatalogBrands(token),
-            fetchCatalogAddons(token),
-            fetchCatalogDrinks(token),
-            fetchCatalogCoupons(token),
-            fetchCatalogDiscounts(token),
-            fetchCatalogOffers(token),
-            fetchCatalogDeals(token),
-          ])
+        const [
+          products,
+          categories,
+          brands,
+          addons,
+          drinks,
+          coupons,
+          discounts,
+          offers,
+          deals,
+          paymentGateways,
+          shippingMethods,
+          users,
+        ] = await Promise.all([
+          fetchCatalogProducts(token),
+          fetchCatalogCategories(token),
+          fetchCatalogBrands(token),
+          fetchCatalogAddons(token),
+          fetchCatalogDrinks(token),
+          fetchCatalogCoupons(token),
+          fetchCatalogDiscounts(token),
+          fetchCatalogOffers(token),
+          fetchCatalogDeals(token),
+          fetchPaymentGateways(token),
+          fetchShippingMethods(token),
+          fetchAdminUsers(token),
+        ])
         if (!active) return
         dispatch(setProducts(products))
         dispatch(setCategories(categories))
@@ -52,6 +71,7 @@ export function CatalogSync() {
         dispatch(setAddons(addons))
         dispatch(setDrinks(drinks))
         dispatch(setMarketing({ coupons, discounts, offers, deals }))
+        dispatch(setSettings({ paymentGateways, shippingMethods, users }))
       } catch (err) {
         if (!active) return
         if (isUnauthorizedError(err)) {

@@ -310,7 +310,7 @@ export async function createCoupon(body) {
     minOrder: Number(body.minOrder ?? 0),
     maxUses: Number(body.maxUses ?? 0),
     usedCount: Number(body.usedCount ?? 0),
-    expiry: body.expiry || null,
+    expiry: normalizeDateTime(body.expiry),
     active: body.active === false ? 0 : 1,
   })
 }
@@ -325,7 +325,7 @@ export async function updateCoupon(id, body) {
     minOrder: Number(body.minOrder ?? existing.minOrder),
     maxUses: Number(body.maxUses ?? existing.maxUses),
     usedCount: Number(body.usedCount ?? existing.usedCount),
-    expiry: body.expiry !== undefined ? body.expiry : existing.expiry,
+    expiry: body.expiry !== undefined ? normalizeDateTime(body.expiry) : existing.expiry,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
   })
 }
@@ -348,8 +348,8 @@ export async function createDiscount(body) {
     value: Number(body.value ?? 0),
     category: body.category || 'All',
     active: body.active === false ? 0 : 1,
-    startDate: body.startDate || null,
-    endDate: body.endDate || null,
+    startDate: normalizeDateTime(body.startDate),
+    endDate: normalizeDateTime(body.endDate),
   })
 }
 
@@ -362,8 +362,8 @@ export async function updateDiscount(id, body) {
     value: Number(body.value ?? existing.value),
     category: body.category ?? existing.category,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
-    startDate: body.startDate !== undefined ? body.startDate : existing.startDate,
-    endDate: body.endDate !== undefined ? body.endDate : existing.endDate,
+    startDate: body.startDate !== undefined ? normalizeDateTime(body.startDate) : existing.startDate,
+    endDate: body.endDate !== undefined ? normalizeDateTime(body.endDate) : existing.endDate,
   })
 }
 
@@ -384,8 +384,8 @@ export async function createOffer(body) {
     type: body.type || 'bundle',
     conditions: body.conditions ?? '',
     active: body.active === false ? 0 : 1,
-    startDate: body.startDate || null,
-    endDate: body.endDate || null,
+    startDate: normalizeDateTime(body.startDate),
+    endDate: normalizeDateTime(body.endDate),
   })
 }
 
@@ -397,8 +397,8 @@ export async function updateOffer(id, body) {
     type: body.type ?? existing.type,
     conditions: body.conditions ?? existing.conditions,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
-    startDate: body.startDate !== undefined ? body.startDate : existing.startDate,
-    endDate: body.endDate !== undefined ? body.endDate : existing.endDate,
+    startDate: body.startDate !== undefined ? normalizeDateTime(body.startDate) : existing.startDate,
+    endDate: body.endDate !== undefined ? normalizeDateTime(body.endDate) : existing.endDate,
   })
 }
 

@@ -33,6 +33,17 @@ export default function CouponsPage() {
   const [form, setForm] = useState(emptyCoupon)
   const [saving, setSaving] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyCoupon)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const openCreate = () => { setEditing(null); setForm(emptyCoupon); setOpen(true) }
   const openEdit = (c) => {
     setEditing(c)
@@ -74,7 +85,7 @@ export default function CouponsPage() {
         dispatch(addCoupon(coupon))
         toast.success('Coupon created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save coupon')
     } finally {
@@ -113,7 +124,7 @@ export default function CouponsPage() {
     <div>
       <PageHeader title="Coupons" description="Create and manage discount coupon codes" actionLabel="Create Coupon" onAction={openCreate} />
       <DataTable data={coupons} columns={columns} searchKey="code" />
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Create'} Coupon</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
@@ -135,12 +146,12 @@ export default function CouponsPage() {
             <div className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /><Label>Active</Label></div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
+            <Button type="button" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} title="Delete Coupon" description="Delete this coupon?" onConfirm={handleDelete} />
+      <ConfirmDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)} title="Delete Coupon" description="Delete this coupon?" onConfirm={handleDelete} />
     </div>
   )
 }

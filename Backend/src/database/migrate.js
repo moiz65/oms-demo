@@ -36,7 +36,9 @@ async function migrate() {
               err.code === 'ER_DUP_FIELDNAME' ||
               err.code === 'ER_TABLE_EXISTS_ERROR' ||
               err.code === 'ER_DUP_KEYNAME' ||
-              err.code === 'ER_FK_DUP_NAME'
+              err.code === 'ER_FK_DUP_NAME' ||
+              err.code === 'ER_DUP_ENTRY' ||
+              err.errno === 121
             ) {
               console.log(`Skipped (already applied): ${file} (${err.code})`)
               continue

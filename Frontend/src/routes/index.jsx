@@ -22,6 +22,7 @@ import PaymentPage from '@/features/settings/PaymentPage'
 import ShippingPage from '@/features/settings/ShippingPage'
 import UsersPage from '@/features/settings/UsersPage'
 import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
+import ReviewSettingsPage from '@/features/settings/ReviewSettingsPage'
 
 export const router = createBrowserRouter([
   {
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
       { path: 'settings/payment', element: <PaymentPage /> },
       { path: 'settings/shipping', element: <ShippingPage /> },
       { path: 'settings/tracking', element: <OrderTrackingPage /> },
+      { path: 'settings/reviews', element: <ReviewSettingsPage /> },
       { path: 'settings/users', element: <UsersPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

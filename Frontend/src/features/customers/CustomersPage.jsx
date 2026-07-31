@@ -66,6 +66,16 @@ export default function CustomersPage() {
   const [deleteId, setDeleteId] = useState(null)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
+
+  const resetAndClose = () => {
+    setOpen(false)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
   const [saving, setSaving] = useState(false)
   const [filters, setFilters] = useState(defaultFilters)
 
@@ -142,8 +152,7 @@ export default function CustomersPage() {
       dispatch(addCustomer(customer))
       await refreshCustomers()
       toast.success('Customer created')
-      setOpen(false)
-      setForm(emptyForm)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to create customer')
     } finally {
@@ -276,7 +285,7 @@ export default function CustomersPage() {
         emptyMessage={hasActiveFilters ? 'No customers match your filters.' : 'No customers yet.'}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add Customer</DialogTitle>
@@ -296,7 +305,7 @@ export default function CustomersPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save Customer'}</Button>
           </DialogFooter>
         </DialogContent>

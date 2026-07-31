@@ -1,16 +1,7 @@
-import { useEffect } from 'react'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { seedMockData } from '@/store/index'
-
+/**
+ * Previously wiped catalog/marketing whenever orders were empty.
+ * Catalog and orders now load from the API via CatalogSync / OrdersCustomersSync.
+ */
 export function DataSeeder({ children }) {
-  const dispatch = useAppDispatch()
-  const orders = useAppSelector((s) => s.orders.items)
-
-  useEffect(() => {
-    if (orders.length === 0) {
-      seedMockData(dispatch)
-    }
-  }, [dispatch, orders.length])
-
   return children
 }

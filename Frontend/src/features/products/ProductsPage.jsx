@@ -109,6 +109,17 @@ export default function ProductsPage() {
   const [saving, setSaving] = useState(false)
   const [filters, setFilters] = useState(defaultFilters)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const getCategoryName = (id) => categories.find((c) => c.id === id)?.name || '—'
   const getBrandName = (id) => brands.find((b) => b.id === id)?.name || '—'
 
@@ -232,7 +243,7 @@ export default function ProductsPage() {
         dispatch(addProduct(product))
         toast.success('Product created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save product')
     } finally {
@@ -417,7 +428,7 @@ export default function ProductsPage() {
         emptyMessage={hasActiveFilters ? 'No products match your filters.' : 'No products yet. Add your first menu item.'}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit Product' : 'Add Product'}</DialogTitle>
@@ -566,7 +577,7 @@ export default function ProductsPage() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>

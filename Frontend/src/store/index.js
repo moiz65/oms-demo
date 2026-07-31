@@ -24,16 +24,7 @@ import settingsReducer from './slices/settingsSlice'
 import authReducer from './slices/authSlice'
 import uiReducer from './slices/uiSlice'
 import { mockData } from '@/mock'
-import { setOrders } from './slices/ordersSlice'
-import { setCustomers } from './slices/customersSlice'
-import { setProducts } from './slices/productsSlice'
-import { setCategories } from './slices/categoriesSlice'
-import { setBrands } from './slices/brandsSlice'
-import { setDrinks } from './slices/drinksSlice'
-import { setReviews } from './slices/reviewsSlice'
 import { setCarts } from './slices/cartsSlice'
-import { setMarketing } from './slices/marketingSlice'
-import { setSettings } from './slices/settingsSlice'
 
 const rootReducer = combineReducers({
   auth: authReducer,
@@ -53,13 +44,13 @@ const rootReducer = combineReducers({
 
 const persistConfig = {
   key: 'restaurant-admin-store',
-  version: 1,
+  version: 2,
   storage,
-  whitelist: ['auth', 'orders', 'customers', 'products', 'categories', 'brands', 'addons', 'drinks', 'reviews', 'carts', 'marketing', 'settings'],
+  // Persist auth only — catalog/orders/settings come from the API and must not be wiped by stale local state
+  whitelist: ['auth'],
   migrate: (state) => Promise.resolve({
     ...state,
     auth: state?.auth ?? { isAuthenticated: false, user: null, token: null },
-    drinks: state?.drinks ?? { items: [] },
   }),
 }
 
@@ -78,22 +69,8 @@ export const store = configureStore({
 export const persistor = persistStore(store)
 
 export function seedMockData(dispatch) {
-  dispatch(setCustomers([]))
-  dispatch(setOrders([]))
-  // Catalog is loaded from API via CatalogSync; keep empty until sync
-  dispatch(setProducts([]))
-  dispatch(setCategories([]))
-  dispatch(setBrands([]))
-  dispatch(setDrinks([]))
-  dispatch(setReviews(mockData.reviews))
+  // Do not clear API-backed catalog/orders — CatalogSync / OrdersCustomersSync own those.
   dispatch(setCarts(mockData.carts))
-  dispatch(setMarketing({
-    coupons: [],
-    discounts: [],
-    offers: [],
-    deals: [],
-  }))
-  dispatch(setSettings(mockData.settings))
 }
 
 export function resetDemoData(dispatch) {

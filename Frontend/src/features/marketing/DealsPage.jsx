@@ -175,6 +175,17 @@ export default function DealsPage() {
   const [form, setForm] = useState(createEmptyForm)
   const [saving, setSaving] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(createEmptyForm())
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const selectedDays = Array.isArray(form.daysOfWeek) ? form.daysOfWeek : ALL_DAYS
   const subtotal = useMemo(() => itemsSubtotal(form.items || []), [form.items])
 
@@ -398,7 +409,7 @@ export default function DealsPage() {
         dispatch(addDeal(deal))
         toast.success('Deal created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save deal')
     } finally {
@@ -526,7 +537,7 @@ export default function DealsPage() {
       />
       <DataTable data={deals} columns={columns} searchKey="title" />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit' : 'Create'} Deal</DialogTitle>
@@ -834,7 +845,7 @@ export default function DealsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : 'Save deal'}
             </Button>

@@ -72,6 +72,7 @@ export async function getPublicOrder(id, phoneQuery) {
     statusMessage: statusMeta.statusMessage,
     eta: statusMeta.eta,
     items: order.items.map((item) => ({
+      productId: item.productId || null,
       name: item.name,
       qty: item.qty,
       price: item.price,

@@ -34,6 +34,17 @@ export default function OffersPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const openCreate = () => { setEditing(null); setForm(emptyForm); setOpen(true) }
   const openEdit = (o) => {
     setEditing(o)
@@ -72,7 +83,7 @@ export default function OffersPage() {
         dispatch(addOffer(offer))
         toast.success('Offer created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save offer')
     } finally {
@@ -110,7 +121,7 @@ export default function OffersPage() {
     <div>
       <PageHeader title="Offers" description="Manage BOGO, bundles, and special offers" actionLabel="Create Offer" onAction={openCreate} />
       <DataTable data={offers} columns={columns} searchKey="title" />
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Create'} Offer</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
@@ -134,7 +145,7 @@ export default function OffersPage() {
             <div className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /><Label>Active</Label></div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>

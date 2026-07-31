@@ -38,6 +38,17 @@ export default function AddonsPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const openCreate = () => {
     setEditing(null)
     setForm(emptyForm)
@@ -75,7 +86,7 @@ export default function AddonsPage() {
         dispatch(addAddon(addon))
         toast.success('Addon created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save addon')
     } finally {
@@ -119,7 +130,7 @@ export default function AddonsPage() {
         onAction={openCreate}
       />
       <DataTable data={addons} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Addon</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
@@ -147,14 +158,14 @@ export default function AddonsPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
+            <Button type="button" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       <ConfirmDialog
         open={!!deleteId}
-        onOpenChange={() => setDeleteId(null)}
+        onOpenChange={(o) => !o && setDeleteId(null)}
         title="Delete Addon"
         description="Delete this addon?"
         onConfirm={handleDelete}

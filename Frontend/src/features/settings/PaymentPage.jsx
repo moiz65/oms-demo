@@ -3,15 +3,35 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { togglePaymentGateway } from '@/store/slices/settingsSlice'
+import { setSettings } from '@/store/slices/settingsSlice'
+import { selectAuth } from '@/store/selectors'
+import { updatePaymentGatewayRequest } from '@/lib/api'
 
 export default function PaymentPage() {
   const dispatch = useAppDispatch()
-  const gateways = useAppSelector((s) => s.settings.paymentGateways)
+  const { token } = useAppSelector(selectAuth)
+  const settings = useAppSelector((s) => s.settings)
+  const gateways = settings.paymentGateways
 
-  const handleToggle = (id) => {
-    dispatch(togglePaymentGateway(id))
-    toast.success('Payment gateway updated')
+  const handleToggle = async (gw) => {
+    if (!token) return
+    try {
+      const updated = await updatePaymentGatewayRequest(token, gw.id, {
+        name: gw.name,
+        description: gw.description,
+        icon: gw.icon,
+        enabled: !gw.enabled,
+      })
+      dispatch(
+        setSettings({
+          ...settings,
+          paymentGateways: gateways.map((g) => (g.id === gw.id ? updated : g)),
+        })
+      )
+      toast.success('Payment gateway updated')
+    } catch (err) {
+      toast.error(err.message || 'Failed to update gateway')
+    }
   }
 
   return (
@@ -28,10 +48,15 @@ export default function PaymentPage() {
                   <CardDescription>{gw.description}</CardDescription>
                 </div>
               </div>
-              <Switch checked={gw.enabled} onCheckedChange={() => handleToggle(gw.id)} />
+              <Switch checked={gw.enabled} onCheckedChange={() => handleToggle(gw)} />
             </CardHeader>
           </Card>
         ))}
+        {gateways.length === 0 && (
+          <p className="text-sm text-muted-foreground col-span-2 py-8 text-center">
+            No payment gateways loaded yet.
+          </p>
+        )}
       </div>
     </div>
   )

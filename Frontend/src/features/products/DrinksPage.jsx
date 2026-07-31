@@ -61,6 +61,17 @@ export default function DrinksPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const openCreate = () => {
     setEditing(null)
     setForm(emptyForm)
@@ -108,7 +119,7 @@ export default function DrinksPage() {
         dispatch(addDrink(drink))
         toast.success('Drink created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save drink')
     } finally {
@@ -179,7 +190,7 @@ export default function DrinksPage() {
       />
       <DataTable data={drinks} columns={columns} searchKey="name" />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit' : 'Add'} Drink</DialogTitle>
@@ -253,7 +264,7 @@ export default function DrinksPage() {
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>

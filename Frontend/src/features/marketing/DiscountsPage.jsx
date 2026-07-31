@@ -33,6 +33,17 @@ export default function DiscountsPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
 
+  const resetAndClose = () => {
+    setOpen(false)
+    setEditing(null)
+    setForm(emptyForm)
+  }
+
+  const handleOpenChange = (next) => {
+    if (!next) resetAndClose()
+    else setOpen(true)
+  }
+
   const openCreate = () => { setEditing(null); setForm(emptyForm); setOpen(true) }
   const openEdit = (d) => {
     setEditing(d)
@@ -73,7 +84,7 @@ export default function DiscountsPage() {
         dispatch(addDiscount(discount))
         toast.success('Discount created')
       }
-      setOpen(false)
+      resetAndClose()
     } catch (err) {
       toast.error(err.message || 'Failed to save discount')
     } finally {
@@ -112,7 +123,7 @@ export default function DiscountsPage() {
     <div>
       <PageHeader title="Discounts" description="Manage percentage and fixed discounts" actionLabel="Add Discount" onAction={openCreate} />
       <DataTable data={discounts} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent>
           <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Discount</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
@@ -134,7 +145,7 @@ export default function DiscountsPage() {
             <div className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /><Label>Active</Label></div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
           </DialogFooter>
         </DialogContent>
