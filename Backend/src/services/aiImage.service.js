@@ -2,7 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import OpenAI from 'openai'
 import config from '../config/index.js'
-import { UPLOADS_DIR } from '../middleware/upload.js'
+import { UPLOADS_DIR, saveBufferLocally } from '../middleware/upload.js'
+import { isCloudinaryConfigured, uploadImageBuffer } from './cloudinary.service.js'
 import { ApiError } from '../utils/response.js'
 
 function getClient() {
@@ -21,7 +22,13 @@ function buildPrompt({ title, description, kind = 'product' }) {
 
   const details = String(description || '').trim()
   const kindLabel =
-    kind === 'deal' ? 'restaurant combo meal deal' : kind === 'drink' ? 'restaurant beverage' : 'restaurant food dish'
+    kind === 'deal'
+      ? 'restaurant combo meal deal'
+      : kind === 'drink'
+        ? 'restaurant beverage'
+        : kind === 'addon'
+          ? 'restaurant food add-on or side'
+          : 'restaurant food dish'
 
   return [
     `Professional appetizing food photography of a ${kindLabel} named "${name}".`,
@@ -69,13 +76,16 @@ function mapOpenAiError(err) {
 }
 
 async function savePngBuffer(buffer) {
+  if (isCloudinaryConfigured()) {
+    return uploadImageBuffer(buffer, {
+      folder: 'restaurant-admin/ai',
+      publicId: `ai_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    })
+  }
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true })
   }
-  const filename = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`
-  const filepath = path.join(UPLOADS_DIR, filename)
-  fs.writeFileSync(filepath, buffer)
-  return `/uploads/${filename}`
+  return saveBufferLocally(buffer, '.png')
 }
 
 async function saveFromOpenAiResult(item) {
@@ -98,8 +108,6 @@ export async function generateCatalogImage({ title, description, kind }) {
 
   let result
   try {
-    // Do not send response_format — newer models (gpt-image-*) reject it;
-    // dall-e returns a URL by default, gpt-image returns b64_json.
     result = await client.images.generate({
       model,
       prompt,

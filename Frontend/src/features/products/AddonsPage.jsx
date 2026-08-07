@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { AiImageField } from '@/components/shared/AiImageField'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addAddon, updateAddon, deleteAddon } from '@/store/slices/addonsSlice'
 import { selectAddons, selectAuth } from '@/store/selectors'
@@ -24,9 +25,10 @@ import {
   createAddonRequest,
   updateAddonRequest,
   deleteAddonRequest,
+  resolveMediaUrl,
 } from '@/lib/api'
 
-const emptyForm = { name: '', price: '', status: 'active' }
+const emptyForm = { name: '', price: '', image: '', status: 'active' }
 
 export default function AddonsPage() {
   const dispatch = useAppDispatch()
@@ -60,6 +62,7 @@ export default function AddonsPage() {
     setForm({
       name: addon.name,
       price: String(addon.price ?? ''),
+      image: addon.image || '',
       status: addon.status || 'active',
     })
     setOpen(true)
@@ -74,6 +77,7 @@ export default function AddonsPage() {
     const payload = {
       name: form.name.trim(),
       price: parseFloat(form.price) || 0,
+      image: form.image || '',
       status: form.status,
     }
     try {
@@ -107,7 +111,23 @@ export default function AddonsPage() {
   }
 
   const columns = [
-    { header: 'Name', key: 'name' },
+    {
+      header: 'Addon',
+      render: (r) => (
+        <div className="flex items-center gap-3">
+          {r.image ? (
+            <img
+              src={resolveMediaUrl(r.image)}
+              alt=""
+              className="h-10 w-10 rounded object-cover border"
+            />
+          ) : (
+            <div className="h-10 w-10 rounded bg-muted border" />
+          )}
+          <span className="font-medium">{r.name}</span>
+        </div>
+      ),
+    },
     { header: 'Price', render: (r) => formatCurrency(r.price) },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     {
@@ -125,44 +145,53 @@ export default function AddonsPage() {
     <div>
       <PageHeader
         title="Addons"
-        description="Extras customers can add to menu items"
+        description="Extras customers can add to menu items — also shown on the ordering site"
         actionLabel="Add Addon"
         onAction={openCreate}
       />
       <DataTable data={addons} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Addon</DialogTitle></DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Price</Label>
-              <Input
-                type="number"
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>Status</Label>
-              <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={`${editing ? 'Edit' : 'Add'} Addon`}
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
             <Button type="button" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="grid gap-2">
+          <Label>Name</Label>
+          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <div className="grid gap-2">
+          <Label>Price</Label>
+          <Input
+            type="number"
+            value={form.price}
+            onChange={(e) => setForm({ ...form, price: e.target.value })}
+          />
+        </div>
+        <AiImageField
+          label="Image"
+          value={form.image}
+          title={form.name}
+          description="Food add-on or side for a restaurant meal"
+          kind="addon"
+          onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
+        />
+        <div className="grid gap-2">
+          <Label>Status</Label>
+          <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </FormDialog>
       <ConfirmDialog
         open={!!deleteId}
         onOpenChange={(o) => !o && setDeleteId(null)}

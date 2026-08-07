@@ -23,7 +23,6 @@ import marketingReducer from './slices/marketingSlice'
 import settingsReducer from './slices/settingsSlice'
 import authReducer from './slices/authSlice'
 import uiReducer from './slices/uiSlice'
-import { mockData } from '@/mock'
 import { setCarts } from './slices/cartsSlice'
 
 const rootReducer = combineReducers({
@@ -68,11 +67,7 @@ export const store = configureStore({
 
 export const persistor = persistStore(store)
 
-export function seedMockData(dispatch) {
-  // Do not clear API-backed catalog/orders — CatalogSync / OrdersCustomersSync own those.
-  dispatch(setCarts(mockData.carts))
-}
-
+/** CatalogSync owns carts; reset clears local list so the next poll refills from the API. */
 export function resetDemoData(dispatch) {
-  seedMockData(dispatch)
+  dispatch(setCarts([]))
 }

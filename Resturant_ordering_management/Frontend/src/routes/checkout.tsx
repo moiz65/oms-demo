@@ -3,7 +3,7 @@ import { CheckoutPage } from "../components/landing/Checkout";
 import { useCartStore } from "../store/CartStore";
 import { useEffect, useRef, useState } from "react";
 import { ShoppingBag } from "lucide-react";
-import { buildOrderPayload, createOrder, type WebsiteOrderData } from "../lib/api";
+import { buildOrderPayload, createOrder, getCheckoutSessionKey, recoverAbandonedCart, type WebsiteOrderData } from "../lib/api";
 
 export const Route = createFileRoute("/checkout")({
   component: CheckoutComponent,
@@ -23,6 +23,10 @@ function CheckoutComponent() {
     try {
       const order = await createOrder(buildOrderPayload(orderData));
       orderPlacedRef.current = true;
+      await recoverAbandonedCart({
+        sessionKey: getCheckoutSessionKey(),
+        email: orderData.emailAddress,
+      }).catch(() => null);
       clearCart();
       navigate({
         to: "/track/$orderId",

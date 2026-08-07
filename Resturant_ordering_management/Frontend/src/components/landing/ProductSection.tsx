@@ -1,10 +1,11 @@
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Star, Minus, X, ShoppingBag } from "lucide-react";
+import { Plus, Star, Minus, X, ShoppingBag, Utensils } from "lucide-react";
 import { SectionHeader } from "./HotDeals";
 import { Skeleton } from "../ui/skeleton";
 import { useState } from "react";
 import { useCartStore } from "../../store/CartStore";
-import type { DisplayProduct, MenuAddon } from "@/lib/api";
+import { useMenuStore } from "@/store/MenuStore";
+import { resolveMediaUrl, type DisplayProduct, type MenuAddon, type MenuDrink } from "@/lib/api";
 
 type ProductSectionProps = {
   title?: string;
@@ -14,6 +15,8 @@ type ProductSectionProps = {
   loading?: boolean;
   emptyMessage?: string;
   showHeader?: boolean;
+  /** Optional drink picker in the product modal (offers). */
+  enableDrinks?: boolean;
 };
 
 export function ProductSection({
@@ -24,21 +27,29 @@ export function ProductSection({
   loading = false,
   emptyMessage = "No items available right now.",
   showHeader = true,
+  enableDrinks = false,
 }: ProductSectionProps) {
   const [selectedProduct, setSelectedProduct] = useState<DisplayProduct | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+  const [selectedDrinkId, setSelectedDrinkId] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const { addItem } = useCartStore();
+  const menuDrinks = useMenuStore((s) => s.drinks);
 
   const availableAddons: MenuAddon[] = selectedProduct?.addons || [];
+  const drinkOptions: MenuDrink[] = enableDrinks
+    ? [...menuDrinks].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    : [];
+  const selectedDrink = drinkOptions.find((d) => d.id === selectedDrinkId) || null;
 
   const openPopup = (product: DisplayProduct) => {
     setSelectedProduct(product);
     setQuantity(1);
     setSpecialInstructions("");
     setSelectedAddons([]);
+    setSelectedDrinkId("");
     setShowSuccess(false);
     document.body.style.overflow = "hidden";
   };
@@ -60,7 +71,8 @@ export function ProductSection({
     const addonsTotal = availableAddons
       .filter((a) => selectedAddons.includes(a.id))
       .reduce((sum, a) => sum + a.price, 0);
-    return basePrice + addonsTotal;
+    const drinkPrice = selectedDrink ? Number(selectedDrink.price || 0) : 0;
+    return basePrice + addonsTotal + drinkPrice;
   };
 
   const getTotalPrice = () => getUnitPrice() * quantity;
@@ -70,17 +82,21 @@ export function ProductSection({
 
     const chosen = availableAddons.filter((a) => selectedAddons.includes(a.id));
     const addonNames = chosen.map((a) => a.name);
+    const drinkNote = selectedDrink ? `Drink: ${selectedDrink.name}` : null;
+    const notes = [specialInstructions.trim(), drinkNote].filter(Boolean).join(" · ");
 
     addItem({
       productId: selectedProduct.id,
-      name: selectedProduct.name,
+      name: selectedDrink
+        ? `${selectedProduct.name} + ${selectedDrink.name}`
+        : selectedProduct.name,
       desc: selectedProduct.desc,
       price: getUnitPrice(),
       currency: selectedProduct.currency,
       src: selectedProduct.src,
       addons: addonNames,
       selectedAddons: chosen,
-      specialInstructions: specialInstructions || undefined,
+      specialInstructions: notes || undefined,
       quantity,
     });
 
@@ -90,7 +106,7 @@ export function ProductSection({
 
   return (
     <>
-      <section className="py-20 lg:py-28">
+      <section className={showHeader ? "py-10 lg:py-14" : "py-4 lg:py-6"}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {showHeader && <SectionHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />}
           <div className={`${showHeader ? "mt-12" : ""} grid sm:grid-cols-2 lg:grid-cols-4 gap-5`}>
@@ -98,7 +114,9 @@ export function ProductSection({
               ? Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
               : products.length === 0
                 ? (
-                  <p className="col-span-full text-center text-muted-foreground py-12">{emptyMessage}</p>
+                  emptyMessage ? (
+                    <p className="col-span-full text-center text-muted-foreground py-12">{emptyMessage}</p>
+                  ) : null
                 )
                 : products.map((p, i) => (
                     <ProductCard key={p.id} p={p} i={i} onAddToCart={() => openPopup(p)} />
@@ -165,6 +183,38 @@ export function ProductSection({
                       </span>
                     )}
                   </div>
+
+                  {drinkOptions.length > 0 && (
+                    <div className="border-t border-border pt-4">
+                      <h3 className="text-sm font-semibold mb-2">Add a drink</h3>
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Optional — pick one to add with this item.
+                      </p>
+                      <select
+                        value={selectedDrinkId}
+                        onChange={(e) => setSelectedDrinkId(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-border bg-surface text-sm focus:outline-none focus:border-primary"
+                      >
+                        <option value="">No drink</option>
+                        {drinkOptions.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name} — {selectedProduct.currency}
+                            {Number(d.price || 0).toFixed(0)}
+                          </option>
+                        ))}
+                      </select>
+                      {selectedDrink?.image ? (
+                        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                          <img
+                            src={resolveMediaUrl(selectedDrink.image)}
+                            alt=""
+                            className="h-8 w-8 rounded-lg object-cover"
+                          />
+                          {selectedDrink.name}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
 
                   {availableAddons.length > 0 && (
                     <div className="border-t border-border pt-4">
@@ -286,7 +336,7 @@ function ProductCard({
             className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
-          <span className="text-5xl relative z-10">🍽️</span>
+          <Utensils className="h-12 w-12 text-muted-foreground/40 relative z-10" />
         )}
         {p.tag && (
           <span className="absolute top-3 left-3 text-[10px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">

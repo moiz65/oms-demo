@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addBrand, updateBrand, deleteBrand } from '@/store/slices/brandsSlice'
 import { selectAuth } from '@/store/selectors'
@@ -119,31 +119,30 @@ export default function BrandsPage() {
         onAction={openCreate}
       />
       <DataTable data={brands} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing ? 'Edit' : 'Add'} Brand</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Logo (emoji)</Label>
-              <Input value={form.logo} onChange={(e) => setForm({ ...form, logo: e.target.value })} />
-            </div>
-          </div>
-          <DialogFooter>
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={`${editing ? 'Edit' : 'Add'} Brand`}
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
             <Button type="button" onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="grid gap-2">
+          <Label>Name</Label>
+          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <div className="grid gap-2">
+          <Label>Logo (emoji)</Label>
+          <Input value={form.logo} onChange={(e) => setForm({ ...form, logo: e.target.value })} />
+        </div>
+      </FormDialog>
       <ConfirmDialog
         open={!!deleteId}
         onOpenChange={(o) => !o && setDeleteId(null)}

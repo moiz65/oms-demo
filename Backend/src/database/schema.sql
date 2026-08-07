@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_email VARCHAR(255)  NULL,
   customer_phone VARCHAR(30)   NULL,
   status         ENUM('pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+  subtotal       DECIMAL(12,2) NOT NULL DEFAULT 0,
+  offer_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  coupon_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  coupon_code    VARCHAR(60)   NULL,
+  tax_amount     DECIMAL(12,2) NOT NULL DEFAULT 0,
   total          DECIMAL(12,2) NOT NULL DEFAULT 0,
   notes          TEXT          NULL,
   rejection_reason TEXT        NULL,
@@ -109,6 +114,18 @@ CREATE TABLE IF NOT EXISTS brands (
   INDEX idx_brands_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS tax_codes (
+  id          VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name        VARCHAR(120)  NOT NULL,
+  code        VARCHAR(40)   NOT NULL,
+  rate        DECIMAL(8,4)  NOT NULL DEFAULT 0,
+  active      TINYINT(1)    NOT NULL DEFAULT 1,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_tax_codes_code (code),
+  INDEX idx_tax_codes_active (active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS products (
   id                VARCHAR(36)   NOT NULL PRIMARY KEY,
   name              VARCHAR(255)  NOT NULL,
@@ -125,6 +142,9 @@ CREATE TABLE IF NOT EXISTS products (
   is_featured       TINYINT(1)    NOT NULL DEFAULT 0,
   sort_order        INT           NOT NULL DEFAULT 0,
   sales             INT           NOT NULL DEFAULT 0,
+  tax_code_id       VARCHAR(36)   NULL,
+  tax_mode          ENUM('inclusive', 'exclusive') NOT NULL DEFAULT 'inclusive',
+  addon_mode        ENUM('none', 'all', 'selected') NOT NULL DEFAULT 'selected',
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
@@ -138,6 +158,7 @@ CREATE TABLE IF NOT EXISTS addons (
   id            VARCHAR(36)   NOT NULL PRIMARY KEY,
   name          VARCHAR(120)  NOT NULL,
   price         DECIMAL(12,2) NOT NULL DEFAULT 0,
+  image         VARCHAR(500)  NULL,
   status        ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -250,15 +271,27 @@ CREATE TABLE IF NOT EXISTS discounts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS offers (
-  id          VARCHAR(36)  NOT NULL PRIMARY KEY,
-  title       VARCHAR(180) NOT NULL,
-  type        VARCHAR(60)  NOT NULL DEFAULT 'bundle',
-  conditions  TEXT         NULL,
-  active      TINYINT(1)   NOT NULL DEFAULT 1,
-  start_date  DATETIME     NULL,
-  end_date    DATETIME     NULL,
-  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  id               VARCHAR(36)  NOT NULL PRIMARY KEY,
+  title            VARCHAR(180) NOT NULL,
+  description      TEXT         NULL,
+  type             VARCHAR(60)  NOT NULL DEFAULT 'percentage',
+  conditions       TEXT         NULL,
+  discount_value   DECIMAL(12,2) NOT NULL DEFAULT 0,
+  min_order        DECIMAL(12,2) NOT NULL DEFAULT 0,
+  max_discount     DECIMAL(12,2) NULL,
+  buy_qty          INT          NOT NULL DEFAULT 1,
+  get_qty          INT          NOT NULL DEFAULT 1,
+  apply_scope      ENUM('all', 'category', 'products') NOT NULL DEFAULT 'all',
+  category_id      VARCHAR(36)  NULL,
+  product_ids      JSON         NULL,
+  free_product_id  VARCHAR(36)  NULL,
+  tax_code_id      VARCHAR(36)  NULL,
+  tax_mode         ENUM('inclusive', 'exclusive') NOT NULL DEFAULT 'inclusive',
+  active           TINYINT(1)   NOT NULL DEFAULT 1,
+  start_date       DATETIME     NULL,
+  end_date         DATETIME     NULL,
+  created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS deals (
@@ -269,9 +302,8 @@ CREATE TABLE IF NOT EXISTS deals (
   image           VARCHAR(255) NULL,
   price           DECIMAL(12,2) NOT NULL DEFAULT 0,
   original_price  DECIMAL(12,2) NULL,
-  coupon_id       VARCHAR(36)  NULL,
-  discount_id     VARCHAR(36)  NULL,
-  offer_id        VARCHAR(36)  NULL,
+  tax_code_id     VARCHAR(36)  NULL,
+  tax_mode        ENUM('inclusive', 'exclusive') NOT NULL DEFAULT 'inclusive',
   start_at        DATETIME     NULL,
   end_at          DATETIME     NULL,
   days_of_week    JSON         NULL,
@@ -280,11 +312,10 @@ CREATE TABLE IF NOT EXISTS deals (
   show_countdown  TINYINT(1)   NOT NULL DEFAULT 1,
   active          TINYINT(1)   NOT NULL DEFAULT 1,
   sort_order      INT          NOT NULL DEFAULT 0,
+  addon_mode      ENUM('none', 'all', 'selected') NOT NULL DEFAULT 'none',
+  addon_ids       JSON         NULL,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_deals_coupon FOREIGN KEY (coupon_id) REFERENCES coupons(id) ON DELETE SET NULL,
-  CONSTRAINT fk_deals_discount FOREIGN KEY (discount_id) REFERENCES discounts(id) ON DELETE SET NULL,
-  CONSTRAINT fk_deals_offer FOREIGN KEY (offer_id) REFERENCES offers(id) ON DELETE SET NULL,
   INDEX idx_deals_active_schedule (active, start_at, end_at),
   INDEX idx_deals_sort (sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -299,6 +330,8 @@ CREATE TABLE IF NOT EXISTS deal_items (
   name        VARCHAR(255)  NOT NULL,
   qty         INT           NOT NULL DEFAULT 1,
   unit_price  DECIMAL(12,2) NOT NULL DEFAULT 0,
+  customer_choice TINYINT(1) NOT NULL DEFAULT 0,
+  choice_ids  JSON          NULL,
   sort_order  INT           NOT NULL DEFAULT 0,
   created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_deal_items_deal FOREIGN KEY (deal_id) REFERENCES deals(id) ON DELETE CASCADE,
@@ -334,11 +367,19 @@ CREATE TABLE IF NOT EXISTS abandoned_carts (
   customer_id    VARCHAR(36)   NULL,
   customer_name  VARCHAR(120)  NOT NULL,
   email          VARCHAR(255)  NULL,
+  phone          VARCHAR(40)   NULL,
+  address        TEXT          NULL,
+  landmark       VARCHAR(255)  NULL,
+  delivery_type  VARCHAR(20)   NULL,
+  session_key    VARCHAR(64)   NULL,
+  details        JSON          NULL,
   items          JSON          NOT NULL,
   value          DECIMAL(12,2) NOT NULL DEFAULT 0,
   abandoned_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   recovered      TINYINT(1)    NOT NULL DEFAULT 0,
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_carts_recovered (recovered)
+  INDEX idx_carts_recovered (recovered),
+  INDEX idx_carts_session (session_key),
+  INDEX idx_carts_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

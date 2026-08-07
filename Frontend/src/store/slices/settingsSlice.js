@@ -6,16 +6,41 @@ const settingsSlice = createSlice({
     paymentGateways: [],
     shippingMethods: [],
     users: [],
+    taxCodes: [],
   },
   reducers: {
     setSettings: (state, action) => {
       state.paymentGateways = action.payload.paymentGateways
       state.shippingMethods = action.payload.shippingMethods
       state.users = action.payload.users
+      if (action.payload.taxCodes !== undefined) state.taxCodes = action.payload.taxCodes
+    },
+    setTaxCodes: (state, action) => {
+      state.taxCodes = action.payload
+    },
+    addTaxCode: (state, action) => {
+      state.taxCodes.push(action.payload)
+    },
+    updateTaxCode: (state, action) => {
+      const idx = state.taxCodes.findIndex((t) => t.id === action.payload.id)
+      if (idx !== -1) state.taxCodes[idx] = action.payload
+    },
+    deleteTaxCode: (state, action) => {
+      state.taxCodes = state.taxCodes.filter((t) => t.id !== action.payload)
     },
     togglePaymentGateway: (state, action) => {
       const gw = state.paymentGateways.find((p) => p.id === action.payload)
       if (gw) gw.enabled = !gw.enabled
+    },
+    addPaymentGateway: (state, action) => {
+      state.paymentGateways.unshift(action.payload)
+    },
+    updatePaymentGateway: (state, action) => {
+      const idx = state.paymentGateways.findIndex((p) => p.id === action.payload.id)
+      if (idx !== -1) state.paymentGateways[idx] = action.payload
+    },
+    deletePaymentGateway: (state, action) => {
+      state.paymentGateways = state.paymentGateways.filter((p) => p.id !== action.payload)
     },
     updateShippingMethod: (state, action) => {
       const idx = state.shippingMethods.findIndex((s) => s.id === action.payload.id)
@@ -40,7 +65,14 @@ const settingsSlice = createSlice({
 
 export const {
   setSettings,
+  setTaxCodes,
+  addTaxCode,
+  updateTaxCode,
+  deleteTaxCode,
   togglePaymentGateway,
+  addPaymentGateway,
+  updatePaymentGateway,
+  deletePaymentGateway,
   updateShippingMethod,
   toggleShippingMethod,
   addUser,

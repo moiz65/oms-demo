@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDrink, updateDrink, deleteDrink } from '@/store/slices/drinksSlice'
 import { selectDrinks, selectAuth } from '@/store/selectors'
@@ -190,87 +190,87 @@ export default function DrinksPage() {
       />
       <DataTable data={drinks} columns={columns} searchKey="name" />
 
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editing ? 'Edit' : 'Add'} Drink</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-2">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Description</Label>
-              <Textarea
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Price</Label>
-                <Input
-                  type="number"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label>Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
-                    <SelectItem value="out_of_stock">Out of stock</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <div className="flex items-center gap-2">
-                <Switch
-                  checked={form.stockUnlimited}
-                  onCheckedChange={(v) => setForm({ ...form, stockUnlimited: v })}
-                />
-                <Label>Unlimited stock</Label>
-              </div>
-              {!form.stockUnlimited ? (
-                <Input
-                  type="number"
-                  min="0"
-                  value={form.stock}
-                  onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                  placeholder="Stock quantity"
-                />
-              ) : null}
-            </div>
-            <div className="grid gap-2">
-              <Label>Sort order</Label>
-              <Input
-                type="number"
-                value={form.sortOrder}
-                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-              />
-            </div>
-            <AiImageField
-              label="Image"
-              value={form.image}
-              title={form.name}
-              description={form.description}
-              kind="drink"
-              onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
-            />
-          </div>
-          <DialogFooter>
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={`${editing ? 'Edit' : 'Add'} Drink`}
+        size="md"
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="grid gap-2">
+          <Label>Name</Label>
+          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <div className="grid gap-2">
+          <Label>Description</Label>
+          <Textarea
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-2">
+            <Label>Price</Label>
+            <Input
+              type="number"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label>Status</Label>
+            <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="out_of_stock">Out of stock</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <div className="flex items-center gap-2">
+            <Switch
+              checked={form.stockUnlimited}
+              onCheckedChange={(v) => setForm({ ...form, stockUnlimited: v })}
+            />
+            <Label>Unlimited stock</Label>
+          </div>
+          {!form.stockUnlimited ? (
+            <Input
+              type="number"
+              min="0"
+              value={form.stock}
+              onChange={(e) => setForm({ ...form, stock: e.target.value })}
+              placeholder="Stock quantity"
+            />
+          ) : null}
+        </div>
+        <div className="grid gap-2">
+          <Label>Sort order</Label>
+          <Input
+            type="number"
+            value={form.sortOrder}
+            onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+          />
+        </div>
+        <AiImageField
+          label="Image"
+          value={form.image}
+          title={form.name}
+          description={form.description}
+          kind="drink"
+          onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
+        />
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleteId}

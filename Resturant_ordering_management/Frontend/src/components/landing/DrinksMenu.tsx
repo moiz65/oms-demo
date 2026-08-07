@@ -1,9 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { ProductSection } from "./ProductSection";
 import { useMenuStore } from "@/store/MenuStore";
 import { useMenuLoading } from "@/hooks/useMenuProducts";
 import { resolveMediaUrl, toDisplayProduct, type DisplayProduct } from "@/lib/api";
-import { useMemo } from "react";
 
 export function DrinksMenu() {
   const loadMenu = useMenuStore((s) => s.loadMenu);
@@ -22,7 +21,7 @@ export function DrinksMenu() {
           toDisplayProduct({
             id: drink.id,
             name: drink.name,
-            description: drink.description || "Refreshing drink",
+            description: drink.description || "",
             price: drink.price,
             image: drink.image,
             sortOrder: drink.sortOrder,
@@ -39,12 +38,14 @@ export function DrinksMenu() {
   if (loaded && !isLoading && products.length === 0) return null;
 
   return (
-    <ProductSection
-      title="Drinks"
-      eyebrow="Beverages"
-      subtitle="Cold drinks and beverages — order alone or add them into deals."
-      products={products}
-      loading={isLoading}
-    />
+    <div id="drinks">
+      <ProductSection
+        title="Drinks"
+        eyebrow="Beverages"
+        subtitle="Order on their own or add with a meal."
+        products={products}
+        loading={isLoading}
+      />
+    </div>
   );
 }

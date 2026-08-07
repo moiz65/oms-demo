@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Percent, ShoppingBag, Tag, Timer, Check, X } from "lucide-react";
+import { Percent, ShoppingBag, Tag, Timer, Check, X, Minus, Plus } from "lucide-react";
 import { fetchPublicDeals, resolveMediaUrl, type MenuAddon, type PublicDeal } from "@/lib/api";
 import { useCartStore } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
@@ -133,8 +133,11 @@ function DealCard({
         <ul className="relative mt-3 space-y-1 text-sm text-muted-foreground">
           {items.slice(0, 4).map((item) => (
             <li key={item.id || `${item.name}-${item.qty}`}>
-              {item.qty}× {item.name}
-              {item.itemType && item.itemType !== "product" ? (
+              {item.qty}×{" "}
+              {item.customerChoice && item.itemType === "drink"
+                ? "Choose your drink"
+                : item.name}
+              {item.itemType && item.itemType !== "product" && !item.customerChoice ? (
                 <span className="ml-1 text-[10px] uppercase tracking-wide opacity-70">
                   ({item.itemType})
                 </span>
@@ -198,8 +201,13 @@ export function HotDeals() {
   const [addedId, setAddedId] = useState<string | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<PublicDeal | null>(null);
   const [extraAddonIds, setExtraAddonIds] = useState<string[]>([]);
+  /** slotKey (item.id) → chosen drink id */
+  const [drinkChoices, setDrinkChoices] = useState<Record<string, string>>({});
+  const [quantity, setQuantity] = useState(1);
+  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
   const addItem = useCartStore((s) => s.addItem);
-  const menuAddons = useMenuStore((s) => s.addons);
+  const menuDrinks = useMenuStore((s) => s.drinks);
   const loadMenu = useMenuStore((s) => s.loadMenu);
 
   const loadDeals = useCallback(async (showLoading = false) => {
@@ -240,12 +248,20 @@ export function HotDeals() {
   const openDealModal = (deal: PublicDeal) => {
     setSelectedDeal(deal);
     setExtraAddonIds([]);
+    setDrinkChoices({});
+    setQuantity(1);
+    setSpecialInstructions("");
+    setShowSuccess(false);
     document.body.style.overflow = "hidden";
   };
 
   const closeDealModal = () => {
     setSelectedDeal(null);
     setExtraAddonIds([]);
+    setDrinkChoices({});
+    setQuantity(1);
+    setSpecialInstructions("");
+    setShowSuccess(false);
     document.body.style.overflow = "auto";
   };
 
@@ -255,37 +271,86 @@ export function HotDeals() {
     );
   };
 
+  const drinksForSlot = (item: NonNullable<PublicDeal["items"]>[number]) => {
+    const active = menuDrinks.filter((d) => d.status !== "inactive");
+    const allowed = Array.isArray(item.choiceIds) ? item.choiceIds.filter(Boolean) : [];
+    if (!allowed.length) return active;
+    return active.filter((d) => allowed.includes(d.id));
+  };
+
+  const dealUnitPrice = () => {
+    if (!selectedDeal) return 0;
+    const base = Number(selectedDeal.price ?? 0);
+    const pool = selectedDeal.addons || [];
+    const addonTotal = pool
+      .filter((a) => extraAddonIds.includes(a.id))
+      .reduce((sum, a) => sum + Number(a.price || 0), 0);
+    return base + addonTotal;
+  };
+
+  const dealTotalPrice = () => dealUnitPrice() * quantity;
+
   const confirmAddDeal = () => {
     if (!selectedDeal) return;
     const price = Number(selectedDeal.price ?? 0);
     if (!Number.isFinite(price) || price <= 0) return;
 
     const items = selectedDeal.items || [];
-    const bundle = items.map((i) => `${i.qty}× ${i.name}`).join(", ");
-    const chosen = menuAddons.filter((a) => extraAddonIds.includes(a.id));
+    const choiceSlots = items.filter((i) => i.itemType === "drink" && i.customerChoice);
+    for (const slot of choiceSlots) {
+      const key = slot.id || slot.name;
+      if (!drinkChoices[key]) {
+        window.alert("Please choose your drink for this deal.");
+        return;
+      }
+    }
+
+    const includedLabels = items.map((i) => {
+      const key = i.id || i.name;
+      if (i.itemType === "drink" && i.customerChoice) {
+        const drink = menuDrinks.find((d) => d.id === drinkChoices[key]);
+        return `${i.qty}× ${drink?.name || "Drink"}`;
+      }
+      return `${i.qty}× ${i.name}`;
+    });
+    const bundle = includedLabels.join(", ");
+    const includedAddonIds = new Set(
+      items.filter((i) => i.itemType === "addon" && i.addonId).map((i) => i.addonId as string)
+    );
+    const chosen = (selectedDeal.addons || []).filter(
+      (a) => extraAddonIds.includes(a.id) && !includedAddonIds.has(a.id)
+    );
     const addonTotal = chosen.reduce((sum, a) => sum + Number(a.price || 0), 0);
     const addonNames = chosen.map((a) => a.name);
+    const chosenDrinkNames = choiceSlots.map((slot) => {
+      const drink = menuDrinks.find((d) => d.id === drinkChoices[slot.id || slot.name]);
+      return drink?.name;
+    }).filter(Boolean);
     const noteParts = [
       bundle ? `Includes: ${bundle}` : null,
-      addonNames.length ? `Extra addons: ${addonNames.join(", ")}` : null,
+      chosenDrinkNames.length ? `Drink choice: ${chosenDrinkNames.join(", ")}` : null,
+      addonNames.length ? `Extras: ${addonNames.join(", ")}` : null,
       selectedDeal.couponCode ? `Promo code: ${selectedDeal.couponCode}` : null,
+      specialInstructions.trim() || null,
     ].filter(Boolean);
 
     addItem({
       productId: `deal:${selectedDeal.id}`,
       name: selectedDeal.title,
-      desc: selectedDeal.description || bundle || "Deal combo",
+      desc: selectedDeal.description || "Deal combo",
       price: price + addonTotal,
       currency: "Rs ",
       src: resolveMediaUrl(selectedDeal.image) || "",
-      addons: [...(bundle ? [bundle] : []), ...addonNames],
+      includedItems: includedLabels,
+      addons: addonNames,
       selectedAddons: chosen,
       specialInstructions: noteParts.join(" · ") || undefined,
-      quantity: 1,
+      quantity,
     });
 
     setAddedId(selectedDeal.id);
-    closeDealModal();
+    setShowSuccess(true);
+    window.setTimeout(() => closeDealModal(), 1200);
     window.setTimeout(
       () => setAddedId((cur) => (cur === selectedDeal.id ? null : cur)),
       1600
@@ -293,19 +358,28 @@ export function HotDeals() {
   };
 
   const visible = deals.filter((d) => isDealLiveNow(d, now));
-  const modalAddonTotal = menuAddons
-    .filter((a) => extraAddonIds.includes(a.id))
-    .reduce((sum, a) => sum + Number(a.price || 0), 0);
+  const dealImage = selectedDeal ? resolveMediaUrl(selectedDeal.image) : "";
+  const hasCompare =
+    selectedDeal?.originalPrice != null &&
+    Number(selectedDeal.originalPrice) > Number(selectedDeal.price ?? 0);
+  const includedAddonIds = new Set(
+    (selectedDeal?.items || [])
+      .filter((i) => i.itemType === "addon" && i.addonId)
+      .map((i) => i.addonId as string)
+  );
+  const extraAddons = (selectedDeal?.addons || []).filter(
+    (a) => !includedAddonIds.has(a.id)
+  );
 
   if (!loading && visible.length === 0) return null;
 
   return (
-    <section id="deals" className="py-20 lg:py-28">
+    <section id="deals" className="py-10 lg:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
-          eyebrow="Hot Deals"
-          title="Flame-priced offers"
-          subtitle="Limited-time combos — add to cart, pick extra addons, and checkout."
+          eyebrow="Combo Deals"
+          title="Limited-time combos"
+          subtitle="Fixed-price meals — pick your drink and extras, then add to cart."
         />
 
         {loading ? (
@@ -335,90 +409,222 @@ export function HotDeals() {
       <AnimatePresence>
         {selectedDeal ? (
           <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
             onClick={closeDealModal}
           >
             <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              className="w-full max-w-md rounded-3xl bg-background border border-border p-6 shadow-xl"
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="relative bg-card rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-hidden border border-border shadow-2xl flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-xl font-bold">{selectedDeal.title}</h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Deal price Rs {Number(selectedDeal.price || 0).toFixed(0)}
-                    {modalAddonTotal > 0
-                      ? ` + extras Rs ${modalAddonTotal.toFixed(0)}`
-                      : ""}
-                  </p>
-                </div>
-                <button type="button" onClick={closeDealModal} className="p-1 rounded-lg hover:bg-muted">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {(selectedDeal.items || []).length > 0 ? (
-                <div className="mt-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Included
-                  </p>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {(selectedDeal.items || []).map((item) => (
-                      <li key={item.id || item.name}>
-                        {item.qty}× {item.name}
-                        {item.itemType && item.itemType !== "product" ? (
-                          <span className="ml-1 text-[10px] uppercase opacity-60">
-                            ({item.itemType})
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {menuAddons.length > 0 ? (
-                <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Add extras
-                  </p>
-                  <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
-                    {menuAddons.map((addon: MenuAddon) => (
-                      <label
-                        key={addon.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm cursor-pointer hover:bg-muted/40"
-                      >
-                        <span className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={extraAddonIds.includes(addon.id)}
-                            onChange={() => toggleExtraAddon(addon.id)}
-                          />
-                          {addon.name}
-                        </span>
-                        <span className="text-muted-foreground">
-                          +Rs {Number(addon.price || 0).toFixed(0)}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
               <button
                 type="button"
-                onClick={confirmAddDeal}
-                className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground px-4 py-2.5 text-sm font-semibold hover:opacity-90"
+                onClick={closeDealModal}
+                className="absolute top-4 right-4 z-10 h-10 w-10 rounded-full bg-background/80 backdrop-blur border border-border flex items-center justify-center hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"
               >
-                <ShoppingBag className="h-4 w-4" />
-                Add to cart · Rs {(Number(selectedDeal.price || 0) + modalAddonTotal).toFixed(0)}
+                <X className="h-4 w-4" />
               </button>
+
+              <div className="grid md:grid-cols-2 gap-0 min-h-0 flex-1 overflow-hidden">
+                <div className="relative aspect-[4/3] md:aspect-auto md:min-h-[420px] overflow-hidden bg-gradient-to-br from-surface to-card border-b md:border-b-0 md:border-r border-border">
+                  {dealImage ? (
+                    <img
+                      src={dealImage}
+                      alt={selectedDeal.title}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center bg-gradient-primary/20">
+                      <Timer className="h-16 w-16 text-primary opacity-60" />
+                    </div>
+                  )}
+                  {selectedDeal.badgeText ? (
+                    <span className="absolute top-3 left-3 text-[10px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
+                      {selectedDeal.badgeText}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col min-h-0 max-h-[90vh] md:max-h-none">
+                  <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                  <div>
+                    <h2 className="text-2xl font-bold pr-10">{selectedDeal.title}</h2>
+                    {selectedDeal.description ? (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {selectedDeal.description}
+                      </p>
+                    ) : null}
+                    <div className="flex items-baseline gap-2 mt-3">
+                      <span className="text-2xl font-bold text-primary">
+                        Rs {dealTotalPrice().toFixed(0)}
+                      </span>
+                      {hasCompare ? (
+                        <span className="text-sm text-muted-foreground line-through">
+                          Rs {(Number(selectedDeal.originalPrice) * quantity).toFixed(0)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {(selectedDeal.items || []).length > 0 ? (
+                    <section className="rounded-2xl border border-border bg-surface/40 p-4 space-y-3">
+                      <div>
+                        <h3 className="text-sm font-semibold">Included in deal</h3>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Covered by the deal price — not charged again
+                        </p>
+                      </div>
+                      <ul className="space-y-2">
+                        {(selectedDeal.items || []).map((item) => {
+                          const key = item.id || item.name;
+                          if (item.itemType === "drink" && item.customerChoice) {
+                            const options = drinksForSlot(item);
+                            return (
+                              <li
+                                key={key}
+                                className="rounded-xl border border-primary/40 bg-primary/5 p-3 space-y-2"
+                              >
+                                <div className="flex items-center justify-between gap-2 text-sm">
+                                  <span className="font-medium">
+                                    {item.qty}× Choose your drink
+                                  </span>
+                                  <span className="text-[10px] uppercase tracking-wide text-primary shrink-0">
+                                    Included
+                                  </span>
+                                </div>
+                                <select
+                                  value={drinkChoices[key] || ""}
+                                  onChange={(e) =>
+                                    setDrinkChoices((prev) => ({
+                                      ...prev,
+                                      [key]: e.target.value,
+                                    }))
+                                  }
+                                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
+                                >
+                                  <option value="">Select a drink…</option>
+                                  {options.map((d) => (
+                                    <option key={d.id} value={d.id}>
+                                      {d.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </li>
+                            );
+                          }
+                          return (
+                            <li
+                              key={key}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-sm"
+                            >
+                              <span className="min-w-0 truncate">
+                                {item.qty}× {item.name}
+                              </span>
+                              <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">
+                                Included
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ) : null}
+
+                  {extraAddons.length > 0 ? (
+                    <section className="rounded-2xl border border-border p-4 space-y-3">
+                      <div>
+                        <h3 className="text-sm font-semibold">Add-ons</h3>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Optional — charged on top of the deal
+                        </p>
+                      </div>
+                      <div className="grid gap-2">
+                        {extraAddons.map((addon: MenuAddon) => (
+                          <label
+                            key={addon.id}
+                            className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border hover:border-primary/50 cursor-pointer transition-colors"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={extraAddonIds.includes(addon.id)}
+                                onChange={() => toggleExtraAddon(addon.id)}
+                                className="h-4 w-4 shrink-0 rounded border-border text-primary focus:ring-primary cursor-pointer"
+                              />
+                              <span className="text-sm truncate">{addon.name}</span>
+                            </div>
+                            <span className="text-sm font-medium shrink-0 tabular-nums">
+                              +Rs {Number(addon.price || 0).toFixed(0)}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <section className="space-y-2">
+                    <h3 className="text-sm font-semibold">Special Instructions</h3>
+                    <textarea
+                      value={specialInstructions}
+                      onChange={(e) => setSpecialInstructions(e.target.value)}
+                      placeholder="Add any special requests..."
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm focus:outline-none focus:border-primary transition-colors resize-none"
+                      rows={2}
+                    />
+                  </section>
+                  </div>
+
+                  <div className="shrink-0 border-t border-border p-4 sm:p-5 bg-card/95 backdrop-blur">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2 bg-surface rounded-full border border-border p-1">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="w-8 text-center font-medium text-sm">{quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(quantity + 1)}
+                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={confirmAddDeal}
+                        className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                      >
+                        <ShoppingBag className="h-4 w-4" />
+                        Add to Cart — Rs {dealTotalPrice().toFixed(0)}
+                      </button>
+                    </div>
+                  </div>
+
+                  <AnimatePresence>
+                    {showSuccess ? (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 10 }}
+                        className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full shadow-lg font-medium text-sm"
+                      >
+                        Added to cart!
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         ) : null}
@@ -447,11 +653,11 @@ export function SectionHeader({
       <span className="text-xs font-medium tracking-[0.2em] uppercase text-primary">
         {eyebrow}
       </span>
-      <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
+      <h2 className="mt-2 text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">
         {title}
       </h2>
       {subtitle && (
-        <p className="mt-4 text-base text-muted-foreground">{subtitle}</p>
+        <p className="mt-2 text-sm sm:text-base text-muted-foreground">{subtitle}</p>
       )}
     </motion.div>
   );

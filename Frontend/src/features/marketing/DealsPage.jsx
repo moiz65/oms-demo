@@ -7,6 +7,8 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ProductSearchSelect } from '@/components/shared/ProductSearchSelect'
 import { AiImageField } from '@/components/shared/AiImageField'
+import { TaxFields } from '@/components/shared/TaxFields'
+import { AddonScopeFields } from '@/components/shared/AddonScopeFields'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,17 +16,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog, FormSection } from '@/components/shared/FormDialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDeal, updateDeal, deleteDeal } from '@/store/slices/marketingSlice'
 import {
   selectAuth,
   selectAddons,
-  selectCoupons,
   selectDeals,
-  selectDiscounts,
   selectDrinks,
-  selectOffers,
   selectProducts,
 } from '@/store/selectors'
 import { formatCurrency, formatDate } from '@/lib/formatters'
@@ -34,8 +33,6 @@ import {
   resolveMediaUrl,
   updateDealRequest,
 } from '@/lib/api'
-
-const NONE = '__none__'
 
 const WEEK_DAYS = [
   { value: 0, label: 'Sun' },
@@ -63,6 +60,8 @@ const emptyItem = () => ({
   name: '',
   qty: '1',
   unitPrice: '',
+  customerChoice: false,
+  choiceIds: [],
 })
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
@@ -75,9 +74,8 @@ function createEmptyForm() {
     image: '',
     price: '',
     originalPrice: '',
-    couponId: NONE,
-    discountId: NONE,
-    offerId: NONE,
+    taxCodeId: '',
+    taxMode: 'inclusive',
     startAt: '',
     endAt: '',
     daysOfWeek: [...ALL_DAYS],
@@ -86,21 +84,28 @@ function createEmptyForm() {
     showCountdown: true,
     active: true,
     sortOrder: '0',
+    addonMode: 'all',
+    addonIds: [],
     items: [emptyItem()],
   }
 }
 
-function toLocalInput(value) {
+function toLocalDateInput(value) {
   if (!value) return ''
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return ''
   const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-function toIsoOrNull(value) {
+/** YYYY-MM-DD → ISO; start = beginning of day, end = end of day (inclusive). */
+function campaignDateToIso(value, endOfDay = false) {
   if (!value) return null
-  const d = new Date(value)
+  const [y, m, day] = String(value).slice(0, 10).split('-').map(Number)
+  if (!y || !m || !day) return null
+  const d = endOfDay
+    ? new Date(y, m - 1, day, 23, 59, 59, 999)
+    : new Date(y, m - 1, day, 0, 0, 0, 0)
   if (Number.isNaN(d.getTime())) return null
   return d.toISOString()
 }
@@ -165,9 +170,7 @@ export default function DealsPage() {
   const products = useAppSelector(selectProducts)
   const drinks = useAppSelector(selectDrinks)
   const addons = useAppSelector(selectAddons)
-  const coupons = useAppSelector(selectCoupons)
-  const discounts = useAppSelector(selectDiscounts)
-  const offers = useAppSelector(selectOffers)
+  const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -204,11 +207,10 @@ export default function DealsPage() {
       image: deal.image || '',
       price: deal.price != null ? String(deal.price) : '',
       originalPrice: deal.originalPrice != null ? String(deal.originalPrice) : '',
-      couponId: deal.couponId || NONE,
-      discountId: deal.discountId || NONE,
-      offerId: deal.offerId || NONE,
-      startAt: toLocalInput(deal.startAt),
-      endAt: toLocalInput(deal.endAt),
+      taxCodeId: deal.taxCodeId || '',
+      taxMode: deal.taxMode || 'inclusive',
+      startAt: toLocalDateInput(deal.startAt),
+      endAt: toLocalDateInput(deal.endAt),
       daysOfWeek:
         Array.isArray(deal.daysOfWeek) && deal.daysOfWeek.length
           ? deal.daysOfWeek.map(Number)
@@ -218,6 +220,8 @@ export default function DealsPage() {
       showCountdown: deal.showCountdown !== false,
       active: deal.active !== false,
       sortOrder: String(deal.sortOrder ?? 0),
+      addonMode: deal.addonMode || 'all',
+      addonIds: Array.isArray(deal.addonIds) ? deal.addonIds : [],
       items:
         deal.items?.length > 0
           ? deal.items.map((item) => ({
@@ -228,6 +232,8 @@ export default function DealsPage() {
               name: item.name || '',
               qty: String(item.qty ?? 1),
               unitPrice: String(item.unitPrice ?? ''),
+              customerChoice: Boolean(item.customerChoice),
+              choiceIds: Array.isArray(item.choiceIds) ? item.choiceIds : [],
             }))
           : [emptyItem()],
     })
@@ -292,9 +298,43 @@ export default function DealsPage() {
               addonId: '',
               name: drink.name,
               unitPrice: String(drink.price ?? 0),
+              customerChoice: false,
             }
           : item
       ),
+    }))
+  }
+
+  const setDrinkCustomerChoice = (index, enabled) => {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) =>
+        i === index
+          ? {
+              ...item,
+              itemType: 'drink',
+              customerChoice: enabled,
+              drinkId: enabled ? '' : item.drinkId,
+              name: enabled ? 'Choose your drink' : item.name,
+              choiceIds: enabled ? item.choiceIds || [] : [],
+              unitPrice: enabled ? item.unitPrice || '0' : item.unitPrice,
+            }
+          : item
+      ),
+    }))
+  }
+
+  const toggleDrinkChoiceId = (index, drinkId, checked) => {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) => {
+        if (i !== index) return item
+        const current = Array.isArray(item.choiceIds) ? item.choiceIds : []
+        const choiceIds = checked
+          ? [...new Set([...current, drinkId])]
+          : current.filter((id) => id !== drinkId)
+        return { ...item, choiceIds }
+      }),
     }))
   }
 
@@ -363,15 +403,29 @@ export default function DealsPage() {
       return
     }
     const items = form.items
-      .filter((item) => item.name.trim())
+      .filter((item) => {
+        if (item.itemType === 'drink' && item.customerChoice) return true
+        return item.name.trim()
+      })
       .map((item) => ({
         itemType: item.itemType || 'product',
         productId: item.itemType === 'product' ? item.productId || null : null,
-        drinkId: item.itemType === 'drink' ? item.drinkId || null : null,
+        drinkId:
+          item.itemType === 'drink' && !item.customerChoice ? item.drinkId || null : null,
         addonId: item.itemType === 'addon' ? item.addonId || null : null,
-        name: item.name.trim(),
+        name:
+          item.itemType === 'drink' && item.customerChoice
+            ? item.name.trim() || 'Choose your drink'
+            : item.name.trim(),
         qty: Math.max(1, parseInt(item.qty, 10) || 1),
         unitPrice: parseFloat(item.unitPrice) || 0,
+        customerChoice: Boolean(item.itemType === 'drink' && item.customerChoice),
+        choiceIds:
+          item.itemType === 'drink' && item.customerChoice
+            ? Array.isArray(item.choiceIds)
+              ? item.choiceIds
+              : []
+            : [],
       }))
     if (!items.length) {
       toast.error('Add at least one product, drink, or addon to the deal')
@@ -386,17 +440,18 @@ export default function DealsPage() {
       image: form.image,
       price: form.price !== '' ? parseFloat(form.price) : subtotal,
       originalPrice: form.originalPrice !== '' ? parseFloat(form.originalPrice) : subtotal,
-      couponId: form.couponId === NONE ? null : form.couponId,
-      discountId: form.discountId === NONE ? null : form.discountId,
-      offerId: form.offerId === NONE ? null : form.offerId,
-      startAt: toIsoOrNull(form.startAt),
-      endAt: toIsoOrNull(form.endAt),
+      taxCodeId: form.taxCodeId || null,
+      taxMode: form.taxMode || 'inclusive',
+      startAt: campaignDateToIso(form.startAt, false),
+      endAt: campaignDateToIso(form.endAt, true),
       daysOfWeek: selectedDays,
       dailyStartTime: form.dailyStartTime || null,
       dailyEndTime: form.dailyEndTime || null,
       showCountdown: form.showCountdown,
       active: form.active,
       sortOrder: parseInt(form.sortOrder, 10) || 0,
+      addonMode: form.addonMode || 'all',
+      addonIds: form.addonMode === 'selected' ? form.addonIds || [] : undefined,
       items,
     }
     try {
@@ -537,85 +592,101 @@ export default function DealsPage() {
       />
       <DataTable data={deals} columns={columns} searchKey="title" />
 
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editing ? 'Edit' : 'Create'} Deal</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-5 py-2">
-            <div className="grid gap-2">
-              <Label>Title</Label>
-              <Input
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="e.g. Family Feast Combo"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>Description</Label>
-              <Textarea
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="What is included in this deal"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Badge text</Label>
-                <Input
-                  placeholder="e.g. 30% OFF"
-                  value={form.badgeText}
-                  onChange={(e) => setForm({ ...form, badgeText: e.target.value })}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label>Sort order</Label>
-                <Input
-                  type="number"
-                  value={form.sortOrder}
-                  onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <AiImageField
-              label="Deal image"
-              value={form.image}
-              title={form.title}
-              description={form.description}
-              kind="deal"
-              onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={`${editing ? 'Edit' : 'Create'} Deal`}
+        size="xl"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save deal'}
+            </Button>
+          </>
+        }
+      >
+        <FormSection title="Basics">
+          <div className="grid gap-2">
+            <Label>Title</Label>
+            <Input
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              placeholder="e.g. Family Feast Combo"
             />
+          </div>
+          <div className="grid gap-2">
+            <Label>Description</Label>
+            <Textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="What is included in this deal"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Badge text</Label>
+              <Input
+                placeholder="e.g. 30% OFF"
+                value={form.badgeText}
+                onChange={(e) => setForm({ ...form, badgeText: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Sort order</Label>
+              <Input
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              />
+            </div>
+          </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label>Deal items (products, drinks, addons)</Label>
-                <Button type="button" variant="outline" size="sm" onClick={addItemRow}>
-                  <Plus className="mr-1 h-4 w-4" /> Add item
-                </Button>
-              </div>
-              {form.items.map((item, index) => (
-                <div key={index} className="rounded-lg border p-3 space-y-3">
-                  <div className="grid grid-cols-[120px_1fr_70px_110px_40px] gap-2 items-end">
-                    <div className="grid gap-1">
-                      <Label className="text-xs">Type</Label>
-                      <Select
-                        value={item.itemType || 'product'}
-                        onValueChange={(v) => changeItemType(index, v)}
-                      >
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="product">Product</SelectItem>
-                          <SelectItem value="drink">Drink</SelectItem>
-                          <SelectItem value="addon">Addon</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs">
-                        {item.itemType === 'drink' ? 'Drink' : item.itemType === 'addon' ? 'Addon' : 'Product'}
-                      </Label>
-                      {item.itemType === 'drink' ? (
+          <AiImageField
+            label="Deal image"
+            value={form.image}
+            title={form.title}
+            description={form.description}
+            kind="deal"
+            onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
+          />
+        </FormSection>
+
+        <FormSection title="Items">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Deal items (products, drinks, addons)</Label>
+              <Button type="button" variant="outline" size="sm" onClick={addItemRow}>
+                <Plus className="mr-1 h-4 w-4" /> Add item
+              </Button>
+            </div>
+            {form.items.map((item, index) => (
+              <div key={index} className="rounded-lg border p-3 space-y-3">
+                <div className="grid grid-cols-[120px_1fr_70px_110px_40px] gap-2 items-end">
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Type</Label>
+                    <Select
+                      value={item.itemType || 'product'}
+                      onValueChange={(v) => changeItemType(index, v)}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="product">Product</SelectItem>
+                        <SelectItem value="drink">Drink</SelectItem>
+                        <SelectItem value="addon">Addon</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">
+                      {item.itemType === 'drink' ? 'Drink' : item.itemType === 'addon' ? 'Addon' : 'Product'}
+                    </Label>
+                    {item.itemType === 'drink' ? (
+                      item.customerChoice ? (
+                        <div className="flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground">
+                          Customer chooses at checkout
+                        </div>
+                      ) : (
                         <Select
                           value={item.drinkId || undefined}
                           onValueChange={(v) => handleDrinkSelect(index, v)}
@@ -629,229 +700,249 @@ export default function DealsPage() {
                             ))}
                           </SelectContent>
                         </Select>
-                      ) : item.itemType === 'addon' ? (
-                        <Select
-                          value={item.addonId || undefined}
-                          onValueChange={(v) => handleAddonSelect(index, v)}
-                        >
-                          <SelectTrigger><SelectValue placeholder="Select addon..." /></SelectTrigger>
-                          <SelectContent>
-                            {addons.map((a) => (
-                              <SelectItem key={a.id} value={a.id}>
-                                {a.name} ({formatCurrency(a.price)})
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <ProductSearchSelect
-                          products={products}
-                          value={item.name}
-                          productId={item.productId}
-                          onSelect={(product) => handleProductSelect(index, product)}
-                          onNameChange={(name) => updateItem(index, 'name', name)}
-                          placeholder="Select a product..."
-                        />
-                      )}
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs">Qty</Label>
-                      <Input
-                        type="number"
-                        min="1"
-                        value={item.qty}
-                        onChange={(e) => updateItem(index, 'qty', e.target.value)}
+                      )
+                    ) : item.itemType === 'addon' ? (
+                      <Select
+                        value={item.addonId || undefined}
+                        onValueChange={(v) => handleAddonSelect(index, v)}
+                      >
+                        <SelectTrigger><SelectValue placeholder="Select addon..." /></SelectTrigger>
+                        <SelectContent>
+                          {addons.map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.name} ({formatCurrency(a.price)})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <ProductSearchSelect
+                        products={products}
+                        value={item.name}
+                        productId={item.productId}
+                        onSelect={(product) => handleProductSelect(index, product)}
+                        onNameChange={(name) => updateItem(index, 'name', name)}
+                        placeholder="Select a product..."
                       />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs">Unit price</Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.unitPrice}
-                        onChange={(e) => updateItem(index, 'unitPrice', e.target.value)}
-                      />
-                    </div>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeItemRow(index)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    )}
                   </div>
-                </div>
-              ))}
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Items total</span>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{formatCurrency(subtotal)}</span>
-                  <Button type="button" variant="ghost" size="sm" onClick={fillPriceFromItems}>
-                    Use as prices
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Qty</Label>
+                    <Input
+                      type="number"
+                      min="1"
+                      value={item.qty}
+                      onChange={(e) => updateItem(index, 'qty', e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Catalog value</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={item.unitPrice}
+                      onChange={(e) => updateItem(index, 'unitPrice', e.target.value)}
+                      title="Reference only — used for compare-at / items total, not charged separately"
+                    />
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeItemRow(index)}>
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
+                {item.itemType === 'drink' ? (
+                  <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+                    <label className="flex items-center gap-2 text-sm cursor-pointer">
+                      <Checkbox
+                        checked={Boolean(item.customerChoice)}
+                        onCheckedChange={(v) => setDrinkCustomerChoice(index, Boolean(v))}
+                      />
+                      <span className="font-medium">Let customer choose the drink</span>
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      Included in deal price — customer picks which drink at checkout (e.g. 7up or test drink).
+                    </p>
+                    {item.customerChoice ? (
+                      <div className="space-y-2 pt-1">
+                        <p className="text-xs font-medium">Allowed drinks (leave all unchecked = any drink)</p>
+                        <div className="grid sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
+                          {drinks.filter((d) => d.status !== 'inactive').map((d) => (
+                            <label key={d.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                              <Checkbox
+                                checked={(item.choiceIds || []).includes(d.id)}
+                                onCheckedChange={(v) => toggleDrinkChoiceId(index, d.id, Boolean(v))}
+                              />
+                              <span className="truncate">{d.name}</span>
+                              <span className="text-muted-foreground text-xs shrink-0">
+                                {formatCurrency(d.price)}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Deal price</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  placeholder={String(subtotal || 0)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label>Original / compare-at price</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.originalPrice}
-                  onChange={(e) => setForm({ ...form, originalPrice: e.target.value })}
-                  placeholder={String(subtotal || 0)}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-2">
-              <Label>Link coupon (optional)</Label>
-              <Select value={form.couponId} onValueChange={(v) => setForm({ ...form, couponId: v })}>
-                <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>None</SelectItem>
-                  {coupons.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.code}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Link discount (optional)</Label>
-                <Select value={form.discountId} onValueChange={(v) => setForm({ ...form, discountId: v })}>
-                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>None</SelectItem>
-                    {discounts.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label>Link offer (optional)</Label>
-                <Select value={form.offerId} onValueChange={(v) => setForm({ ...form, offerId: v })}>
-                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>None</SelectItem>
-                    {offers.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-lg border p-3">
+            ))}
+            <div className="flex items-center justify-between text-sm">
               <div>
-                <Label>Active days</Label>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Deal shows on these weekdays at the same daily time (e.g. alternate Mon/Wed/Fri).
+                <span className="text-muted-foreground">Items catalog total</span>
+                <p className="text-xs text-muted-foreground">
+                  Reference only — customer pays the Deal price below (included drinks/products are not charged again)
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {DAY_PRESETS.map((preset) => (
-                  <Button
-                    key={preset.label}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => applyDayPreset(preset.days)}
-                  >
-                    {preset.label}
-                  </Button>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {WEEK_DAYS.map((day) => (
-                  <label key={day.value} className="flex items-center gap-2 text-sm cursor-pointer">
-                    <Checkbox
-                      checked={selectedDays.includes(day.value)}
-                      onCheckedChange={() => toggleDay(day.value)}
-                    />
-                    {day.label}
-                  </label>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label>Daily start time</Label>
-                  <Input
-                    type="time"
-                    value={form.dailyStartTime}
-                    onChange={(e) => setForm({ ...form, dailyStartTime: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label>Daily end time</Label>
-                  <Input
-                    type="time"
-                    value={form.dailyEndTime}
-                    onChange={(e) => setForm({ ...form, dailyEndTime: e.target.value })}
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Leave times empty for all day on the selected days.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Campaign starts</Label>
-                <Input
-                  type="datetime-local"
-                  value={form.startAt}
-                  onChange={(e) => setForm({ ...form, startAt: e.target.value })}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label>Campaign ends</Label>
-                <Input
-                  type="datetime-local"
-                  value={form.endAt}
-                  onChange={(e) => setForm({ ...form, endAt: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-6">
               <div className="flex items-center gap-2">
-                <Switch
-                  checked={form.showCountdown}
-                  onCheckedChange={(v) => setForm({ ...form, showCountdown: v })}
-                />
-                <Label>Show countdown</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch
-                  checked={form.active}
-                  onCheckedChange={(v) => setForm({ ...form, active: v })}
-                />
-                <Label>Active</Label>
+                <span className="font-medium">{formatCurrency(subtotal)}</span>
+                <Button type="button" variant="ghost" size="sm" onClick={fillPriceFromItems}>
+                  Use as prices
+                </Button>
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? 'Saving…' : 'Save deal'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </FormSection>
+
+        <FormSection title="Pricing">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Deal price</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                placeholder={String(subtotal || 0)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Original / compare-at price</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.originalPrice}
+                onChange={(e) => setForm({ ...form, originalPrice: e.target.value })}
+                placeholder={String(subtotal || 0)}
+              />
+            </div>
+          </div>
+
+          <TaxFields
+            taxCodes={taxCodes}
+            taxCodeId={form.taxCodeId}
+            taxMode={form.taxMode}
+            listPrice={parseFloat(form.originalPrice) || 0}
+            listedPrice={parseFloat(form.price) || 0}
+            label="Deal total on ordering website"
+            onChange={(patch) => setForm({ ...form, ...patch })}
+          />
+        </FormSection>
+
+        <FormSection
+          title="Optional add-ons"
+          description="Extras customers can buy with this deal (paid on top of deal price)."
+        >
+          <AddonScopeFields
+            addons={addons}
+            addonMode={form.addonMode || 'all'}
+            addonIds={form.addonIds || []}
+            onChange={(patch) => setForm({ ...form, ...patch })}
+          />
+        </FormSection>
+
+        <FormSection title="Schedule">
+          <div className="space-y-3 rounded-lg border p-3">
+            <div>
+              <Label>Active days</Label>
+              <p className="text-xs text-muted-foreground mt-1">
+                Deal shows on these weekdays at the same daily time (e.g. alternate Mon/Wed/Fri).
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {DAY_PRESETS.map((preset) => (
+                <Button
+                  key={preset.label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => applyDayPreset(preset.days)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {WEEK_DAYS.map((day) => (
+                <label key={day.value} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox
+                    checked={selectedDays.includes(day.value)}
+                    onCheckedChange={() => toggleDay(day.value)}
+                  />
+                  {day.label}
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label>Daily start time</Label>
+                <Input
+                  type="time"
+                  value={form.dailyStartTime}
+                  onChange={(e) => setForm({ ...form, dailyStartTime: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label>Daily end time</Label>
+                <Input
+                  type="time"
+                  value={form.dailyEndTime}
+                  onChange={(e) => setForm({ ...form, dailyEndTime: e.target.value })}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Leave times empty for all day on the selected days.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Campaign starts</Label>
+              <Input
+                type="date"
+                value={form.startAt}
+                onChange={(e) => setForm({ ...form, startAt: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Campaign ends</Label>
+              <Input
+                type="date"
+                value={form.endAt}
+                onChange={(e) => setForm({ ...form, endAt: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-6">
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={form.showCountdown}
+                onCheckedChange={(v) => setForm({ ...form, showCountdown: v })}
+              />
+              <Label>Show countdown</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={form.active}
+                onCheckedChange={(v) => setForm({ ...form, active: v })}
+              />
+              <Label>Active</Label>
+            </div>
+          </div>
+        </FormSection>
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleteId}

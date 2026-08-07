@@ -18,6 +18,32 @@ function requireString(value, field) {
   return String(value).trim()
 }
 
+function normalizeNullableId(value) {
+  if (value === undefined || value === null || value === '' || value === '__none__') return null
+  return String(value)
+}
+
+function normalizeTaxMode(value, fallback = 'inclusive') {
+  return value === 'exclusive' ? 'exclusive' : value === 'inclusive' ? 'inclusive' : fallback
+}
+
+async function resolveTaxFields(body, existing = null) {
+  const taxCodeId =
+    body.taxCodeId !== undefined
+      ? normalizeNullableId(body.taxCodeId)
+      : existing
+        ? existing.taxCodeId
+        : null
+  if (taxCodeId && !(await catalog.findTaxCodeById(taxCodeId))) {
+    throw new ApiError(400, 'Tax code not found')
+  }
+  const taxMode = normalizeTaxMode(
+    body.taxMode !== undefined ? body.taxMode : existing?.taxMode,
+    existing?.taxMode || 'inclusive'
+  )
+  return { taxCodeId, taxMode }
+}
+
 // Categories
 export async function listCategories() {
   return catalog.findAllCategories()
@@ -93,6 +119,7 @@ export async function createAddon(body) {
     id: body.id || newId('addon'),
     name: requireString(body.name, 'name'),
     price: Number(body.price ?? 0),
+    image: body.image ?? '',
     status: body.status === 'inactive' ? 'inactive' : 'active',
   })
 }
@@ -103,6 +130,7 @@ export async function updateAddon(id, body) {
   return catalog.updateAddonRecord(id, {
     name: requireString(body.name ?? existing.name, 'name'),
     price: Number(body.price ?? existing.price),
+    image: body.image !== undefined ? body.image : existing.image,
     status: body.status ?? existing.status,
   })
 }
@@ -194,6 +222,7 @@ export async function createProduct(body) {
     body.discountedPrice == null || body.discountedPrice === ''
       ? null
       : Number(body.discountedPrice)
+  const tax = await resolveTaxFields(body)
   return catalog.insertProduct({
     id: body.id || newId('prod'),
     name,
@@ -210,6 +239,11 @@ export async function createProduct(body) {
     isFeatured: body.isFeatured ? 1 : 0,
     sortOrder: Number(body.sortOrder ?? 0),
     sales: Number(body.sales ?? 0),
+    taxCodeId: tax.taxCodeId,
+    taxMode: tax.taxMode,
+    addonMode: ['none', 'all', 'selected'].includes(body.addonMode)
+      ? body.addonMode
+      : 'selected',
     addonIds: normalizeAddonIds(body) ?? [],
   })
 }
@@ -226,6 +260,7 @@ export async function updateProduct(id, body) {
         ? null
         : Number(body.discountedPrice)
       : existing.discountedPrice
+  const tax = await resolveTaxFields(body, existing)
   const payload = {
     name: requireString(body.name ?? existing.name, 'name'),
     categoryId: body.categoryId !== undefined ? body.categoryId : existing.categoryId,
@@ -241,6 +276,14 @@ export async function updateProduct(id, body) {
     isFeatured: body.isFeatured !== undefined ? (body.isFeatured ? 1 : 0) : existing.isFeatured ? 1 : 0,
     sortOrder: Number(body.sortOrder ?? existing.sortOrder ?? 0),
     sales: Number(body.sales ?? existing.sales),
+    taxCodeId: tax.taxCodeId,
+    taxMode: tax.taxMode,
+    addonMode:
+      body.addonMode !== undefined
+        ? ['none', 'all', 'selected'].includes(body.addonMode)
+          ? body.addonMode
+          : existing.addonMode || 'selected'
+        : existing.addonMode || 'selected',
   }
   const addonIds = normalizeAddonIds(body)
   if (addonIds !== undefined) payload.addonIds = addonIds
@@ -253,13 +296,26 @@ export async function removeProduct(id) {
 }
 
 export async function getPublicMenu() {
-  const [categories, products, addons, drinks] = await Promise.all([
+  const [categories, products, addons, drinks, taxCodes] = await Promise.all([
     catalog.findVisibleCategories(),
     catalog.findActiveProductsForMenu(),
     catalog.findActiveAddons(),
     catalog.findActiveDrinksForMenu(),
+    catalog.findAllTaxCodes(),
   ])
-  return { categories, products, addons, drinks }
+  const resolvedProducts = products.map((p) => {
+    const mode = p.addonMode || 'selected'
+    if (mode === 'none') return { ...p, addons: [] }
+    if (mode === 'all') return { ...p, addons: addons }
+    return p
+  })
+  return {
+    categories,
+    products: resolvedProducts,
+    addons,
+    drinks,
+    taxCodes: taxCodes.filter((t) => t.active),
+  }
 }
 
 // Reviews
@@ -378,11 +434,34 @@ export async function listOffers() {
 }
 
 export async function createOffer(body) {
+  const type = ['percentage', 'fixed', 'bogo', 'freebie'].includes(body.type)
+    ? body.type
+    : 'percentage'
+  const applyScope = ['all', 'category', 'products'].includes(body.applyScope)
+    ? body.applyScope
+    : 'all'
+  const tax = await resolveTaxFields(body)
+  const productIds = Array.isArray(body.productIds)
+    ? body.productIds.map(String).filter(Boolean)
+    : []
   return catalog.insertOffer({
     id: body.id || newId('offer'),
     title: requireString(body.title, 'title'),
-    type: body.type || 'bundle',
-    conditions: body.conditions ?? '',
+    description: body.description ?? body.conditions ?? '',
+    type,
+    conditions: body.conditions ?? body.description ?? '',
+    discountValue: Number(body.discountValue ?? 0),
+    minOrder: Number(body.minOrder ?? 0),
+    maxDiscount:
+      body.maxDiscount == null || body.maxDiscount === '' ? null : Number(body.maxDiscount),
+    buyQty: Math.max(1, Number(body.buyQty ?? 1)),
+    getQty: Math.max(1, Number(body.getQty ?? 1)),
+    applyScope,
+    categoryId: applyScope === 'category' ? normalizeNullableId(body.categoryId) : null,
+    productIds: applyScope === 'products' ? productIds : [],
+    freeProductId: type === 'freebie' ? normalizeNullableId(body.freeProductId) : null,
+    taxCodeId: tax.taxCodeId,
+    taxMode: tax.taxMode,
     active: body.active === false ? 0 : 1,
     startDate: normalizeDateTime(body.startDate),
     endDate: normalizeDateTime(body.endDate),
@@ -392,10 +471,60 @@ export async function createOffer(body) {
 export async function updateOffer(id, body) {
   const existing = await catalog.findOfferById(id)
   if (!existing) throw new ApiError(404, 'Offer not found')
+  const type = body.type !== undefined
+    ? ['percentage', 'fixed', 'bogo', 'freebie'].includes(body.type)
+      ? body.type
+      : existing.type
+    : existing.type
+  const applyScope = body.applyScope !== undefined
+    ? ['all', 'category', 'products'].includes(body.applyScope)
+      ? body.applyScope
+      : existing.applyScope
+    : existing.applyScope
+  const tax = await resolveTaxFields(body, existing)
+  const productIds =
+    body.productIds !== undefined
+      ? Array.isArray(body.productIds)
+        ? body.productIds.map(String).filter(Boolean)
+        : []
+      : existing.productIds || []
   return catalog.updateOfferRecord(id, {
     title: requireString(body.title ?? existing.title, 'title'),
-    type: body.type ?? existing.type,
-    conditions: body.conditions ?? existing.conditions,
+    description:
+      body.description !== undefined
+        ? body.description
+        : existing.description || existing.conditions || '',
+    type,
+    conditions:
+      body.conditions !== undefined
+        ? body.conditions
+        : existing.conditions || existing.description || '',
+    discountValue: Number(body.discountValue ?? existing.discountValue ?? 0),
+    minOrder: Number(body.minOrder ?? existing.minOrder ?? 0),
+    maxDiscount:
+      body.maxDiscount !== undefined
+        ? body.maxDiscount == null || body.maxDiscount === ''
+          ? null
+          : Number(body.maxDiscount)
+        : existing.maxDiscount,
+    buyQty: Math.max(1, Number(body.buyQty ?? existing.buyQty ?? 1)),
+    getQty: Math.max(1, Number(body.getQty ?? existing.getQty ?? 1)),
+    applyScope,
+    categoryId:
+      applyScope === 'category'
+        ? body.categoryId !== undefined
+          ? normalizeNullableId(body.categoryId)
+          : existing.categoryId
+        : null,
+    productIds: applyScope === 'products' ? productIds : [],
+    freeProductId:
+      type === 'freebie'
+        ? body.freeProductId !== undefined
+          ? normalizeNullableId(body.freeProductId)
+          : existing.freeProductId
+        : null,
+    taxCodeId: tax.taxCodeId,
+    taxMode: tax.taxMode,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
     startDate: body.startDate !== undefined ? normalizeDateTime(body.startDate) : existing.startDate,
     endDate: body.endDate !== undefined ? normalizeDateTime(body.endDate) : existing.endDate,
@@ -407,9 +536,47 @@ export async function removeOffer(id) {
   return { id }
 }
 
-function normalizeNullableId(value) {
-  if (value === undefined || value === null || value === '' || value === '__none__') return null
-  return String(value)
+function resolveOfferProducts(offer, products) {
+  const list = Array.isArray(products) ? products : []
+  if (offer.applyScope === 'products') {
+    const ids = new Set(Array.isArray(offer.productIds) ? offer.productIds : [])
+    return list.filter((p) => ids.has(p.id))
+  }
+  if (offer.applyScope === 'category' && offer.categoryId) {
+    return list.filter((p) => p.categoryId === offer.categoryId)
+  }
+  if (offer.type === 'freebie' && offer.freeProductId) {
+    return list.filter((p) => p.id === offer.freeProductId)
+  }
+  return []
+}
+
+function offerBadgeLabel(offer) {
+  if (offer.type === 'percentage') return `${Number(offer.discountValue || 0)}% OFF`
+  if (offer.type === 'fixed') return `Rs ${Number(offer.discountValue || 0)} OFF`
+  if (offer.type === 'bogo') return `Buy ${offer.buyQty || 1} Get ${offer.getQty || 1}`
+  if (offer.type === 'freebie') return 'Free item'
+  return 'Offer'
+}
+
+const PUBLIC_OFFER_TYPES = new Set(['percentage', 'fixed', 'bogo', 'freebie'])
+
+export async function getPublicOffers() {
+  const [offers, menu] = await Promise.all([catalog.findActiveOffers(), getPublicMenu()])
+  return offers
+    .filter((offer) => PUBLIC_OFFER_TYPES.has(offer.type))
+    .map((offer) => {
+      const products = resolveOfferProducts(offer, menu.products).map((p) => ({
+        ...p,
+        tag: p.tag || offerBadgeLabel(offer),
+      }))
+      return {
+        ...offer,
+        badgeText: offerBadgeLabel(offer),
+        products,
+        drinks: menu.drinks || [],
+      }
+    })
 }
 
 function normalizeDateTime(value) {
@@ -427,9 +594,28 @@ export async function listDeals() {
 }
 
 export async function getPublicDeals() {
-  const deals = await catalog.findActiveScheduledDeals()
+  const [deals, addons] = await Promise.all([
+    catalog.findActiveScheduledDeals(),
+    catalog.findActiveAddons(),
+  ])
   const now = new Date()
-  return deals.filter((deal) => isDealVisibleNow(deal, now))
+  return deals
+    .filter((deal) => isDealVisibleNow(deal, now))
+    .map((deal) => ({
+      ...deal,
+      addons: resolveEntityAddons(deal.addonMode || 'none', deal.addonIds || [], addons),
+    }))
+}
+
+function resolveEntityAddons(mode, selectedIds, allAddons) {
+  if (mode === 'none') return []
+  if (mode === 'all') return allAddons
+  const ids = new Set(Array.isArray(selectedIds) ? selectedIds : [])
+  return allAddons.filter((a) => ids.has(a.id))
+}
+
+function normalizeAddonMode(value, fallback = 'none') {
+  return ['none', 'all', 'selected'].includes(value) ? value : fallback
 }
 
 function padTime(n) {
@@ -488,22 +674,33 @@ function normalizeDealItems(items) {
     throw new ApiError(400, 'Add at least one item to the deal')
   }
   return items.map((item, index) => {
-    const name = requireString(item.name, `items[${index}].name`)
+    const itemType = ['drink', 'addon'].includes(item.itemType) ? item.itemType : 'product'
+    const customerChoice = Boolean(item.customerChoice) && itemType === 'drink'
+    const name = customerChoice
+      ? String(item.name || 'Choose your drink').trim() || 'Choose your drink'
+      : requireString(item.name, `items[${index}].name`)
     const qty = Math.max(1, Number(item.qty ?? 1))
     const unitPrice = Number(item.unitPrice ?? item.price ?? 0)
     if (!Number.isFinite(unitPrice) || unitPrice < 0) {
       throw new ApiError(400, `Invalid price for item: ${name}`)
     }
-    const itemType = ['drink', 'addon'].includes(item.itemType) ? item.itemType : 'product'
+    if (itemType === 'drink' && !customerChoice && !normalizeNullableId(item.drinkId)) {
+      throw new ApiError(400, `Select a drink for item: ${name}`)
+    }
+    const choiceIds = customerChoice
+      ? (Array.isArray(item.choiceIds) ? item.choiceIds.filter(Boolean) : [])
+      : []
     return {
       id: item.id || newId('di'),
       itemType,
       productId: itemType === 'product' ? normalizeNullableId(item.productId) : null,
-      drinkId: itemType === 'drink' ? normalizeNullableId(item.drinkId) : null,
+      drinkId: itemType === 'drink' && !customerChoice ? normalizeNullableId(item.drinkId) : null,
       addonId: itemType === 'addon' ? normalizeNullableId(item.addonId) : null,
       name,
       qty,
       unitPrice,
+      customerChoice,
+      choiceIds,
       sortOrder: Number(item.sortOrder ?? index),
     }
   })
@@ -524,15 +721,12 @@ async function validatePromoLinks({ couponId, discountId, offerId }) {
 export async function createDeal(body) {
   const title = requireString(body.title, 'title')
   const items = normalizeDealItems(body.items)
-  const couponId = normalizeNullableId(body.couponId)
-  const discountId = normalizeNullableId(body.discountId)
-  const offerId = normalizeNullableId(body.offerId)
   const startAt = normalizeDateTime(body.startAt)
   const endAt = normalizeDateTime(body.endAt)
   if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
     throw new ApiError(400, 'End time must be after start time')
   }
-  await validatePromoLinks({ couponId, discountId, offerId })
+  const tax = await resolveTaxFields(body)
 
   const itemsTotal = items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0)
   const price = Number(body.price ?? itemsTotal)
@@ -552,9 +746,8 @@ export async function createDeal(body) {
     image: body.image ?? '',
     price: Number.isFinite(price) ? price : 0,
     originalPrice: Number.isFinite(originalPrice) ? originalPrice : null,
-    couponId,
-    discountId,
-    offerId,
+    taxCodeId: tax.taxCodeId,
+    taxMode: tax.taxMode,
     startAt,
     endAt,
     daysOfWeek: normalizeDaysOfWeek(body.daysOfWeek),
@@ -563,6 +756,11 @@ export async function createDeal(body) {
     showCountdown: body.showCountdown === false ? 0 : 1,
     active: body.active === false ? 0 : 1,
     sortOrder: Number(body.sortOrder ?? 0),
+    addonMode: normalizeAddonMode(body.addonMode, 'all'),
+    addonIds:
+      normalizeAddonMode(body.addonMode, 'all') === 'selected'
+        ? normalizeAddonIds(body) ?? []
+        : null,
   })
   await catalog.replaceDealItems(id, items)
   return catalog.findDealById(id)
@@ -572,18 +770,12 @@ export async function updateDeal(id, body) {
   const existing = await catalog.findDealById(id)
   if (!existing) throw new ApiError(404, 'Deal not found')
 
-  const couponId =
-    body.couponId !== undefined ? normalizeNullableId(body.couponId) : existing.couponId
-  const discountId =
-    body.discountId !== undefined ? normalizeNullableId(body.discountId) : existing.discountId
-  const offerId = body.offerId !== undefined ? normalizeNullableId(body.offerId) : existing.offerId
-
   const startAt = body.startAt !== undefined ? normalizeDateTime(body.startAt) : existing.startAt
   const endAt = body.endAt !== undefined ? normalizeDateTime(body.endAt) : existing.endAt
   if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
     throw new ApiError(400, 'End time must be after start time')
   }
-  await validatePromoLinks({ couponId, discountId, offerId })
+  const tax = await resolveTaxFields(body, existing)
 
   const items = body.items !== undefined ? normalizeDealItems(body.items) : existing.items
   const itemsTotal = items.reduce((sum, i) => sum + Number(i.unitPrice) * Number(i.qty), 0)
@@ -605,9 +797,8 @@ export async function updateDeal(id, body) {
     originalPrice: originalPrice != null && Number.isFinite(Number(originalPrice))
       ? Number(originalPrice)
       : null,
-    couponId,
-    discountId,
-    offerId,
+    taxCodeId: tax.taxCodeId,
+    taxMode: tax.taxMode,
     startAt,
     endAt,
     daysOfWeek:
@@ -632,6 +823,22 @@ export async function updateDeal(id, body) {
             : 0,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
     sortOrder: Number(body.sortOrder ?? existing.sortOrder),
+    addonMode:
+      body.addonMode !== undefined
+        ? normalizeAddonMode(body.addonMode, existing.addonMode || 'all')
+        : existing.addonMode || 'all',
+    addonIds:
+      body.addonMode !== undefined || body.addonIds !== undefined
+        ? normalizeAddonMode(
+            body.addonMode !== undefined ? body.addonMode : existing.addonMode,
+            'all',
+          ) === 'selected'
+          ? normalizeAddonIds({
+              addonIds:
+                body.addonIds !== undefined ? body.addonIds : existing.addonIds,
+            }) ?? []
+          : null
+        : existing.addonIds ?? null,
   })
   if (body.items !== undefined) {
     await catalog.replaceDealItems(id, items)
@@ -647,6 +854,10 @@ export async function removeDeal(id) {
 // Payment
 export async function listPaymentGateways() {
   return catalog.findAllPaymentGateways()
+}
+
+export async function getPublicPaymentGateways() {
+  return catalog.findEnabledPaymentGateways()
 }
 
 export async function createPaymentGateway(body) {
@@ -712,6 +923,39 @@ export async function removeShippingMethod(id) {
   return { id }
 }
 
+// Tax codes
+export async function listTaxCodes() {
+  return catalog.findAllTaxCodes()
+}
+
+export async function createTaxCode(body) {
+  const name = requireString(body.name, 'name')
+  const code = requireString(body.code, 'code').toUpperCase()
+  return catalog.insertTaxCode({
+    id: body.id || newId('tax'),
+    name,
+    code,
+    rate: Number(body.rate ?? 0),
+    active: body.active === false ? 0 : 1,
+  })
+}
+
+export async function updateTaxCode(id, body) {
+  const existing = await catalog.findTaxCodeById(id)
+  if (!existing) throw new ApiError(404, 'Tax code not found')
+  return catalog.updateTaxCodeRecord(id, {
+    name: requireString(body.name ?? existing.name, 'name'),
+    code: requireString(body.code ?? existing.code, 'code').toUpperCase(),
+    rate: Number(body.rate ?? existing.rate),
+    active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
+  })
+}
+
+export async function removeTaxCode(id) {
+  if (!(await catalog.deleteTaxCodeRecord(id))) throw new ApiError(404, 'Tax code not found')
+  return { id }
+}
+
 // Carts
 export async function listCarts() {
   return catalog.findAllCarts()
@@ -728,6 +972,12 @@ export async function createCart(body) {
     customerId: body.customerId || null,
     customerName: requireString(body.customerName, 'customerName'),
     email: body.email ?? '',
+    phone: body.phone ?? '',
+    address: body.address ?? '',
+    landmark: body.landmark ?? '',
+    deliveryType: body.deliveryType ?? '',
+    sessionKey: body.sessionKey ?? null,
+    details: body.details ?? null,
     items,
     value,
     abandonedAt: body.abandonedAt || new Date(),
@@ -738,6 +988,13 @@ export async function createCart(body) {
 export async function updateCart(id, body) {
   const existing = await catalog.findCartById(id)
   if (!existing) throw new ApiError(404, 'Cart not found')
+
+  // Dismiss / successful checkout → remove from abandoned list
+  if (body.recovered === true) {
+    await catalog.deleteCartRecord(id)
+    return { id, deleted: true }
+  }
+
   const items = body.items !== undefined ? body.items : existing.items
   const value =
     body.value != null
@@ -746,12 +1003,75 @@ export async function updateCart(id, body) {
   return catalog.updateCartRecord(id, {
     customerId: body.customerId !== undefined ? body.customerId : existing.customerId,
     customerName: requireString(body.customerName ?? existing.customerName, 'customerName'),
-    email: body.email ?? existing.email,
+    email: body.email !== undefined ? body.email : existing.email,
+    phone: body.phone !== undefined ? body.phone : existing.phone,
+    address: body.address !== undefined ? body.address : existing.address,
+    landmark: body.landmark !== undefined ? body.landmark : existing.landmark,
+    deliveryType: body.deliveryType !== undefined ? body.deliveryType : existing.deliveryType,
+    sessionKey: body.sessionKey !== undefined ? body.sessionKey : existing.sessionKey,
+    details: body.details !== undefined ? body.details : existing.details,
     items,
     value,
     abandonedAt: body.abandonedAt || existing.abandonedAt,
-    recovered: body.recovered === false ? 0 : body.recovered === true ? 1 : existing.recovered ? 1 : 0,
+    recovered: 0,
   })
+}
+
+/** Public checkout: upsert abandoned cart by session key once essential details exist. */
+export async function upsertPublicAbandonedCart(body) {
+  const sessionKey = String(body.sessionKey || '').trim()
+  if (!sessionKey) throw new ApiError(400, 'sessionKey is required')
+
+  const customerName = String(body.customerName || '').trim()
+  const email = String(body.email || '').trim()
+  const phone = String(body.phone || '').trim()
+  if (!customerName && !email && !phone) {
+    throw new ApiError(400, 'At least name, email, or phone is required')
+  }
+
+  const items = Array.isArray(body.items) ? body.items : []
+  const value =
+    body.value != null
+      ? Number(body.value)
+      : items.reduce((sum, item) => sum + Number(item.qty || 1) * Number(item.price || 0), 0)
+
+  const payload = {
+    customerId: body.customerId || null,
+    customerName: customerName || email || phone || 'Guest',
+    email,
+    phone,
+    address: body.address ?? '',
+    landmark: body.landmark ?? '',
+    deliveryType: body.deliveryType ?? '',
+    sessionKey,
+    details: body.details ?? null,
+    items,
+    value,
+    abandonedAt: new Date(),
+    recovered: 0,
+  }
+
+  const existing = await catalog.findCartBySessionKey(sessionKey)
+  if (existing) {
+    return catalog.updateCartRecord(existing.id, {
+      ...payload,
+      recovered: existing.recovered ? 1 : 0,
+    })
+  }
+  return catalog.insertCart({
+    id: newId('cart'),
+    ...payload,
+  })
+}
+
+export async function recoverPublicAbandonedCart({ sessionKey, email } = {}) {
+  let cart = null
+  if (sessionKey) cart = await catalog.findCartBySessionKey(sessionKey)
+  if (!cart && email) cart = await catalog.findOpenCartByEmail(String(email).trim())
+  if (!cart) return null
+  // Successful checkout → remove from abandoned-carts (do not keep as "recovered")
+  await catalog.deleteCartRecord(cart.id)
+  return { id: cart.id, deleted: true }
 }
 
 export async function removeCart(id) {

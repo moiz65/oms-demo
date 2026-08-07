@@ -6,7 +6,10 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { FormDialog, FormSection } from '@/components/shared/FormDialog'
 import { AiImageField } from '@/components/shared/AiImageField'
+import { TaxFields } from '@/components/shared/TaxFields'
+import { AddonScopeFields } from '@/components/shared/AddonScopeFields'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,13 +24,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -35,8 +31,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addProduct, updateProduct, deleteProduct } from '@/store/slices/productsSlice'
-import { selectProducts, selectCategories, selectBrands, selectAddons, selectAuth } from '@/store/selectors'
+import { selectProducts, selectCategories, selectBrands, selectAddons, selectAuth, selectDiscounts } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
+import {
+  applyDiscountToPrice,
+  findMatchingDiscount,
+  formatDiscountLabel,
+} from '@/lib/discounts'
 import {
   createProductRequest,
   updateProductRequest,
@@ -47,11 +48,14 @@ import {
 /** Backend uses -1 for unlimited stock (shown as ∞) */
 const UNLIMITED_STOCK = -1
 
+const NONE = '__none__'
+
 const emptyForm = {
   name: '',
   categoryId: '',
   brandId: '',
   price: '',
+  discountId: '',
   discountedPrice: '',
   stock: '',
   stockUnlimited: true,
@@ -62,6 +66,9 @@ const emptyForm = {
   isFeatured: false,
   sortOrder: '0',
   addonIds: [],
+  addonMode: 'all',
+  taxCodeId: '',
+  taxMode: 'inclusive',
 }
 
 function formatStock(stock) {
@@ -101,6 +108,8 @@ export default function ProductsPage() {
   const categories = useAppSelector(selectCategories)
   const brands = useAppSelector(selectBrands)
   const addons = useAppSelector(selectAddons)
+  const discounts = useAppSelector(selectDiscounts)
+  const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -183,12 +192,20 @@ export default function ProductsPage() {
 
   const openEdit = (product) => {
     setEditing(product)
+    const price = String(product.price ?? '')
+    const storedSale =
+      product.discountedPrice != null ? String(product.discountedPrice) : ''
+    // Only keep a sale price when it matches an active discount rule.
+    // Otherwise "No discount" must mean list price (no leftover sale).
+    const discountId = findMatchingDiscount(price, storedSale, discounts)
+    const sale = discountId ? storedSale : ''
     setForm({
       name: product.name,
       categoryId: product.categoryId || '',
       brandId: product.brandId || '',
-      price: String(product.price ?? ''),
-      discountedPrice: product.discountedPrice != null ? String(product.discountedPrice) : '',
+      price,
+      discountId,
+      discountedPrice: sale,
       stock: Number(product.stock) < 0 ? '' : String(product.stock ?? 0),
       stockUnlimited: Number(product.stock) < 0,
       status: product.status,
@@ -198,17 +215,36 @@ export default function ProductsPage() {
       isFeatured: Boolean(product.isFeatured),
       sortOrder: String(product.sortOrder ?? 0),
       addonIds: (product.addons || []).map((a) => a.id),
+      addonMode: product.addonMode || (product.addons?.length ? 'selected' : 'all'),
+      taxCodeId: product.taxCodeId || '',
+      taxMode: product.taxMode || 'inclusive',
     })
     setOpen(true)
   }
 
-  const toggleAddon = (addonId, checked) => {
-    setForm((prev) => ({
-      ...prev,
-      addonIds: checked
-        ? [...prev.addonIds, addonId]
-        : prev.addonIds.filter((id) => id !== addonId),
-    }))
+  const setPrice = (price) => {
+    setForm((prev) => {
+      const discount = discounts.find((d) => d.id === prev.discountId)
+      const sale = applyDiscountToPrice(price, discount)
+      return {
+        ...prev,
+        price,
+        discountedPrice: sale != null ? String(sale) : '',
+      }
+    })
+  }
+
+  const setDiscountId = (discountId) => {
+    setForm((prev) => {
+      const id = discountId === NONE ? '' : discountId
+      const discount = discounts.find((d) => d.id === id)
+      const sale = applyDiscountToPrice(prev.price, discount)
+      return {
+        ...prev,
+        discountId: id,
+        discountedPrice: sale != null ? String(sale) : '',
+      }
+    })
   }
 
   const handleSave = async () => {
@@ -223,7 +259,11 @@ export default function ProductsPage() {
       categoryId: form.categoryId || null,
       brandId: form.brandId || null,
       price: parseFloat(form.price) || 0,
-      discountedPrice: form.discountedPrice === '' ? null : parseFloat(form.discountedPrice),
+      // No discount selected → never keep a stale sale price
+      discountedPrice:
+        form.discountId && form.discountedPrice !== ''
+          ? parseFloat(form.discountedPrice)
+          : null,
       stock: form.stockUnlimited ? UNLIMITED_STOCK : Math.max(0, parseInt(form.stock, 10) || 0),
       status: form.status,
       image: form.image,
@@ -231,7 +271,12 @@ export default function ProductsPage() {
       tag: form.tag,
       isFeatured: form.isFeatured,
       sortOrder: parseInt(form.sortOrder, 10) || 0,
-      addonIds: form.addonIds,
+      addonMode: form.addonMode || 'all',
+      taxCodeId: form.taxCodeId || null,
+      taxMode: form.taxMode || 'inclusive',
+    }
+    if (form.addonMode === 'selected') {
+      payload.addonIds = form.addonIds || []
     }
     try {
       if (editing) {
@@ -428,160 +473,237 @@ export default function ProductsPage() {
         emptyMessage={hasActiveFilters ? 'No products match your filters.' : 'No products yet. Add your first menu item.'}
       />
 
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editing ? 'Edit Product' : 'Add Product'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Description</Label>
-              <Textarea
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                rows={2}
-              />
-            </div>
-            <AiImageField
-              label="Image"
-              value={form.image}
-              title={form.name}
-              description={form.description}
-              kind="product"
-              onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={editing ? 'Edit Product' : 'Add Product'}
+        description="Set pricing, tax, stock, and optional add-ons for the menu."
+        size="lg"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save product'}
+            </Button>
+          </>
+        }
+      >
+        <FormSection title="Basics">
+          <div className="grid gap-2">
+            <Label>Name</Label>
+            <Input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Zinger Burger"
             />
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Category</Label>
-                <Select value={form.categoryId} onValueChange={(v) => setForm({ ...form, categoryId: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label>Brand</Label>
-                <Select value={form.brandId} onValueChange={(v) => setForm({ ...form, brandId: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Price</Label>
-                <Input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-              </div>
-              <div className="grid gap-2">
-                <Label>Discounted Price</Label>
-                <Input
-                  type="number"
-                  value={form.discountedPrice}
-                  onChange={(e) => setForm({ ...form, discountedPrice: e.target.value })}
-                  placeholder="Optional"
-                />
-              </div>
-            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label>Description</Label>
+            <Textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              rows={2}
+              placeholder="Short menu description"
+            />
+          </div>
+          <AiImageField
+            label="Image"
+            value={form.image}
+            title={form.name}
+            description={form.description}
+            kind="product"
+            onChange={(url) => setForm((prev) => ({ ...prev, image: url }))}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <Label>Stock</Label>
-                <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                  <Switch
-                    checked={form.stockUnlimited}
-                    onCheckedChange={(v) =>
-                      setForm({
-                        ...form,
-                        stockUnlimited: v,
-                        stock: v ? '' : form.stock || '0',
-                      })
-                    }
-                  />
-                  <span>Unlimited (∞)</span>
-                </label>
-              </div>
-              {form.stockUnlimited ? (
-                <div className="flex h-9 items-center rounded-md border px-3 text-muted-foreground text-sm">
-                  <span className="text-xl mr-2 leading-none">∞</span>
-                  No stock limit — always available
-                </div>
-              ) : (
-                <Input
-                  type="number"
-                  min="0"
-                  value={form.stock}
-                  onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                  placeholder="e.g. 50"
-                />
-              )}
-            </div>
-            <div className="grid gap-2">
-              <Label>Tag</Label>
-              <Input
-                value={form.tag}
-                onChange={(e) => setForm({ ...form, tag: e.target.value })}
-                placeholder="Bestseller"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
-                    <SelectItem value="out_of_stock">Out of Stock</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label>Sort Order</Label>
-                <Input
-                  type="number"
-                  value={form.sortOrder}
-                  onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between rounded-md border px-3 py-2">
-              <Label htmlFor="featured">Featured on website</Label>
-              <Switch
-                id="featured"
-                checked={form.isFeatured}
-                onCheckedChange={(v) => setForm({ ...form, isFeatured: v })}
-              />
-            </div>
-            {addons.length > 0 && (
-              <div className="grid gap-2">
-                <Label>Addons</Label>
-                <div className="max-h-36 overflow-y-auto rounded-md border p-3 space-y-2">
-                  {addons.filter((a) => a.status === 'active').map((addon) => (
-                    <label key={addon.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                      <Checkbox
-                        checked={form.addonIds.includes(addon.id)}
-                        onCheckedChange={(checked) => toggleAddon(addon.id, Boolean(checked))}
-                      />
-                      <span className="flex-1">{addon.name}</span>
-                      <span className="text-muted-foreground">{formatCurrency(addon.price)}</span>
-                    </label>
+              <Label>Category</Label>
+              <Select
+                value={form.categoryId || NONE}
+                onValueChange={(v) => setForm({ ...form, categoryId: v === NONE ? '' : v })}
+              >
+                <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>None</SelectItem>
+                  {categories.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}
-                </div>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label>Brand</Label>
+              <Select
+                value={form.brandId || NONE}
+                onValueChange={(v) => setForm({ ...form, brandId: v === NONE ? '' : v })}
+              >
+                <SelectTrigger><SelectValue placeholder="Select brand" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>None</SelectItem>
+                  {brands.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Pricing"
+          description="Create discounts under Marketing → Discounts, then pick one here."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label>List price</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.price}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Discount</Label>
+              <Select
+                value={form.discountId || NONE}
+                onValueChange={setDiscountId}
+              >
+                <SelectTrigger><SelectValue placeholder="No discount" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>No discount</SelectItem>
+                  {discounts.filter((d) => d.active !== false).map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {formatDiscountLabel(d)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="rounded-lg border bg-muted/40 px-3 py-2.5 text-sm flex items-center justify-between gap-3">
+            <span className="text-muted-foreground">
+              {form.discountId ? 'Sale price on website' : 'Price on website'}
+            </span>
+            <span className="font-semibold tabular-nums">
+              {form.discountId && form.discountedPrice !== ''
+                ? formatCurrency(parseFloat(form.discountedPrice) || 0)
+                : form.price !== ''
+                  ? formatCurrency(parseFloat(form.price) || 0)
+                  : '—'}
+            </span>
+          </div>
+          {discounts.filter((d) => d.active !== false).length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No active discounts yet.{' '}
+              <Link to="/marketing/discounts" className="text-primary underline-offset-2 hover:underline">
+                Create a discount
+              </Link>{' '}
+              first.
+            </p>
+          ) : null}
+          <TaxFields
+            taxCodes={taxCodes}
+            taxCodeId={form.taxCodeId}
+            taxMode={form.taxMode}
+            listPrice={parseFloat(form.price) || 0}
+            listedPrice={
+              form.discountId && form.discountedPrice !== ''
+                ? parseFloat(form.discountedPrice) || 0
+                : parseFloat(form.price) || 0
+            }
+            label="Total shown on ordering website"
+            onChange={(patch) => setForm({ ...form, ...patch })}
+          />
+        </FormSection>
+
+        <FormSection title="Availability">
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between">
+              <Label>Stock</Label>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                <Switch
+                  checked={form.stockUnlimited}
+                  onCheckedChange={(v) =>
+                    setForm({
+                      ...form,
+                      stockUnlimited: v,
+                      stock: v ? '' : form.stock || '0',
+                    })
+                  }
+                />
+                <span>Unlimited (∞)</span>
+              </label>
+            </div>
+            {form.stockUnlimited ? (
+              <div className="flex h-9 items-center rounded-md border px-3 text-muted-foreground text-sm">
+                <span className="text-xl mr-2 leading-none">∞</span>
+                No stock limit — always available
               </div>
+            ) : (
+              <Input
+                type="number"
+                min="0"
+                value={form.stock}
+                onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                placeholder="e.g. 50"
+              />
             )}
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label>Status</Label>
+              <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                  <SelectItem value="out_of_stock">Out of Stock</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label>Sort order</Label>
+              <Input
+                type="number"
+                value={form.sortOrder}
+                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label>Tag</Label>
+            <Input
+              value={form.tag}
+              onChange={(e) => setForm({ ...form, tag: e.target.value })}
+              placeholder="Bestseller"
+            />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+            <div>
+              <Label htmlFor="featured">Featured on website</Label>
+              <p className="text-xs text-muted-foreground">Show in featured section</p>
+            </div>
+            <Switch
+              id="featured"
+              checked={form.isFeatured}
+              onCheckedChange={(v) => setForm({ ...form, isFeatured: v })}
+            />
+          </div>
+        </FormSection>
+
+        <FormSection title="Add-ons" description="Choose what extras appear when customers customize this product.">
+          <AddonScopeFields
+            addons={addons}
+            addonMode={form.addonMode || 'all'}
+            addonIds={form.addonIds || []}
+            onChange={(patch) => setForm({ ...form, ...patch })}
+          />
+        </FormSection>
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleteId}

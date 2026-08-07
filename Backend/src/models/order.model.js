@@ -61,10 +61,12 @@ export async function insertOrder(connection, order, items) {
   await connection.query(
     `INSERT INTO orders (
       id, customer_id, customer_name, customer_email, customer_phone,
-      status, total, notes, source, created_at
+      status, subtotal, offer_discount, coupon_discount, coupon_code, tax_amount, total,
+      notes, source, created_at
     ) VALUES (
       :id, :customerId, :customerName, :customerEmail, :customerPhone,
-      :status, :total, :notes, :source, :createdAt
+      :status, :subtotal, :offerDiscount, :couponDiscount, :couponCode, :taxAmount, :total,
+      :notes, :source, :createdAt
     )`,
     order
   )

@@ -5,6 +5,21 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { formatCurrency } from '@/lib/formatters'
+import { resolveMediaUrl } from '@/lib/api'
+
+function ProductThumb({ image }) {
+  const src = resolveMediaUrl(image)
+  if (!src) {
+    return <div className="h-6 w-6 shrink-0 rounded bg-muted border" aria-hidden />
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      className="h-6 w-6 shrink-0 rounded object-cover border"
+    />
+  )
+}
 
 export function ProductSearchSelect({
   products = [],
@@ -22,7 +37,7 @@ export function ProductSearchSelect({
     const q = query.trim().toLowerCase()
     const list = products.filter((p) => p.status === 'active' || !p.status)
     if (!q) return list
-    return list.filter((p) => p.name.toLowerCase().includes(q))
+    return list.filter((p) => (p.name || '').toLowerCase().includes(q))
   }, [products, query])
 
   useEffect(() => {
@@ -38,9 +53,7 @@ export function ProductSearchSelect({
     setOpen(false)
   }
 
-  const selectedLabel = value
-    ? value
-    : placeholder
+  const selectedLabel = value || placeholder
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -101,19 +114,17 @@ export function ProductSearchSelect({
                 )}
                 onClick={() => handlePick(product)}
               >
-                <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
                   <Check
                     className={cn(
                       'h-3.5 w-3.5 shrink-0',
                       productId === product.id ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  <span className="truncate">
-                    {product.image ? `${product.image} ` : ''}
-                    {product.name}
-                  </span>
+                  <ProductThumb image={product.image} />
+                  <span className="truncate font-medium">{product.name}</span>
                 </span>
-                <span className="shrink-0 text-muted-foreground">
+                <span className="shrink-0 tabular-nums text-muted-foreground">
                   {formatCurrency(product.price)}
                 </span>
               </button>

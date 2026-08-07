@@ -48,6 +48,8 @@ export function mapReviewSettings(row) {
 async function attachItems(reviews) {
   if (!reviews.length) return []
   const ids = reviews.map((r) => r.id)
+  const orderIds = [...new Set(reviews.map((r) => r.order_id).filter(Boolean))]
+
   const [itemRows] = await pool.query(
     `SELECT * FROM order_review_items
      WHERE order_review_id IN (:ids)
@@ -60,7 +62,39 @@ async function attachItems(reviews) {
     list.push(row)
     byReview.set(row.order_review_id, list)
   }
-  return reviews.map((row) => mapOrderReview(row, byReview.get(row.id) || []))
+
+  // Fallback: show order line items when the customer didn't rate products individually
+  let orderItemsByOrder = new Map()
+  if (orderIds.length) {
+    const [orderItemRows] = await pool.query(
+      `SELECT order_id, product_id, name, qty
+       FROM order_items
+       WHERE order_id IN (:orderIds)
+       ORDER BY id ASC`,
+      { orderIds }
+    )
+    for (const row of orderItemRows) {
+      const list = orderItemsByOrder.get(row.order_id) || []
+      list.push(row)
+      orderItemsByOrder.set(row.order_id, list)
+    }
+  }
+
+  return reviews.map((row) => {
+    const rated = byReview.get(row.id) || []
+    if (rated.length) return mapOrderReview(row, rated)
+
+    const fallback = (orderItemsByOrder.get(row.order_id) || []).map((oi, index) => ({
+      id: `orderitem_${row.id}_${index}`,
+      order_review_id: row.id,
+      product_id: oi.product_id,
+      product_name: oi.qty > 1 ? `${oi.name} (×${oi.qty})` : oi.name,
+      rating: row.overall_rating,
+      comment: null,
+      created_at: row.created_at,
+    }))
+    return mapOrderReview(row, fallback)
+  })
 }
 
 export async function findAllOrderReviews() {

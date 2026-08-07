@@ -7,7 +7,6 @@ import {
   insertOrder,
   updateOrderStatusRecord,
   deleteOrderRecord,
-  calcTotal,
   buildOrderItems,
 } from '../models/order.model.js'
 import {
@@ -16,6 +15,8 @@ import {
   insertCustomer,
   refreshCustomerStats,
 } from '../models/customer.model.js'
+import * as catalog from '../models/catalog.model.js'
+import { quoteCart } from './pricing.service.js'
 
 const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
 
@@ -64,12 +65,21 @@ async function resolveCustomer(connection, payload) {
   return customer
 }
 
+function appendPromoNote(notes, couponCode) {
+  const base = notes?.trim() || ''
+  if (!couponCode) return base || null
+  if (base.includes(`Promo code: ${couponCode}`)) return base
+  return base ? `${base}\nPromo code: ${couponCode}` : `Promo code: ${couponCode}`
+}
+
 export async function createOrder(payload) {
   const items = Array.isArray(payload.items) ? payload.items : []
   if (!items.length) throw new ApiError(400, 'At least one order item is required')
 
   for (const item of items) {
-    if (!item.name?.trim()) throw new ApiError(400, 'Each item must have a name')
+    if (!item.name?.trim() && !item.productId && !item.dealId) {
+      throw new ApiError(400, 'Each item must have a name or product/deal id')
+    }
   }
 
   const source = payload.source || 'admin'
@@ -79,27 +89,55 @@ export async function createOrder(payload) {
     throw new ApiError(400, 'Invalid order status')
   }
 
+  const trustClientPrices = source === 'admin'
+  const quote = await quoteCart({
+    items,
+    couponCode: payload.couponCode || null,
+    trustClientPrices,
+  })
+
   const connection = await pool.getConnection()
   try {
     await connection.beginTransaction()
 
     const customer = await resolveCustomer(connection, payload)
     const orderId = payload.id || `ord_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`
-    const normalizedItems = buildOrderItems(orderId, items)
-    const total = calcTotal(normalizedItems)
+    const normalizedItems = buildOrderItems(
+      orderId,
+      quote.lines.map((l) => ({
+        productId: l.productId,
+        name: l.name,
+        qty: l.qty,
+        price: l.price,
+      }))
+    )
 
-    await insertOrder(connection, {
-      id: orderId,
-      customerId: customer.id,
-      customerName: customer.name,
-      customerEmail: customer.email,
-      customerPhone: customer.phone,
-      status,
-      total,
-      notes: payload.notes?.trim() || null,
-      source,
-      createdAt: payload.createdAt || new Date(),
-    }, normalizedItems)
+    await insertOrder(
+      connection,
+      {
+        id: orderId,
+        customerId: customer.id,
+        customerName: customer.name,
+        customerEmail: customer.email,
+        customerPhone: customer.phone,
+        status,
+        subtotal: quote.subtotal,
+        offerDiscount: quote.offerDiscount,
+        couponDiscount: quote.couponDiscount,
+        couponCode: quote.couponCode,
+        taxAmount: quote.taxAmount,
+        total: quote.total,
+        notes: appendPromoNote(payload.notes, quote.couponCode),
+        source,
+        createdAt: payload.createdAt || new Date(),
+      },
+      normalizedItems
+    )
+
+    if (quote.appliedCoupon?.id) {
+      // Same DB transaction as the order — only sticks if checkout commits successfully
+      await catalog.incrementCouponUsedCount(quote.appliedCoupon.id, connection)
+    }
 
     await refreshCustomerStats(connection, customer.id)
     await connection.commit()

@@ -80,24 +80,54 @@ export async function submitPublicReview(orderId, phoneQuery, body) {
   const comment = typeof body.comment === 'string' ? body.comment.trim() : ''
 
   const rawItems = Array.isArray(body.items) ? body.items : []
-  const items = rawItems
-    .filter((item) => item && item.rating != null && item.rating !== '')
-    .map((item, index) => {
-      const productName =
-        (typeof item.productName === 'string' && item.productName.trim()) ||
-        (typeof item.name === 'string' && item.name.trim()) ||
-        ''
-      if (!productName) {
-        throw new ApiError(400, `items[${index}].productName is required`)
-      }
-      return {
-        id: newId('orvi'),
-        productId: item.productId || null,
-        productName,
-        rating: clampRating(item.rating, `items[${index}].rating`),
-        comment: typeof item.comment === 'string' ? item.comment.trim() : '',
-      }
+  const ratedByKey = new Map()
+  for (const item of rawItems) {
+    if (!item || item.rating == null || item.rating === '') continue
+    const name =
+      (typeof item.productName === 'string' && item.productName.trim()) ||
+      (typeof item.name === 'string' && item.name.trim()) ||
+      ''
+    const key = `${item.productId || ''}|${name}`
+    ratedByKey.set(key, {
+      productId: item.productId || null,
+      productName: name,
+      rating: clampRating(item.rating, 'item.rating'),
+      comment: typeof item.comment === 'string' ? item.comment.trim() : '',
     })
+  }
+
+  // Always persist order line items so admin can see what was reviewed.
+  // Use per-item stars when provided; otherwise inherit overall rating.
+  const orderLines = Array.isArray(order.items) ? order.items : []
+  const items = orderLines.map((line) => {
+    const name = String(line.name || '').trim() || 'Item'
+    const key = `${line.productId || ''}|${name}`
+    const rated = ratedByKey.get(key)
+    return {
+      id: newId('orvi'),
+      productId: line.productId || rated?.productId || null,
+      productName: rated?.productName || name,
+      rating: rated?.rating ?? overallRating,
+      comment: rated?.comment || '',
+    }
+  })
+
+  // If body sent extra rated items not in order lines, keep those too
+  for (const [key, rated] of ratedByKey) {
+    if (!rated.productName) continue
+    const already = items.some(
+      (i) => `${i.productId || ''}|${i.productName}` === key
+    )
+    if (!already) {
+      items.push({
+        id: newId('orvi'),
+        productId: rated.productId,
+        productName: rated.productName,
+        rating: rated.rating,
+        comment: rated.comment,
+      })
+    }
+  }
 
   try {
     const review = await insertOrderReview(

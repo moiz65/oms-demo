@@ -24,11 +24,11 @@ const brands = [
 ]
 
 const addons = [
-  { id: 'addon_1', name: 'Extra Cheese', price: 150, status: 'active' },
-  { id: 'addon_2', name: 'Double Meat', price: 250, status: 'active' },
-  { id: 'addon_3', name: 'Add Fries', price: 200, status: 'active' },
-  { id: 'addon_4', name: 'Extra Sauce', price: 50, status: 'active' },
-  { id: 'addon_5', name: 'Soft Drink', price: 120, status: 'active' },
+  { id: 'addon_1', name: 'Extra Cheese', price: 150, image: '', status: 'active' },
+  { id: 'addon_2', name: 'Double Meat', price: 250, image: '', status: 'active' },
+  { id: 'addon_3', name: 'Add Fries', price: 200, image: '', status: 'active' },
+  { id: 'addon_4', name: 'Extra Sauce', price: 50, image: '', status: 'active' },
+  { id: 'addon_5', name: 'Soft Drink', price: 120, image: '', status: 'active' },
 ]
 
 const products = [
@@ -330,8 +330,8 @@ async function seed() {
     for (const a of addons) {
       await upsert(
         connection,
-        `INSERT INTO addons (id, name, price, status) VALUES (:id, :name, :price, :status)
-         ON DUPLICATE KEY UPDATE name = VALUES(name), price = VALUES(price), status = VALUES(status)`,
+        `INSERT INTO addons (id, name, price, image, status) VALUES (:id, :name, :price, :image, :status)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), price = VALUES(price), image = VALUES(image), status = VALUES(status)`,
         a
       )
     }

@@ -11,18 +11,12 @@ import {
   getUpcomingStatusOptions,
   MANUAL_ORDER_STATUS_OPTIONS,
 } from '@/components/shared/OrderStatusSelect'
+import { FormDialog, FormSection } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +33,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOrder, setOrders, updateOrderStatus } from '@/store/slices/ordersSlice'
 import { selectAuth, selectCustomers, selectProducts, selectUpcomingOrders } from '@/store/selectors'
 import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
-import { createOrder, fetchOrders, updateOrderStatusRequest } from '@/lib/api'
+import { createOrder, fetchOrders, updateOrderStatusRequest, validateCouponRequest } from '@/lib/api'
 import { ORDER_ADDONS, calcAddonsTotal, getAddonNames } from '@/lib/orderAddons'
 import { buildManualOrderNotes, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 
@@ -60,6 +54,7 @@ const emptyForm = {
   customerPhone: '',
   status: 'pending',
   notes: '',
+  couponCode: '',
   items: [{ ...emptyItem }],
 }
 
@@ -98,6 +93,8 @@ export default function UpcomingOrdersPage() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [couponMsg, setCouponMsg] = useState('')
+  const [couponDiscount, setCouponDiscount] = useState(0)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectTarget, setRejectTarget] = useState(null)
@@ -237,6 +234,37 @@ export default function UpcomingOrdersPage() {
     }))
   }
 
+  const itemsSubtotal = form.items.reduce((sum, item) => {
+    const qty = parseInt(item.qty, 10) || 1
+    const price = parseFloat(item.price) || 0
+    return sum + qty * price
+  }, 0)
+
+  const applyCoupon = async () => {
+    const code = form.couponCode.trim()
+    if (!code) {
+      setCouponMsg('')
+      setCouponDiscount(0)
+      return
+    }
+    try {
+      const result = await validateCouponRequest(token, { code, subtotal: itemsSubtotal })
+      if (result.valid) {
+        setCouponDiscount(Number(result.discount) || 0)
+        setCouponMsg(result.message || 'Coupon applied')
+        toast.success('Coupon valid')
+      } else {
+        setCouponDiscount(0)
+        setCouponMsg(result.message || 'Invalid coupon')
+        toast.error(result.message || 'Invalid coupon')
+      }
+    } catch (err) {
+      setCouponDiscount(0)
+      setCouponMsg(err.message || 'Validation failed')
+      toast.error(err.message || 'Failed to validate coupon')
+    }
+  }
+
   const handleSave = async () => {
     const prepared = form.items
       .filter((item) => item.name.trim())
@@ -273,6 +301,7 @@ export default function UpcomingOrdersPage() {
         customerPhone: form.customerPhone.trim() || undefined,
         status: form.status,
         notes,
+        couponCode: form.couponCode.trim() || undefined,
         source: 'admin',
         items: prepared.map(({ productId, name, qty, price }) => ({
           productId,
@@ -288,6 +317,8 @@ export default function UpcomingOrdersPage() {
       toast.success('Manual order created')
       setOpen(false)
       setForm(emptyForm)
+      setCouponMsg('')
+      setCouponDiscount(0)
     } catch (err) {
       toast.error(err.message || 'Failed to create order')
     } finally {
@@ -346,140 +377,194 @@ export default function UpcomingOrdersPage() {
       />
       <DataTable data={orders} columns={columns} searchKey="customerName" searchPlaceholder="Search customers..." />
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Add Manual Order</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="grid gap-2">
-              <Label>Existing Customer</Label>
-              <CustomerSearchSelect
-                customers={customers}
-                customerId={form.customerId}
-                customerName={form.customerName}
-                onSelect={handleCustomerPick}
-                onClear={handleCustomerClear}
-                placeholder="Search customer by name, email, or phone..."
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Customer Name</Label>
-                <Input value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
-              </div>
-              <div className="grid gap-2">
-                <Label>Status</Label>
-                <OrderStatusSelect
-                  value={form.status}
-                  options={MANUAL_ORDER_STATUS_OPTIONS}
-                  onChange={(status) => setForm({ ...form, status })}
-                  className="w-full h-9 text-sm"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Email</Label>
-                <Input type="email" value={form.customerEmail} onChange={(e) => setForm({ ...form, customerEmail: e.target.value })} />
-              </div>
-              <div className="grid gap-2">
-                <Label>Phone</Label>
-                <Input value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
-              </div>
-            </div>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <Label>Order Items</Label>
-                <Button type="button" variant="outline" size="sm" onClick={addItemRow}>
-                  <Plus className="mr-1 h-4 w-4" /> Add Item
-                </Button>
-              </div>
-              {form.items.map((item, index) => (
-                <div key={index} className="rounded-lg border p-3 space-y-3">
-                  <div className="grid grid-cols-[1fr_80px_120px_40px] gap-2 items-end">
-                    <div className="grid gap-1">
-                      <Label className="text-xs">Product</Label>
-                      <ProductSearchSelect
-                        products={products}
-                        value={item.name}
-                        productId={item.productId}
-                        onSelect={(product) => handleProductSelect(index, product)}
-                        onNameChange={(name) => updateItem(index, 'name', name)}
-                        placeholder="Select a product..."
-                      />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs">Qty</Label>
-                      <Input type="number" min="1" value={item.qty} onChange={(e) => updateItem(index, 'qty', e.target.value)} />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs">Price (PKR)</Label>
-                      <Input type="number" min="0" step="0.01" value={item.price} onChange={(e) => updateItem(index, 'price', e.target.value)} />
-                    </div>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeItemRow(index)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-xs">Add-ons</Label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {ORDER_ADDONS.map((addon) => (
-                        <label key={addon.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                          <Checkbox
-                            checked={item.addons.includes(addon.id)}
-                            onCheckedChange={() => toggleAddon(index, addon.id)}
-                          />
-                          <span>{addon.name}</span>
-                          <span className="text-muted-foreground">+{formatCurrency(addon.price)}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="grid gap-1">
-                    <Label className="text-xs">Item note</Label>
-                    <Input
-                      placeholder="Special instructions for this item"
-                      value={item.itemNote}
-                      onChange={(e) => updateItem(index, 'itemNote', e.target.value)}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="grid gap-2">
-              <Label>Notes</Label>
-              <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional notes" />
-            </div>
-          </div>
-          <DialogFooter>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Add Manual Order"
+        size="xl"
+        footer={
+          <>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Create Order'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Reject order</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-2 py-2">
-            <Label htmlFor="reject-reason">Why is this order being rejected?</Label>
-            <Textarea
-              id="reject-reason"
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g. Item out of stock, invalid address, customer request..."
-              rows={4}
+          </>
+        }
+      >
+        <FormSection title="Customer">
+          <div className="grid gap-2">
+            <Label>Existing Customer</Label>
+            <CustomerSearchSelect
+              customers={customers}
+              customerId={form.customerId}
+              customerName={form.customerName}
+              onSelect={handleCustomerPick}
+              onClear={handleCustomerClear}
+              placeholder="Search customer by name, email, or phone..."
             />
           </div>
-          <DialogFooter>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Customer Name</Label>
+              <Input value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Status</Label>
+              <OrderStatusSelect
+                value={form.status}
+                options={MANUAL_ORDER_STATUS_OPTIONS}
+                onChange={(status) => setForm({ ...form, status })}
+                className="w-full h-9 text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Email</Label>
+              <Input type="email" value={form.customerEmail} onChange={(e) => setForm({ ...form, customerEmail: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Phone</Label>
+              <Input value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
+            </div>
+          </div>
+        </FormSection>
+
+        <FormSection title="Items">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label>Order Items</Label>
+              <Button type="button" variant="outline" size="sm" onClick={addItemRow}>
+                <Plus className="mr-1 h-4 w-4" /> Add Item
+              </Button>
+            </div>
+            {form.items.map((item, index) => (
+              <div key={index} className="rounded-lg border p-3 space-y-3">
+                <div className="grid grid-cols-[1fr_80px_120px_40px] gap-2 items-end">
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Product</Label>
+                    <ProductSearchSelect
+                      products={products}
+                      value={item.name}
+                      productId={item.productId}
+                      onSelect={(product) => handleProductSelect(index, product)}
+                      onNameChange={(name) => updateItem(index, 'name', name)}
+                      placeholder="Select a product..."
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Qty</Label>
+                    <Input type="number" min="1" value={item.qty} onChange={(e) => updateItem(index, 'qty', e.target.value)} />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label className="text-xs">Price (PKR)</Label>
+                    <Input type="number" min="0" step="0.01" value={item.price} onChange={(e) => updateItem(index, 'price', e.target.value)} />
+                  </div>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeItemRow(index)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs">Add-ons</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ORDER_ADDONS.map((addon) => (
+                      <label key={addon.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <Checkbox
+                          checked={item.addons.includes(addon.id)}
+                          onCheckedChange={() => toggleAddon(index, addon.id)}
+                        />
+                        <span>{addon.name}</span>
+                        <span className="text-muted-foreground">+{formatCurrency(addon.price)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid gap-1">
+                  <Label className="text-xs">Item note</Label>
+                  <Input
+                    placeholder="Special instructions for this item"
+                    value={item.itemNote}
+                    onChange={(e) => updateItem(index, 'itemNote', e.target.value)}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </FormSection>
+
+        <FormSection title="Notes & totals">
+          <div className="grid gap-2">
+            <Label>Notes</Label>
+            <Input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional notes" />
+          </div>
+          <div className="grid gap-2">
+            <Label>Coupon code</Label>
+            <div className="flex gap-2">
+              <Input
+                value={form.couponCode}
+                onChange={(e) => {
+                  setForm({ ...form, couponCode: e.target.value.toUpperCase() })
+                  setCouponMsg('')
+                  setCouponDiscount(0)
+                }}
+                placeholder="e.g. WELCOME10"
+              />
+              <Button type="button" variant="outline" onClick={applyCoupon}>
+                Apply
+              </Button>
+            </div>
+            {couponMsg && (
+              <p className="text-xs text-muted-foreground">
+                {couponMsg}
+                {couponDiscount > 0 ? ` (−${formatCurrency(couponDiscount)})` : ''}
+              </p>
+            )}
+          </div>
+          <div className="rounded-md border px-3 py-2 text-sm space-y-1">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Items subtotal</span>
+              <span className="tabular-nums">{formatCurrency(itemsSubtotal)}</span>
+            </div>
+            {couponDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Coupon</span>
+                <span className="tabular-nums">−{formatCurrency(couponDiscount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-medium">
+              <span>Est. total</span>
+              <span className="tabular-nums">
+                {formatCurrency(Math.max(0, itemsSubtotal - couponDiscount))}
+              </span>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Final total (offers + tax) is calculated by the server on create.
+            </p>
+          </div>
+        </FormSection>
+      </FormDialog>
+
+      <FormDialog
+        open={rejectOpen}
+        onOpenChange={setRejectOpen}
+        title="Reject order"
+        size="sm"
+        footer={
+          <>
             <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
             <Button variant="destructive" onClick={confirmReject}>Confirm Reject</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="grid gap-2">
+          <Label htmlFor="reject-reason">Why is this order being rejected?</Label>
+          <Textarea
+            id="reject-reason"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="e.g. Item out of stock, invalid address, customer request..."
+            rows={4}
+          />
+        </div>
+      </FormDialog>
 
       <Sheet open={!!selected} onOpenChange={() => setSelected(null)}>
         <SheetContent className="sm:max-w-md overflow-y-auto p-0">
@@ -566,6 +651,34 @@ export default function UpcomingOrdersPage() {
                   <span className="text-sm font-medium text-muted-foreground">Total</span>
                   <span className="text-base font-bold tabular-nums">{formatCurrency(selected.total)}</span>
                 </div>
+                {(selected.subtotal != null || selected.couponCode || Number(selected.taxAmount) > 0) && (
+                  <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                    {selected.subtotal != null && (
+                      <div className="flex justify-between">
+                        <span>Subtotal</span>
+                        <span>{formatCurrency(selected.subtotal)}</span>
+                      </div>
+                    )}
+                    {Number(selected.offerDiscount) > 0 && (
+                      <div className="flex justify-between">
+                        <span>Offer</span>
+                        <span>−{formatCurrency(selected.offerDiscount)}</span>
+                      </div>
+                    )}
+                    {Number(selected.couponDiscount) > 0 && (
+                      <div className="flex justify-between">
+                        <span>Coupon {selected.couponCode ? `(${selected.couponCode})` : ''}</span>
+                        <span>−{formatCurrency(selected.couponDiscount)}</span>
+                      </div>
+                    )}
+                    {Number(selected.taxAmount) > 0 && (
+                      <div className="flex justify-between">
+                        <span>Tax</span>
+                        <span>{formatCurrency(selected.taxAmount)}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </DetailSection>
 
               {parsedNotes.other && (

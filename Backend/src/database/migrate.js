@@ -38,9 +38,14 @@ async function migrate() {
               err.code === 'ER_DUP_KEYNAME' ||
               err.code === 'ER_FK_DUP_NAME' ||
               err.code === 'ER_DUP_ENTRY' ||
-              err.errno === 121
+              err.code === 'ER_CANT_DROP_FIELD_OR_KEY' ||
+              err.code === 'ER_BAD_FIELD_ERROR' ||
+              err.errno === 121 ||
+              err.errno === 1091 ||
+              String(err.message || '').includes('Duplicate key') ||
+              String(err.message || '').includes('check that it exists')
             ) {
-              console.log(`Skipped (already applied): ${file} (${err.code})`)
+              console.log(`Skipped (already applied): ${file} (${err.code || err.errno})`)
               continue
             }
             throw err

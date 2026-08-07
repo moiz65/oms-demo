@@ -10,5 +10,11 @@ router.get('/orders/:id/review', reviewController.getPublicReviewEligibility)
 router.post('/orders/:id/review', reviewController.submitPublicReview)
 router.get('/menu', publicController.getPublicMenu)
 router.get('/deals', publicController.getPublicDeals)
+router.get('/offers', publicController.getPublicOffers)
+router.get('/payment-gateways', publicController.getPublicPaymentGateways)
+router.post('/coupons/validate', publicController.validateCoupon)
+router.post('/checkout/quote', publicController.checkoutQuote)
+router.post('/abandoned-carts', publicController.upsertAbandonedCart)
+router.post('/abandoned-carts/recover', publicController.recoverAbandonedCart)
 
 export default router

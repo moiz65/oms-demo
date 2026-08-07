@@ -13,6 +13,7 @@ import {
   selectTopProducts,
 } from '@/store/selectors'
 import { formatCurrency, formatCurrencyCompact, formatDateTime, formatOrderId } from '@/lib/formatters'
+import { resolveMediaUrl } from '@/lib/api'
 
 export default function DashboardPage() {
   const stats = useAppSelector(selectDashboardStats)
@@ -107,16 +108,27 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {topProducts.map((p, i) => (
-                <div key={p.id} className="flex items-center gap-3">
-                  <span className="text-lg">{p.image}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{p.name}</p>
-                    <p className="text-sm text-muted-foreground">{p.sales} sales</p>
+              {topProducts.map((p) => {
+                const src = resolveMediaUrl(p.image)
+                return (
+                  <div key={p.id} className="flex items-center gap-3">
+                    {src ? (
+                      <img
+                        src={src}
+                        alt=""
+                        className="h-10 w-10 shrink-0 rounded-md object-cover border"
+                      />
+                    ) : (
+                      <div className="h-10 w-10 shrink-0 rounded-md bg-muted border" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{p.name}</p>
+                      <p className="text-sm text-muted-foreground">{p.sales} sales</p>
+                    </div>
+                    <span className="font-semibold shrink-0 tabular-nums">{formatCurrency(p.price)}</span>
                   </div>
-                  <span className="font-semibold">{formatCurrency(p.price)}</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </CardContent>
         </Card>

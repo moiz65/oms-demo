@@ -5,9 +5,9 @@ import { useMenuStore } from "@/store/MenuStore";
 import { useFeaturedProducts, useMenuLoading } from "@/hooks/useMenuProducts";
 
 export function FeaturedProducts({
-  title = "Popular Items",
-  eyebrow = "Featured",
-  subtitle = "Hand-picked favorites trending this week.",
+  title = "Menu",
+  eyebrow = "Order",
+  subtitle = "Browse by category or pick a popular item.",
 }: {
   title?: string;
   eyebrow?: string;
@@ -22,12 +22,10 @@ export function FeaturedProducts({
   }, [loadMenu]);
 
   return (
-    <>
-      <section className="">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Categories />
-        </div>
-      </section>
+    <section id="menu">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-6">
+        <Categories />
+      </div>
 
       <ProductSection
         title={title}
@@ -35,8 +33,8 @@ export function FeaturedProducts({
         subtitle={subtitle}
         products={products}
         loading={isLoading}
-        emptyMessage="No featured items yet. Add products in the admin panel."
+        emptyMessage="No items available right now."
       />
-    </>
+    </section>
   );
 }

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCategory, updateCategory, deleteCategory } from '@/store/slices/categoriesSlice'
 import { selectAuth } from '@/store/selectors'
@@ -155,60 +155,61 @@ export default function CategoriesPage() {
     <div>
       <PageHeader title="Categories" description="Organize products into categories" actionLabel="Add Category" onAction={openCreate} />
       <DataTable data={categories} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Category</DialogTitle></DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Image</Label>
-              <div className="flex items-center gap-3">
-                {previewSrc ? (
-                  <img src={previewSrc} alt="" className="h-12 w-12 rounded object-cover border" />
-                ) : null}
-                <Label htmlFor="cat-image" className="cursor-pointer">
-                  <span className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
-                    <Upload className="h-4 w-4" />
-                    {uploading ? 'Uploading…' : 'Upload'}
-                  </span>
-                </Label>
-                <Input id="cat-image" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Slug</Label>
-              <Input
-                value={form.slug}
-                onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                placeholder="auto from name"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label>Sort Order</Label>
-              <Input
-                type="number"
-                value={form.sortOrder}
-                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-md border px-3 py-2">
-              <Label htmlFor="visible">Visible on website</Label>
-              <Switch
-                id="visible"
-                checked={form.isVisible}
-                onCheckedChange={(v) => setForm({ ...form, isVisible: v })}
-              />
-            </div>
-          </div>
-          <DialogFooter>
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={`${editing ? 'Edit' : 'Add'} Category`}
+        footer={
+          <>
             <Button variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="grid gap-2">
+          <Label>Image</Label>
+          <div className="flex items-center gap-3">
+            {previewSrc ? (
+              <img src={previewSrc} alt="" className="h-12 w-12 rounded object-cover border" />
+            ) : null}
+            <Label htmlFor="cat-image" className="cursor-pointer">
+              <span className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+                <Upload className="h-4 w-4" />
+                {uploading ? 'Uploading…' : 'Upload'}
+              </span>
+            </Label>
+            <Input id="cat-image" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <Label>Name</Label>
+          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <div className="grid gap-2">
+          <Label>Slug</Label>
+          <Input
+            value={form.slug}
+            onChange={(e) => setForm({ ...form, slug: e.target.value })}
+            placeholder="auto from name"
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label>Sort Order</Label>
+          <Input
+            type="number"
+            value={form.sortOrder}
+            onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+          />
+        </div>
+        <div className="flex items-center justify-between rounded-md border px-3 py-2">
+          <Label htmlFor="visible">Visible on website</Label>
+          <Switch
+            id="visible"
+            checked={form.isVisible}
+            onCheckedChange={(v) => setForm({ ...form, isVisible: v })}
+          />
+        </div>
+      </FormDialog>
       <ConfirmDialog
         open={!!deleteId}
         onOpenChange={(o) => !o && setDeleteId(null)}

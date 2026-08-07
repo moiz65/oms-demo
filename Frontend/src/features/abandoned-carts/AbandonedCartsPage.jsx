@@ -1,39 +1,116 @@
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { Mail } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { markCartRecovered } from '@/store/slices/cartsSlice'
+import { deleteCart } from '@/store/slices/cartsSlice'
+import { selectAuth } from '@/store/selectors'
+import { deleteCartRequest, updateCartRequest } from '@/lib/api'
 import { formatCurrency, formatRelative } from '@/lib/formatters'
 
 export default function AbandonedCartsPage() {
   const dispatch = useAppDispatch()
-  const carts = useAppSelector((s) => s.carts.items)
+  const { token } = useAppSelector(selectAuth)
+  const carts = useAppSelector((s) => s.carts.items).filter((c) => !c.recovered)
+  const [busyId, setBusyId] = useState(null)
 
-  const handleRecovery = (cart) => {
-    toast.success(`Recovery email sent to ${cart.email}`)
-    dispatch(markCartRecovered(cart.id))
+  const handleDismiss = async (cart) => {
+    if (!token) {
+      toast.error('Please sign in again')
+      return
+    }
+    setBusyId(cart.id)
+    try {
+      // recovered:true deletes on the server; DELETE also works
+      try {
+        await deleteCartRequest(token, cart.id)
+      } catch {
+        await updateCartRequest(token, cart.id, { recovered: true })
+      }
+      dispatch(deleteCart(cart.id))
+      toast.success('Removed from abandoned carts')
+    } catch (err) {
+      toast.error(err.message || 'Failed to remove cart')
+    } finally {
+      setBusyId(null)
+    }
   }
 
   const columns = [
-    { header: 'Customer', key: 'customerName' },
-    { header: 'Email', key: 'email' },
-    { header: 'Items', render: (r) => r.items.length },
-    { header: 'Value', render: (r) => formatCurrency(r.value) },
-    { header: 'Abandoned', render: (r) => formatRelative(r.abandonedAt) },
     {
-      header: 'Status',
+      header: 'Customer',
       render: (r) => (
-        <StatusBadge status={r.recovered ? 'recovered' : 'abandoned'} />
+        <div className="min-w-[160px]">
+          <p className="font-medium">{r.customerName || '—'}</p>
+          {r.phone ? <p className="text-xs text-muted-foreground">{r.phone}</p> : null}
+          {r.email ? (
+            <p className="text-xs text-muted-foreground truncate max-w-[200px]">{r.email}</p>
+          ) : null}
+        </div>
       ),
     },
     {
+      header: 'Delivery details',
+      render: (r) => (
+        <div className="min-w-[180px] max-w-[260px]">
+          {r.deliveryType ? (
+            <p className="text-xs uppercase tracking-wide text-muted-foreground mb-0.5">
+              {r.deliveryType}
+            </p>
+          ) : null}
+          <p className="text-sm truncate" title={r.address || ''}>
+            {r.address || '—'}
+          </p>
+          {r.landmark ? (
+            <p className="text-xs text-muted-foreground truncate">Near: {r.landmark}</p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      header: 'Items',
+      render: (r) => {
+        const list = Array.isArray(r.items) ? r.items : []
+        if (!list.length) return <span className="text-muted-foreground">0</span>
+        return (
+          <div className="max-w-[220px]">
+            <p
+              className="text-sm truncate"
+              title={list.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+            >
+              {list.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {list.length} item{list.length === 1 ? '' : 's'}
+            </p>
+          </div>
+        )
+      },
+    },
+    { header: 'Value', render: (r) => formatCurrency(r.value) },
+    { header: 'Last activity', render: (r) => formatRelative(r.abandonedAt) },
+    {
+      header: 'Status',
+      render: () => <StatusBadge status="abandoned" />,
+    },
+    {
       header: 'Actions',
-      render: (r) => !r.recovered && (
-        <Button variant="outline" size="sm" onClick={() => handleRecovery(r)}>
-          <Mail className="mr-2 h-4 w-4" /> Send Recovery
+      render: (r) => (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busyId === r.id}
+          onClick={() => handleDismiss(r)}
+        >
+          {busyId === r.id ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Trash2 className="mr-2 h-4 w-4" />
+          )}
+          Dismiss
         </Button>
       ),
     },
@@ -41,8 +118,21 @@ export default function AbandonedCartsPage() {
 
   return (
     <div>
-      <PageHeader title="Abandoned Carts" description="Recover lost sales from abandoned shopping carts" />
-      <DataTable data={carts} columns={columns} searchKey="customerName" searchPlaceholder="Search customers..." />
+      <PageHeader
+        title="Abandoned Carts"
+        description="Only incomplete checkouts — carts are removed automatically when an order is placed successfully."
+      />
+      <DataTable
+        data={carts}
+        columns={columns}
+        searchKey="customerName"
+        searchPlaceholder="Search customers..."
+      />
+      {carts.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center py-6">
+          No abandoned checkouts right now.
+        </p>
+      ) : null}
     </div>
   )
 }

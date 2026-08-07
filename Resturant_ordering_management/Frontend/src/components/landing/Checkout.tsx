@@ -6,12 +6,21 @@ import {
   Clock, Store, Phone, User, Mail, Home, 
   Map, FileText, Users, Building, Image as ImageIcon
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import logo from "@/assets/main_logo.png";
+import {
+  fetchPublicPaymentGateways,
+  fetchCheckoutQuote,
+  validatePublicCoupon,
+  getCheckoutSessionKey,
+  upsertAbandonedCart,
+  type PublicPaymentGateway,
+} from "@/lib/api";
 
 type CartItem = {
   id: string;
+  productId?: string;
   name: string;
   desc: string;
   price: number;
@@ -19,6 +28,8 @@ type CartItem = {
   quantity: number;
   src: string;
   addons?: string[];
+  includedItems?: string[];
+  selectedAddons?: Array<{ id: string; name: string; price: number }>;
   specialInstructions?: string;
 };
 
@@ -40,7 +51,7 @@ type OrderData = {
   deliveryInstructions?: string;
   deliveryType: "delivery" | "pickup";
   branch?: string;
-  paymentMethod: "card" | "cash" | "online";
+  paymentMethod: string;
   items: CartItem[];
   total: number;
 };
@@ -50,7 +61,21 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [step, setStep] = useState(1);
   const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">("delivery");
   const [branch, setBranch] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "cash" | "online">("card");
+  const [paymentGateways, setPaymentGateways] = useState<PublicPaymentGateway[]>([]);
+  const [paymentLoading, setPaymentLoading] = useState(true);
+  const [paymentMethodId, setPaymentMethodId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [taxExclusive, setTaxExclusive] = useState(0);
+  const [taxInclusive, setTaxInclusive] = useState(0);
+  const [quotedSubtotal, setQuotedSubtotal] = useState<number | null>(null);
+  const [offerDiscount, setOfferDiscount] = useState(0);
+  const [appliedOfferTitle, setAppliedOfferTitle] = useState("");
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponMsg, setCouponMsg] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [coversFullSubtotal, setCoversFullSubtotal] = useState(false);
   
   // Customer Details
   const [title, setTitle] = useState("Mr.");
@@ -62,10 +87,195 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [emailAddress, setEmailAddress] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
 
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const deliveryFee = deliveryType === "pickup" ? 0 : (subtotal >= 1000 ? 0 : 100);
-  const tax = subtotal * 0.05;
-  const total = subtotal + deliveryFee + tax;
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setPaymentLoading(true);
+      try {
+        const gateways = await fetchPublicPaymentGateways();
+        if (!active) return;
+        setPaymentGateways(gateways);
+        if (gateways.length > 0) {
+          setPaymentMethodId(gateways[0].id);
+          setPaymentMethod(gateways[0].name);
+        }
+      } catch {
+        if (!active) return;
+        setPaymentGateways([]);
+      } finally {
+        if (active) setPaymentLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const quoteItems = () =>
+    items.map((item) => ({
+      productId: item.productId || item.id,
+      name: item.name,
+      qty: item.quantity,
+      price: item.price,
+      selectedAddons: item.selectedAddons || [],
+    }));
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!items.length) {
+        setTaxExclusive(0);
+        setTaxInclusive(0);
+        setQuotedSubtotal(null);
+        setOfferDiscount(0);
+        setAppliedOfferTitle("");
+        setCouponDiscount(0);
+        setCoversFullSubtotal(false);
+        return;
+      }
+      try {
+        const quote = await fetchCheckoutQuote(quoteItems(), appliedCoupon || null);
+        if (!active) return;
+        setTaxExclusive(quote.taxExclusive);
+        setTaxInclusive(quote.taxInclusive);
+        setQuotedSubtotal(quote.subtotal);
+        setOfferDiscount(quote.offerDiscount || 0);
+        setAppliedOfferTitle(quote.appliedOffer?.title || "");
+        setCouponDiscount(quote.couponDiscount);
+        setCoversFullSubtotal(Boolean(quote.coversFullSubtotal));
+        if (appliedCoupon && quote.couponDiscount <= 0) {
+          setCouponMsg("Coupon could not be applied to this cart");
+        } else if (appliedCoupon && quote.couponDiscount > 0) {
+          setCouponMsg(
+            quote.coversFullSubtotal
+              ? "100% off items — delivery fee still applies"
+              : "Coupon applied to items (not delivery)",
+          );
+        }
+      } catch (err) {
+        if (!active) return;
+        setTaxExclusive(0);
+        setTaxInclusive(0);
+        setQuotedSubtotal(null);
+        setOfferDiscount(0);
+        setAppliedOfferTitle("");
+        setCoversFullSubtotal(false);
+        if (appliedCoupon) {
+          setCouponDiscount(0);
+          setCouponMsg(err instanceof Error ? err.message : "Invalid coupon");
+          setAppliedCoupon("");
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [items, appliedCoupon]);
+
+  // Persist essential checkout details for abandoned-cart recovery
+  useEffect(() => {
+    const name = fullName.trim();
+    const email = emailAddress.trim();
+    const phone = mobileNumber.trim();
+    if (!items.length) return;
+    if (!name && !email && !phone) return;
+
+    const timer = window.setTimeout(() => {
+      const cartItems = items.map((item) => ({
+        productId: item.productId || item.id,
+        name: item.name,
+        qty: item.quantity,
+        price: item.price,
+      }));
+      const value = cartItems.reduce((s, i) => s + i.qty * i.price, 0);
+      upsertAbandonedCart({
+        sessionKey: getCheckoutSessionKey(),
+        customerName: name ? `${title} ${name}`.trim() : undefined,
+        email,
+        phone,
+        address: deliveryAddress.trim(),
+        landmark: nearestLandmark.trim(),
+        deliveryType,
+        items: cartItems,
+        value,
+        details: {
+          title,
+          alternateMobile: alternateMobile.trim() || null,
+          deliveryInstructions: deliveryInstructions.trim() || null,
+          branch: deliveryType === "pickup" ? branch : null,
+          paymentMethod: paymentMethod || null,
+          couponCode: appliedCoupon || null,
+        },
+      }).catch(() => {
+        /* best-effort */
+      });
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    items,
+    title,
+    fullName,
+    emailAddress,
+    mobileNumber,
+    alternateMobile,
+    deliveryAddress,
+    nearestLandmark,
+    deliveryType,
+    branch,
+    deliveryInstructions,
+    paymentMethod,
+    appliedCoupon,
+  ]);
+
+  const selectPayment = (gw: PublicPaymentGateway) => {
+    setPaymentMethodId(gw.id);
+    setPaymentMethod(gw.name);
+  };
+
+  const cartSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = quotedSubtotal != null ? quotedSubtotal : cartSubtotal;
+  const deliveryFee =
+    deliveryType === "pickup" || subtotal >= 1000 ? 0 : 100;
+  const tax = taxExclusive;
+  // Coupons/offers apply to food/subtotal only — never to delivery
+  const total = Math.max(0, subtotal - offerDiscount - couponDiscount) + deliveryFee + tax;
+
+  const applyCoupon = async () => {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) {
+      setCouponMsg("Enter a coupon code");
+      return;
+    }
+    setCouponBusy(true);
+    setCouponMsg("");
+    try {
+      const result = await validatePublicCoupon(code, subtotal);
+      if (!result.valid) {
+        setAppliedCoupon("");
+        setCouponDiscount(0);
+        setCouponMsg(result.message || "Invalid coupon");
+        return;
+      }
+      setAppliedCoupon(code);
+      setCouponCode(code);
+      setCouponMsg(result.message || "Coupon applied");
+    } catch (err) {
+      setAppliedCoupon("");
+      setCouponDiscount(0);
+      setCouponMsg(err instanceof Error ? err.message : "Failed to validate coupon");
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const clearCoupon = () => {
+    setAppliedCoupon("");
+    setCouponCode("");
+    setCouponDiscount(0);
+    setCoversFullSubtotal(false);
+    setCouponMsg("");
+  };
 
   const handleConfirm = async () => {
     await onConfirm({
@@ -82,6 +292,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
       paymentMethod,
       items,
       total,
+      couponCode: appliedCoupon || undefined,
     });
   };
 
@@ -111,7 +322,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           </button>
           
           <div className="flex items-center gap-3">
-            <img src={logo} alt="Brand Logo" className="h-30 w-30 object-fill" />
+            <img src={logo} alt="Studio 7teas" className="h-12 w-12 rounded-full object-contain bg-black p-1" />
           </div>
           
           <div className="w-20" />
@@ -354,32 +565,45 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 </h3>
                 
                 <div className="space-y-3">
-                  {[
-                    { id: "card", label: "Credit/Debit Card", icon: CreditCard, desc: "Pay with your card" },
-                    { id: "online", label: "Online Payment", icon: CreditCard, desc: "Pay via online banking" },
-                    { id: "cash", label: "Cash on Delivery", icon: AlertCircle, desc: "Pay when you receive" },
-                  ].map((method) => (
-                    <button
-                      key={method.id}
-                      onClick={() => setPaymentMethod(method.id as any)}
-                      className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer ${
-                        paymentMethod === method.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <method.icon className="h-5 w-5 text-primary" />
-                        <div className="text-left">
-                          <p className="text-sm font-medium">{method.label}</p>
-                          <p className="text-xs text-muted-foreground">{method.desc}</p>
+                  {paymentLoading ? (
+                    <div className="space-y-3">
+                      {[0, 1, 2].map((i) => (
+                        <div key={i} className="h-16 rounded-xl border bg-muted/40 animate-pulse" />
+                      ))}
+                    </div>
+                  ) : paymentGateways.length === 0 ? (
+                    <p className="text-sm text-muted-foreground rounded-xl border border-dashed p-4">
+                      No payment methods are available right now. Please enable at least one in the admin panel (Settings → Payment Gateways).
+                    </p>
+                  ) : (
+                    paymentGateways.map((gw) => (
+                      <button
+                        key={gw.id}
+                        type="button"
+                        onClick={() => selectPayment(gw)}
+                        className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                          paymentMethodId === gw.id
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="text-xl leading-none" aria-hidden>
+                            {gw.icon || "💳"}
+                          </span>
+                          <div className="text-left">
+                            <p className="text-sm font-medium">{gw.name}</p>
+                            {gw.description ? (
+                              <p className="text-xs text-muted-foreground">{gw.description}</p>
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                      {paymentMethod === method.id && (
-                        <CheckCircle className="h-5 w-5 text-primary" />
-                      )}
-                    </button>
-                  ))}
+                        {paymentMethodId === gw.id && (
+                          <CheckCircle className="h-5 w-5 text-primary" />
+                        )}
+                      </button>
+                    ))
+                  )}
                 </div>
 
                 <div className="flex gap-3 mt-6">
@@ -391,7 +615,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </button>
                   <button
                     onClick={() => setStep(3)}
-                    className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer"
+                    disabled={!paymentMethodId || paymentGateways.length === 0}
+                    className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
                     Review Order
                     <ChevronRight className="h-4 w-4" />
@@ -464,7 +689,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     <CreditCard className="h-5 w-5 text-primary mt-0.5" />
                     <div>
                       <p className="text-sm font-medium">Payment Method</p>
-                      <p className="text-sm text-muted-foreground capitalize">{paymentMethod}</p>
+                      <p className="text-sm text-muted-foreground">{paymentMethod || "—"}</p>
                     </div>
                   </div>
 
@@ -528,34 +753,108 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           {/* Order Summary Sidebar */}
           <div className="lg:col-span-1">
             <div className="sticky top-28 bg-card rounded-3xl border border-border p-6 shadow-elegant">
-              <div className="flex items-center gap-2 mb-4">
-                <img src={logo} alt="Brand Logo" className="h-8 w-8 object-contain" />
-                <h3 className="text-lg font-semibold">Order Summary</h3>
+              <div className="flex items-center gap-3 mb-5">
+                <img src={logo} alt="Studio 7teas" className="h-10 w-10 rounded-full object-contain bg-black p-1" />
+                <div>
+                  <h3 className="text-lg font-semibold leading-tight">Order Summary</h3>
+                  <p className="text-xs text-muted-foreground">{items.length} item{items.length === 1 ? "" : "s"}</p>
+                </div>
+              </div>
+
+              <div className="space-y-2 mb-4 max-h-40 overflow-y-auto">
+                {items.map((item) => (
+                  <div key={item.id} className="flex justify-between gap-2 text-sm">
+                    <span className="text-muted-foreground truncate">
+                      {item.quantity}× {item.name}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {item.currency}
+                      {(item.price * item.quantity).toFixed(2)}
+                    </span>
+                  </div>
+                ))}
               </div>
               
-              <div className="space-y-3 text-sm">
+              <div className="space-y-3 text-sm border-t border-border pt-4">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>{items[0]?.currency || "Rs "}{subtotal.toFixed(2)}</span>
+                  <span className="tabular-nums">{items[0]?.currency || "Rs "}{subtotal.toFixed(2)}</span>
                 </div>
+                <div className="space-y-2 rounded-xl border border-border p-3">
+                  <label className="text-xs font-semibold text-muted-foreground">Coupon code</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponCode}
+                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                      placeholder="e.g. WELCOME10"
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-border bg-surface text-sm font-mono uppercase focus:outline-none focus:border-primary"
+                      disabled={Boolean(appliedCoupon)}
+                    />
+                    {appliedCoupon ? (
+                      <button
+                        type="button"
+                        onClick={clearCoupon}
+                        className="shrink-0 px-3 py-2 rounded-lg border border-border text-sm hover:bg-muted cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={applyCoupon}
+                        disabled={couponBusy}
+                        className="shrink-0 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                      >
+                        {couponBusy ? "…" : "Apply"}
+                      </button>
+                    )}
+                  </div>
+                  {couponMsg ? (
+                    <p className={`text-xs ${appliedCoupon && couponDiscount > 0 ? "text-green-500" : "text-muted-foreground"}`}>
+                      {couponMsg}
+                    </p>
+                  ) : null}
+                </div>
+                {offerDiscount > 0 ? (
+                  <div className="flex justify-between text-green-600 dark:text-green-400">
+                    <span className="truncate pr-2">
+                      {appliedOfferTitle || "Offer"} discount
+                    </span>
+                    <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{offerDiscount.toFixed(2)}</span>
+                  </div>
+                ) : null}
+                {couponDiscount > 0 ? (
+                  <div className="flex justify-between text-green-600 dark:text-green-400">
+                    <span>Coupon {appliedCoupon ? `(${appliedCoupon})` : ""}</span>
+                    <span className="tabular-nums">−{items[0]?.currency || "Rs "}{couponDiscount.toFixed(2)}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Delivery Fee</span>
-                  <span>{deliveryFee === 0 ? "Free" : items[0]?.currency + deliveryFee.toFixed(2)}</span>
+                  <span className="text-muted-foreground">Delivery</span>
+                  <span className="tabular-nums">{deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + deliveryFee.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tax (5%)</span>
-                  <span>{items[0]?.currency || "Rs "}{tax.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between pt-3 border-t border-border font-bold">
+                {tax > 0 ? (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">GST (extra)</span>
+                    <span className="tabular-nums">{items[0]?.currency || "Rs "}{tax.toFixed(2)}</span>
+                  </div>
+                ) : taxInclusive > 0 ? (
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Tax</span>
+                    <span className="text-muted-foreground">Included in prices</span>
+                  </div>
+                ) : null}
+                <div className="flex justify-between pt-3 border-t border-border font-bold text-base">
                   <span>Total</span>
-                  <span className="text-lg text-primary">{items[0]?.currency || "Rs "}{total.toFixed(2)}</span>
+                  <span className="text-primary tabular-nums">{items[0]?.currency || "Rs "}{total.toFixed(2)}</span>
                 </div>
               </div>
 
               <div className="mt-4 p-3 rounded-xl bg-primary/5 border border-primary/20">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Phone className="h-3 w-3 text-primary" />
-                  <span>Need help? Call us at +92 300 1234567</span>
+                  <Phone className="h-3 w-3 text-primary shrink-0" />
+                  <span>Need help? Call <a href="tel:02136349898" className="text-foreground font-medium hover:underline">021-36349898</a></span>
                 </div>
               </div>
             </div>

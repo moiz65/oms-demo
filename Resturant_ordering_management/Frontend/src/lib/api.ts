@@ -6,6 +6,7 @@ export type OrderItemPayload = {
   name: string;
   qty: number;
   price: number;
+  selectedAddons?: Array<{ id: string; name: string; price: number }>;
 };
 
 export type CreateOrderPayload = {
@@ -16,6 +17,7 @@ export type CreateOrderPayload = {
   notes?: string;
   status?: string;
   source?: string;
+  couponCode?: string;
 };
 
 export type OrderResponse = {
@@ -46,6 +48,8 @@ type CartItem = {
   price: number;
   quantity: number;
   addons?: string[];
+  includedItems?: string[];
+  selectedAddons?: Array<{ id: string; name: string; price: number }>;
   specialInstructions?: string;
 };
 
@@ -60,9 +64,10 @@ export type WebsiteOrderData = {
   deliveryInstructions?: string;
   deliveryType: "delivery" | "pickup";
   branch?: string;
-  paymentMethod: "card" | "cash" | "online";
+  paymentMethod: string;
   items: CartItem[];
   total: number;
+  couponCode?: string;
 };
 
 async function parseResponse(response: Response) {
@@ -85,8 +90,11 @@ export function buildOrderPayload(orderData: WebsiteOrderData): CreateOrderPaylo
     orderData.deliveryInstructions ? `Instructions: ${orderData.deliveryInstructions}` : null,
     ...orderData.items.flatMap((item) => {
       const lines: string[] = [];
+      if (item.includedItems?.length) {
+        lines.push(`${item.name} includes: ${item.includedItems.join(", ")}`);
+      }
       if (item.addons?.length) {
-        lines.push(`${item.name} addons: ${item.addons.join(", ")}`);
+        lines.push(`${item.name} extras: ${item.addons.join(", ")}`);
       }
       if (item.specialInstructions) {
         lines.push(`${item.name} note: ${item.specialInstructions}`);
@@ -104,11 +112,131 @@ export function buildOrderPayload(orderData: WebsiteOrderData): CreateOrderPaylo
       name: item.name,
       qty: item.quantity,
       price: item.price,
+      selectedAddons: item.selectedAddons || [],
     })),
     notes: noteLines.join("\n"),
     status: "pending",
     source: "website",
+    couponCode: orderData.couponCode?.trim() || undefined,
   };
+}
+
+export type CheckoutQuote = {
+  subtotal: number;
+  offerDiscount: number;
+  couponDiscount: number;
+  taxAmount: number;
+  taxExclusive: number;
+  taxInclusive: number;
+  total: number;
+  couponCode?: string | null;
+  coversFullSubtotal?: boolean;
+  appliedOffer?: { id: string; title: string; type?: string } | null;
+};
+
+export async function fetchCheckoutQuote(items: Array<{
+  productId?: string;
+  name: string;
+  qty: number;
+  price: number;
+  selectedAddons?: Array<{ id: string; name: string; price: number }>;
+}>, couponCode?: string | null): Promise<CheckoutQuote> {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/checkout/quote`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(API_KEY ? { "x-api-key": API_KEY } : {}),
+      },
+      body: JSON.stringify({ items, couponCode: couponCode || null }),
+    }),
+  );
+  const quote = data.quote;
+  return {
+    subtotal: Number(quote.subtotal || 0),
+    offerDiscount: Number(quote.offerDiscount || 0),
+    couponDiscount: Number(quote.couponDiscount || 0),
+    taxAmount: Number(quote.taxAmount || 0),
+    taxExclusive: Number(quote.taxExclusive || 0),
+    taxInclusive: Number(quote.taxInclusive || 0),
+    total: Number(quote.total || 0),
+    couponCode: quote.couponCode || null,
+    coversFullSubtotal: Boolean(quote.coversFullSubtotal),
+    appliedOffer: quote.appliedOffer || null,
+  };
+}
+
+export async function validatePublicCoupon(code: string, subtotal = 0) {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/coupons/validate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(API_KEY ? { "x-api-key": API_KEY } : {}),
+      },
+      body: JSON.stringify({ code, subtotal }),
+    }),
+  );
+  return {
+    valid: Boolean(data.valid),
+    discount: Number(data.discount || 0),
+    message: String(data.message || ""),
+    coupon: data.coupon || null,
+  };
+}
+
+const CHECKOUT_SESSION_KEY = "checkout-session-key";
+
+export function getCheckoutSessionKey() {
+  if (typeof window === "undefined") return "";
+  let key = localStorage.getItem(CHECKOUT_SESSION_KEY);
+  if (!key) {
+    key = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(CHECKOUT_SESSION_KEY, key);
+  }
+  return key;
+}
+
+export async function upsertAbandonedCart(payload: {
+  sessionKey: string;
+  customerName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  landmark?: string;
+  deliveryType?: string;
+  items: Array<{ productId?: string; name: string; qty: number; price: number }>;
+  value?: number;
+  details?: Record<string, unknown> | null;
+}) {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/abandoned-carts`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(API_KEY ? { "x-api-key": API_KEY } : {}),
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+  return data.cart;
+}
+
+export async function recoverAbandonedCart(payload: {
+  sessionKey?: string;
+  email?: string;
+}) {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/abandoned-carts/recover`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(API_KEY ? { "x-api-key": API_KEY } : {}),
+      },
+      body: JSON.stringify(payload),
+    }),
+  );
+  return data.cart;
 }
 
 export async function createOrder(payload: CreateOrderPayload): Promise<OrderResponse> {
@@ -244,6 +372,7 @@ export type MenuAddon = {
   id: string;
   name: string;
   price: number;
+  image?: string;
   status?: string;
 };
 
@@ -368,6 +497,9 @@ export type PublicDeal = {
   showCountdown?: boolean;
   active?: boolean;
   sortOrder?: number;
+  addonMode?: "none" | "all" | "selected";
+  addonIds?: string[];
+  addons?: MenuAddon[];
   couponCode?: string | null;
   discountName?: string | null;
   discountType?: string | null;
@@ -382,11 +514,52 @@ export type PublicDeal = {
     name: string;
     qty: number;
     unitPrice: number;
+    customerChoice?: boolean;
+    choiceIds?: string[];
   }>;
 };
 
 export async function fetchPublicDeals(): Promise<PublicDeal[]> {
   const data = await parseResponse(await fetch(`${API_BASE}/public/deals`));
   return data.deals || [];
+}
+
+export type PublicOffer = {
+  id: string;
+  title: string;
+  description?: string;
+  type?: string;
+  discountValue?: number;
+  minOrder?: number;
+  buyQty?: number;
+  getQty?: number;
+  applyScope?: "all" | "category" | "products";
+  categoryId?: string | null;
+  productIds?: string[];
+  freeProductId?: string | null;
+  badgeText?: string;
+  active?: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
+  products?: MenuProduct[];
+  drinks?: MenuDrink[];
+};
+
+export async function fetchPublicOffers(): Promise<PublicOffer[]> {
+  const data = await parseResponse(await fetch(`${API_BASE}/public/offers`));
+  return data.offers || [];
+}
+
+export type PublicPaymentGateway = {
+  id: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  enabled?: boolean;
+};
+
+export async function fetchPublicPaymentGateways(): Promise<PublicPaymentGateway[]> {
+  const data = await parseResponse(await fetch(`${API_BASE}/public/payment-gateways`));
+  return data.paymentGateways || [];
 }
 

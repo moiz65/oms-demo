@@ -11,12 +11,12 @@ import { Button } from '@/components/ui/button'
 export function ConfirmDialog({ open, onOpenChange, title, description, onConfirm, confirmLabel = 'Confirm', variant = 'destructive' }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent preventOutsideClose={false}>
-        <DialogHeader>
+      <DialogContent preventOutsideClose={false} className="sm:max-w-md">
+        <DialogHeader className="text-left">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:justify-end">
           <Button type="button" variant="outline" onClick={() => onOpenChange?.(false)}>Cancel</Button>
           <Button
             type="button"

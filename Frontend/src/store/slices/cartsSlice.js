@@ -8,8 +8,7 @@ const cartsSlice = createSlice({
       state.items = action.payload
     },
     markCartRecovered: (state, action) => {
-      const cart = state.items.find((c) => c.id === action.payload)
-      if (cart) cart.recovered = true
+      state.items = state.items.filter((c) => c.id !== action.payload)
     },
     deleteCart: (state, action) => {
       state.items = state.items.filter((c) => c.id !== action.payload)

@@ -47,7 +47,7 @@ export function OrderReviewForm({ order, phone }: OrderReviewFormProps) {
   const queryClient = useQueryClient();
   const [overallRating, setOverallRating] = useState(0);
   const [comment, setComment] = useState("");
-  const [showProducts, setShowProducts] = useState(false);
+  const [showProducts, setShowProducts] = useState(true);
   const [productRatings, setProductRatings] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
 
@@ -134,7 +134,7 @@ export function OrderReviewForm({ order, phone }: OrderReviewFormProps) {
       <div>
         <h3 className="font-semibold text-lg">How was your order?</h3>
         <p className="text-sm text-muted-foreground mt-1">
-          Rate your overall experience. You can optionally rate individual items too.
+          Rate your overall experience and the items you ordered.
         </p>
       </div>
 
@@ -159,13 +159,16 @@ export function OrderReviewForm({ order, phone }: OrderReviewFormProps) {
 
       {items.length > 0 && (
         <div className="space-y-3">
-          <button
-            type="button"
-            onClick={() => setShowProducts((v) => !v)}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            {showProducts ? "Hide item ratings" : "Rate individual items (optional)"}
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">Items in this order</p>
+            <button
+              type="button"
+              onClick={() => setShowProducts((v) => !v)}
+              className="text-xs text-primary hover:underline"
+            >
+              {showProducts ? "Hide" : "Show"}
+            </button>
+          </div>
           {showProducts && (
             <div className="space-y-3 rounded-xl border border-border divide-y">
               {items.map((item, index) => {
@@ -175,7 +178,7 @@ export function OrderReviewForm({ order, phone }: OrderReviewFormProps) {
                     <span className="text-sm font-medium truncate">{item.name}</span>
                     <StarPicker
                       size="sm"
-                      value={productRatings[key] || 0}
+                      value={productRatings[key] || overallRating || 0}
                       onChange={(n) =>
                         setProductRatings((prev) => ({ ...prev, [key]: n }))
                       }

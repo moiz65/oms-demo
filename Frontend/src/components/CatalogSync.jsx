@@ -6,6 +6,7 @@ import { setCategories } from '@/store/slices/categoriesSlice'
 import { setBrands } from '@/store/slices/brandsSlice'
 import { setAddons } from '@/store/slices/addonsSlice'
 import { setDrinks } from '@/store/slices/drinksSlice'
+import { setCarts } from '@/store/slices/cartsSlice'
 import { setMarketing } from '@/store/slices/marketingSlice'
 import { setSettings } from '@/store/slices/settingsSlice'
 import { selectAuth } from '@/store/selectors'
@@ -13,6 +14,7 @@ import {
   fetchAdminUsers,
   fetchCatalogAddons,
   fetchCatalogBrands,
+  fetchCatalogCarts,
   fetchCatalogCategories,
   fetchCatalogCoupons,
   fetchCatalogDeals,
@@ -22,6 +24,7 @@ import {
   fetchCatalogProducts,
   fetchPaymentGateways,
   fetchShippingMethods,
+  fetchTaxCodes,
   isUnauthorizedError,
 } from '@/lib/api'
 import { logout } from '@/store/slices/authSlice'
@@ -43,6 +46,7 @@ export function CatalogSync() {
           brands,
           addons,
           drinks,
+          carts,
           coupons,
           discounts,
           offers,
@@ -50,12 +54,14 @@ export function CatalogSync() {
           paymentGateways,
           shippingMethods,
           users,
+          taxCodes,
         ] = await Promise.all([
           fetchCatalogProducts(token),
           fetchCatalogCategories(token),
           fetchCatalogBrands(token),
           fetchCatalogAddons(token),
           fetchCatalogDrinks(token),
+          fetchCatalogCarts(token),
           fetchCatalogCoupons(token),
           fetchCatalogDiscounts(token),
           fetchCatalogOffers(token),
@@ -63,6 +69,7 @@ export function CatalogSync() {
           fetchPaymentGateways(token),
           fetchShippingMethods(token),
           fetchAdminUsers(token),
+          fetchTaxCodes(token),
         ])
         if (!active) return
         dispatch(setProducts(products))
@@ -70,8 +77,9 @@ export function CatalogSync() {
         dispatch(setBrands(brands))
         dispatch(setAddons(addons))
         dispatch(setDrinks(drinks))
+        dispatch(setCarts(carts || []))
         dispatch(setMarketing({ coupons, discounts, offers, deals }))
-        dispatch(setSettings({ paymentGateways, shippingMethods, users }))
+        dispatch(setSettings({ paymentGateways, shippingMethods, users, taxCodes }))
       } catch (err) {
         if (!active) return
         if (isUnauthorizedError(err)) {

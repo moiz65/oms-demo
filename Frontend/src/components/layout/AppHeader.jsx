@@ -44,6 +44,7 @@ const routeLabels = {
   settings: 'Settings',
   payment: 'Payment Gateways',
   shipping: 'Shipping Methods',
+  'tax-codes': 'Tax Codes',
   users: 'Users & Roles',
 }
 

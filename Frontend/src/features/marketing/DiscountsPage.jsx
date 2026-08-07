@@ -4,16 +4,16 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { FormDialog, FormSection } from '@/components/shared/FormDialog'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDiscount, updateDiscount, deleteDiscount } from '@/store/slices/marketingSlice'
-import { selectAuth, selectDiscounts } from '@/store/selectors'
+import { selectAuth, selectDiscounts, selectCategories } from '@/store/selectors'
 import { formatDate, formatCurrency } from '@/lib/formatters'
 import {
   createDiscountRequest,
@@ -21,11 +21,22 @@ import {
   updateDiscountRequest,
 } from '@/lib/api'
 
-const emptyForm = { name: '', type: 'percentage', value: '', category: 'All', active: true, startDate: '', endDate: '' }
+const ALL = 'All'
+
+const emptyForm = {
+  name: '',
+  type: 'percentage',
+  value: '',
+  category: ALL,
+  active: true,
+  startDate: '',
+  endDate: '',
+}
 
 export default function DiscountsPage() {
   const dispatch = useAppDispatch()
   const discounts = useAppSelector(selectDiscounts)
+  const categories = useAppSelector(selectCategories)
   const { token } = useAppSelector(selectAuth)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -44,14 +55,19 @@ export default function DiscountsPage() {
     else setOpen(true)
   }
 
-  const openCreate = () => { setEditing(null); setForm(emptyForm); setOpen(true) }
+  const openCreate = () => {
+    setEditing(null)
+    setForm(emptyForm)
+    setOpen(true)
+  }
+
   const openEdit = (d) => {
     setEditing(d)
     setForm({
       name: d.name,
       type: d.type,
       value: String(d.value),
-      category: d.category || 'All',
+      category: d.category || ALL,
       active: d.active,
       startDate: d.startDate ? String(d.startDate).slice(0, 10) : '',
       endDate: d.endDate ? String(d.endDate).slice(0, 10) : '',
@@ -69,10 +85,10 @@ export default function DiscountsPage() {
       name: form.name.trim(),
       type: form.type,
       value: parseFloat(form.value) || 0,
-      category: form.category || 'All',
+      category: form.category || ALL,
       active: form.active,
       startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
-      endDate: form.endDate ? new Date(form.endDate).toISOString() : null,
+      endDate: form.endDate ? new Date(`${form.endDate}T23:59:59`).toISOString() : null,
     }
     try {
       if (editing) {
@@ -107,50 +123,155 @@ export default function DiscountsPage() {
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Type', key: 'type' },
-    { header: 'Value', render: (r) => r.type === 'percentage' ? `${r.value}%` : formatCurrency(r.value) },
+    {
+      header: 'Value',
+      render: (r) => (r.type === 'percentage' ? `${r.value}%` : formatCurrency(r.value)),
+    },
     { header: 'Category', key: 'category' },
-    { header: 'Period', render: (r) => `${formatDate(r.startDate)} - ${formatDate(r.endDate)}` },
-    { header: 'Status', render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} /> },
-    { header: 'Actions', render: (r) => (
-      <div className="flex gap-1">
-        <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-        <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-      </div>
-    )},
+    {
+      header: 'Period',
+      render: (r) => `${formatDate(r.startDate)} - ${formatDate(r.endDate)}`,
+    },
+    {
+      header: 'Status',
+      render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} />,
+    },
+    {
+      header: 'Actions',
+      render: (r) => (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        </div>
+      ),
+    },
   ]
 
   return (
     <div>
-      <PageHeader title="Discounts" description="Manage percentage and fixed discounts" actionLabel="Add Discount" onAction={openCreate} />
+      <PageHeader
+        title="Discounts"
+        description="Create discounts, then apply them on products via the Discount dropdown"
+        actionLabel="Add Discount"
+        onAction={openCreate}
+      />
       <DataTable data={discounts} columns={columns} searchKey="name" />
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{editing ? 'Edit' : 'Add'} Discount</DialogTitle></DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2"><Label>Type</Label>
-                <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="percentage">Percentage</SelectItem><SelectItem value="fixed">Fixed</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2"><Label>Value</Label><Input type="number" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} /></div>
-            </div>
-            <div className="grid gap-2"><Label>Category</Label><Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2"><Label>Start Date</Label><Input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
-              <div className="grid gap-2"><Label>End Date</Label><Input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></div>
-            </div>
-            <div className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /><Label>Active</Label></div>
+
+      <FormDialog
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={editing ? 'Edit Discount' : 'Add Discount'}
+        description="These appear in the product form Discount dropdown."
+        size="md"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={resetAndClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+          </>
+        }
+      >
+        <FormSection title="Details">
+          <div className="grid gap-2">
+            <Label>Name</Label>
+            <Input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Weekend 10% Off"
+            />
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <ConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} title="Delete Discount" description="Delete this discount?" onConfirm={handleDelete} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label>Type</Label>
+              <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="percentage">Percentage</SelectItem>
+                  <SelectItem value="fixed">Fixed amount</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label>{form.type === 'percentage' ? 'Percent' : 'Amount (Rs)'}</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.value}
+                onChange={(e) => setForm({ ...form, value: e.target.value })}
+                placeholder={form.type === 'percentage' ? '10' : '100'}
+              />
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label>Applies to category</Label>
+            <Select
+              value={form.category || ALL}
+              onValueChange={(v) => setForm({ ...form, category: v })}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All categories</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.name}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </FormSection>
+
+        <FormSection title="Schedule">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label>Start date</Label>
+              <Input
+                type="date"
+                value={form.startDate}
+                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>End date</Label>
+              <Input
+                type="date"
+                value={form.endDate}
+                onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+            <div>
+              <Label>Active</Label>
+              <p className="text-xs text-muted-foreground">Only active discounts show on products</p>
+            </div>
+            <Switch
+              checked={form.active}
+              onCheckedChange={(v) => setForm({ ...form, active: v })}
+            />
+          </div>
+        </FormSection>
+      </FormDialog>
+
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={() => setDeleteId(null)}
+        title="Delete Discount"
+        description="Delete this discount?"
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

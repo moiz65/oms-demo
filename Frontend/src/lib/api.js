@@ -281,6 +281,24 @@ export async function deleteDealRequest(token, id) {
   return apiRequest(`/catalog/deals/${id}`, { method: 'DELETE', token })
 }
 
+export async function fetchCatalogCarts(token) {
+  const data = await apiRequest('/catalog/carts', { token })
+  return data.carts
+}
+
+export async function updateCartRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/carts/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.cart
+}
+
+export async function deleteCartRequest(token, id) {
+  return apiRequest(`/catalog/carts/${id}`, { method: 'DELETE', token })
+}
+
 export async function uploadCatalogImage(token, file) {
   const formData = new FormData()
   formData.append('image', file)
@@ -353,6 +371,15 @@ export async function fetchPaymentGateways(token) {
   return data.paymentGateways
 }
 
+export async function createPaymentGatewayRequest(token, payload) {
+  const data = await apiRequest('/catalog/payment-gateways', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+  return data.paymentGateway
+}
+
 export async function updatePaymentGatewayRequest(token, id, payload) {
   const data = await apiRequest(`/catalog/payment-gateways/${id}`, {
     method: 'PATCH',
@@ -360,6 +387,13 @@ export async function updatePaymentGatewayRequest(token, id, payload) {
     body: payload,
   })
   return data.paymentGateway
+}
+
+export async function deletePaymentGatewayRequest(token, id) {
+  return apiRequest(`/catalog/payment-gateways/${id}`, {
+    method: 'DELETE',
+    token,
+  })
 }
 
 export async function fetchShippingMethods(token) {
@@ -393,4 +427,39 @@ export async function updateAdminUserRequest(token, id, payload) {
 
 export async function deleteAdminUserRequest(token, id) {
   return apiRequest(`/catalog/users/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchTaxCodes(token) {
+  const data = await apiRequest('/catalog/tax-codes', { token })
+  return data.taxCodes
+}
+
+export async function createTaxCodeRequest(token, payload) {
+  const data = await apiRequest('/catalog/tax-codes', { method: 'POST', token, body: payload })
+  return data.taxCode
+}
+
+export async function updateTaxCodeRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/tax-codes/${id}`, { method: 'PATCH', token, body: payload })
+  return data.taxCode
+}
+
+export async function deleteTaxCodeRequest(token, id) {
+  return apiRequest(`/catalog/tax-codes/${id}`, { method: 'DELETE', token })
+}
+
+export async function validateCouponRequest(_token, { code, subtotal }) {
+  const data = await apiRequest('/public/coupons/validate', {
+    method: 'POST',
+    body: { code, subtotal },
+  })
+  return data
+}
+
+export async function checkoutQuoteRequest(_token, { items, couponCode }) {
+  const data = await apiRequest('/public/checkout/quote', {
+    method: 'POST',
+    body: { items, couponCode },
+  })
+  return data.quote
 }

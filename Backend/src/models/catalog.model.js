@@ -43,6 +43,7 @@ export function mapAddon(row) {
     id: row.id,
     name: row.name,
     price: toNumber(row.price),
+    image: row.image ?? '',
     status: row.status ?? 'active',
   }
 }
@@ -79,6 +80,12 @@ export function mapProduct(row, addons = undefined) {
     isFeatured: Boolean(row.is_featured),
     sortOrder: Number(row.sort_order ?? 0),
     sales: Number(row.sales ?? 0),
+    taxCodeId: row.tax_code_id ?? null,
+    taxMode: row.tax_mode === 'exclusive' ? 'exclusive' : 'inclusive',
+    taxCode: row.tax_code ?? null,
+    taxName: row.tax_name ?? null,
+    taxRate: row.tax_rate != null ? toNumber(row.tax_rate) : null,
+    addonMode: ['none', 'all', 'selected'].includes(row.addon_mode) ? row.addon_mode : 'selected',
     categorySlug: row.category_slug ?? undefined,
   }
   if (addons !== undefined) product.addons = addons
@@ -132,11 +139,37 @@ export function mapOffer(row) {
   return {
     id: row.id,
     title: row.title,
+    description: row.description ?? row.conditions ?? '',
     type: row.type,
     conditions: row.conditions ?? '',
+    discountValue: toNumber(row.discount_value),
+    minOrder: toNumber(row.min_order),
+    maxDiscount: row.max_discount != null ? toNumber(row.max_discount) : null,
+    buyQty: Number(row.buy_qty ?? 1),
+    getQty: Number(row.get_qty ?? 1),
+    applyScope: row.apply_scope || 'all',
+    categoryId: row.category_id ?? null,
+    productIds: parseJson(row.product_ids, []),
+    freeProductId: row.free_product_id ?? null,
+    taxCodeId: row.tax_code_id ?? null,
+    taxMode: row.tax_mode === 'exclusive' ? 'exclusive' : 'inclusive',
+    taxCode: row.tax_code ?? null,
+    taxName: row.tax_name ?? null,
+    taxRate: row.tax_rate != null ? toNumber(row.tax_rate) : null,
     active: Boolean(row.active),
     startDate: row.start_date,
     endDate: row.end_date,
+  }
+}
+
+export function mapTaxCode(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    rate: toNumber(row.rate),
+    active: Boolean(row.active),
   }
 }
 
@@ -169,9 +202,11 @@ export function mapDeal(row) {
     image: row.image ?? '',
     price: toNumber(row.price),
     originalPrice: row.original_price != null ? toNumber(row.original_price) : null,
-    couponId: row.coupon_id ?? null,
-    discountId: row.discount_id ?? null,
-    offerId: row.offer_id ?? null,
+    taxCodeId: row.tax_code_id ?? null,
+    taxMode: row.tax_mode === 'exclusive' ? 'exclusive' : 'inclusive',
+    taxCode: row.tax_code ?? null,
+    taxName: row.tax_name ?? null,
+    taxRate: row.tax_rate != null ? toNumber(row.tax_rate) : null,
     startAt: row.start_at,
     endAt: row.end_at,
     daysOfWeek,
@@ -180,11 +215,8 @@ export function mapDeal(row) {
     showCountdown: Boolean(row.show_countdown),
     active: Boolean(row.active),
     sortOrder: Number(row.sort_order ?? 0),
-    couponCode: row.coupon_code ?? null,
-    discountName: row.discount_name ?? null,
-    discountType: row.discount_type ?? null,
-    discountValue: row.discount_value != null ? toNumber(row.discount_value) : null,
-    offerTitle: row.offer_title ?? null,
+    addonMode: ['none', 'all', 'selected'].includes(row.addon_mode) ? row.addon_mode : 'none',
+    addonIds: parseJson(row.addon_ids, []),
     items: row.items || [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -204,21 +236,39 @@ export function mapDealItem(row) {
     name: row.name,
     qty: Number(row.qty ?? 1),
     unitPrice: toNumber(row.unit_price),
+    customerChoice: Boolean(row.customer_choice),
+    choiceIds: parseJson(row.choice_ids, []),
     sortOrder: Number(row.sort_order ?? 0),
   }
 }
 
 const DEAL_SELECT = `
   SELECT d.*,
-         c.code AS coupon_code,
-         disc.name AS discount_name,
-         disc.type AS discount_type,
-         disc.value AS discount_value,
-         o.title AS offer_title
+         t.code AS tax_code,
+         t.name AS tax_name,
+         t.rate AS tax_rate
   FROM deals d
-  LEFT JOIN coupons c ON c.id = d.coupon_id
-  LEFT JOIN discounts disc ON disc.id = d.discount_id
-  LEFT JOIN offers o ON o.id = d.offer_id
+  LEFT JOIN tax_codes t ON t.id = d.tax_code_id
+`
+
+const PRODUCT_SELECT = `
+  SELECT p.*,
+         c.slug AS category_slug,
+         t.code AS tax_code,
+         t.name AS tax_name,
+         t.rate AS tax_rate
+  FROM products p
+  LEFT JOIN categories c ON c.id = p.category_id
+  LEFT JOIN tax_codes t ON t.id = p.tax_code_id
+`
+
+const OFFER_SELECT = `
+  SELECT o.*,
+         t.code AS tax_code,
+         t.name AS tax_name,
+         t.rate AS tax_rate
+  FROM offers o
+  LEFT JOIN tax_codes t ON t.id = o.tax_code_id
 `
 
 export function mapPaymentGateway(row) {
@@ -251,11 +301,29 @@ export function mapCart(row) {
     customerId: row.customer_id,
     customerName: row.customer_name,
     email: row.email ?? '',
+    phone: row.phone ?? '',
+    address: row.address ?? '',
+    landmark: row.landmark ?? '',
+    deliveryType: row.delivery_type ?? '',
+    sessionKey: row.session_key ?? '',
+    details: parseJson(row.details, null),
     items: parseJson(row.items, []),
     value: toNumber(row.value),
-    abandonedAt: row.abandoned_at,
+    abandonedAt:
+      row.abandoned_at instanceof Date
+        ? row.abandoned_at.toISOString()
+        : row.abandoned_at,
     recovered: Boolean(row.recovered),
   }
+}
+
+/** MariaDB DATETIME needs 'YYYY-MM-DD HH:MM:SS' (not ISO with T/Z). */
+function toMysqlDateTime(value) {
+  if (value === undefined || value === null || value === '') return null
+  const d = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(d.getTime())) return null
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`
 }
 
 export function mapAdminUser(row) {
@@ -382,7 +450,7 @@ export async function findAddonById(id) {
 
 export async function insertAddon(data) {
   await pool.query(
-    `INSERT INTO addons (id, name, price, status) VALUES (:id, :name, :price, :status)`,
+    `INSERT INTO addons (id, name, price, image, status) VALUES (:id, :name, :price, :image, :status)`,
     data
   )
   return findAddonById(data.id)
@@ -390,7 +458,7 @@ export async function insertAddon(data) {
 
 export async function updateAddonRecord(id, data) {
   await pool.query(
-    `UPDATE addons SET name = :name, price = :price, status = :status WHERE id = :id`,
+    `UPDATE addons SET name = :name, price = :price, image = :image, status = :status WHERE id = :id`,
     { id, ...data }
   )
   return findAddonById(id)
@@ -486,36 +554,21 @@ export async function deleteDrinkRecord(id) {
 
 // Products
 export async function findAllProducts() {
-  const [rows] = await pool.query(
-    `SELECT p.*, c.slug AS category_slug
-     FROM products p
-     LEFT JOIN categories c ON c.id = p.category_id
-     ORDER BY p.sort_order ASC, p.name ASC`
-  )
+  const [rows] = await pool.query(`${PRODUCT_SELECT} ORDER BY p.sort_order ASC, p.name ASC`)
   const addonMap = await findAddonsByProductIds(rows.map((r) => r.id))
   return rows.map((r) => mapProduct(r, addonMap.get(r.id) || []))
 }
 
 export async function findActiveProductsForMenu() {
   const [rows] = await pool.query(
-    `SELECT p.*, c.slug AS category_slug
-     FROM products p
-     LEFT JOIN categories c ON c.id = p.category_id
-     WHERE p.status = 'active'
-     ORDER BY p.sort_order ASC, p.name ASC`
+    `${PRODUCT_SELECT} WHERE p.status = 'active' ORDER BY p.sort_order ASC, p.name ASC`
   )
   const addonMap = await findAddonsByProductIds(rows.map((r) => r.id))
   return rows.map((r) => mapProduct(r, addonMap.get(r.id) || []))
 }
 
 export async function findProductById(id) {
-  const [rows] = await pool.query(
-    `SELECT p.*, c.slug AS category_slug
-     FROM products p
-     LEFT JOIN categories c ON c.id = p.category_id
-     WHERE p.id = :id LIMIT 1`,
-    { id }
-  )
+  const [rows] = await pool.query(`${PRODUCT_SELECT} WHERE p.id = :id LIMIT 1`, { id })
   if (!rows[0]) return null
   const addons = await findAddonsForProduct(id)
   return mapProduct(rows[0], addons)
@@ -526,12 +579,14 @@ export async function insertProduct(data) {
   await pool.query(
     `INSERT INTO products (
        id, name, category_id, brand_id, price, discounted_price, stock, status,
-       image, description, tag, rating, is_featured, sort_order, sales
+       image, description, tag, rating, is_featured, sort_order, sales,
+       tax_code_id, tax_mode, addon_mode
      ) VALUES (
        :id, :name, :categoryId, :brandId, :price, :discountedPrice, :stock, :status,
-       :image, :description, :tag, :rating, :isFeatured, :sortOrder, :sales
+       :image, :description, :tag, :rating, :isFeatured, :sortOrder, :sales,
+       :taxCodeId, :taxMode, :addonMode
      )`,
-    row
+    { ...row, addonMode: row.addonMode || 'selected' }
   )
   if (addonIds !== undefined) {
     await setProductAddons(data.id, addonIds)
@@ -546,9 +601,10 @@ export async function updateProductRecord(id, data) {
      SET name = :name, category_id = :categoryId, brand_id = :brandId,
          price = :price, discounted_price = :discountedPrice, stock = :stock,
          status = :status, image = :image, description = :description, tag = :tag,
-         rating = :rating, is_featured = :isFeatured, sort_order = :sortOrder, sales = :sales
+         rating = :rating, is_featured = :isFeatured, sort_order = :sortOrder, sales = :sales,
+         tax_code_id = :taxCodeId, tax_mode = :taxMode, addon_mode = :addonMode
      WHERE id = :id`,
-    { id, ...row }
+    { id, ...row, addonMode: row.addonMode || 'selected' }
   )
   if (addonIds !== undefined) {
     await setProductAddons(id, addonIds)
@@ -606,6 +662,24 @@ export async function findAllCoupons() {
 export async function findCouponById(id) {
   const [rows] = await pool.query('SELECT * FROM coupons WHERE id = :id LIMIT 1', { id })
   return mapCoupon(rows[0])
+}
+
+export async function findCouponByCode(code) {
+  const [rows] = await pool.query(
+    'SELECT * FROM coupons WHERE UPPER(code) = UPPER(:code) LIMIT 1',
+    { code: String(code || '').trim() }
+  )
+  return mapCoupon(rows[0])
+}
+
+export async function incrementCouponUsedCount(id, connection = null) {
+  const db = connection || pool
+  await db.query(
+    'UPDATE coupons SET used_count = used_count + 1 WHERE id = :id',
+    { id }
+  )
+  if (connection) return { id }
+  return findCouponById(id)
 }
 
 export async function insertCoupon(data) {
@@ -671,20 +745,41 @@ export async function deleteDiscountRecord(id) {
 
 // Offers
 export async function findAllOffers() {
-  const [rows] = await pool.query('SELECT * FROM offers ORDER BY created_at DESC')
+  const [rows] = await pool.query(`${OFFER_SELECT} ORDER BY o.created_at DESC`)
   return rows.map(mapOffer)
 }
 
 export async function findOfferById(id) {
-  const [rows] = await pool.query('SELECT * FROM offers WHERE id = :id LIMIT 1', { id })
+  const [rows] = await pool.query(`${OFFER_SELECT} WHERE o.id = :id LIMIT 1`, { id })
   return mapOffer(rows[0])
+}
+
+export async function findActiveOffers() {
+  const [rows] = await pool.query(
+    `${OFFER_SELECT}
+     WHERE o.active = 1
+       AND (o.start_date IS NULL OR o.start_date <= NOW())
+       AND (o.end_date IS NULL OR o.end_date >= NOW())
+     ORDER BY o.created_at DESC`
+  )
+  return rows.map(mapOffer)
 }
 
 export async function insertOffer(data) {
   await pool.query(
-    `INSERT INTO offers (id, title, type, conditions, active, start_date, end_date)
-     VALUES (:id, :title, :type, :conditions, :active, :startDate, :endDate)`,
-    data
+    `INSERT INTO offers (
+       id, title, description, type, conditions, discount_value, min_order, max_discount,
+       buy_qty, get_qty, apply_scope, category_id, product_ids, free_product_id,
+       tax_code_id, tax_mode, active, start_date, end_date
+     ) VALUES (
+       :id, :title, :description, :type, :conditions, :discountValue, :minOrder, :maxDiscount,
+       :buyQty, :getQty, :applyScope, :categoryId, :productIds, :freeProductId,
+       :taxCodeId, :taxMode, :active, :startDate, :endDate
+     )`,
+    {
+      ...data,
+      productIds: JSON.stringify(data.productIds ?? []),
+    }
   )
   return findOfferById(data.id)
 }
@@ -692,10 +787,18 @@ export async function insertOffer(data) {
 export async function updateOfferRecord(id, data) {
   await pool.query(
     `UPDATE offers
-     SET title = :title, type = :type, conditions = :conditions,
+     SET title = :title, description = :description, type = :type, conditions = :conditions,
+         discount_value = :discountValue, min_order = :minOrder, max_discount = :maxDiscount,
+         buy_qty = :buyQty, get_qty = :getQty, apply_scope = :applyScope,
+         category_id = :categoryId, product_ids = :productIds, free_product_id = :freeProductId,
+         tax_code_id = :taxCodeId, tax_mode = :taxMode,
          active = :active, start_date = :startDate, end_date = :endDate
      WHERE id = :id`,
-    { id, ...data }
+    {
+      id,
+      ...data,
+      productIds: JSON.stringify(data.productIds ?? []),
+    }
   )
   return findOfferById(id)
 }
@@ -752,18 +855,21 @@ export async function insertDeal(data) {
   await pool.query(
     `INSERT INTO deals (
        id, title, description, badge_text, image, price, original_price,
-       coupon_id, discount_id, offer_id,
+       tax_code_id, tax_mode,
        start_at, end_at, days_of_week, daily_start_time, daily_end_time,
-       show_countdown, active, sort_order
+       show_countdown, active, sort_order, addon_mode, addon_ids
      ) VALUES (
        :id, :title, :description, :badgeText, :image, :price, :originalPrice,
-       :couponId, :discountId, :offerId,
+       :taxCodeId, :taxMode,
        :startAt, :endAt, :daysOfWeek, :dailyStartTime, :dailyEndTime,
-       :showCountdown, :active, :sortOrder
+       :showCountdown, :active, :sortOrder, :addonMode, :addonIds
      )`,
     {
       ...data,
       daysOfWeek: data.daysOfWeek == null ? null : JSON.stringify(data.daysOfWeek),
+      addonMode: data.addonMode || 'none',
+      addonIds:
+        data.addonIds == null ? null : JSON.stringify(data.addonIds),
     }
   )
   return findDealById(data.id)
@@ -774,17 +880,21 @@ export async function updateDealRecord(id, data) {
     `UPDATE deals
      SET title = :title, description = :description, badge_text = :badgeText, image = :image,
          price = :price, original_price = :originalPrice,
-         coupon_id = :couponId, discount_id = :discountId, offer_id = :offerId,
+         tax_code_id = :taxCodeId, tax_mode = :taxMode,
          start_at = :startAt, end_at = :endAt,
          days_of_week = :daysOfWeek,
          daily_start_time = :dailyStartTime, daily_end_time = :dailyEndTime,
          show_countdown = :showCountdown,
-         active = :active, sort_order = :sortOrder
+         active = :active, sort_order = :sortOrder,
+         addon_mode = :addonMode, addon_ids = :addonIds
      WHERE id = :id`,
     {
       id,
       ...data,
       daysOfWeek: data.daysOfWeek == null ? null : JSON.stringify(data.daysOfWeek),
+      addonMode: data.addonMode || 'none',
+      addonIds:
+        data.addonIds == null ? null : JSON.stringify(data.addonIds),
     }
   )
   return findDealById(id)
@@ -795,24 +905,30 @@ export async function replaceDealItems(dealId, items) {
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
     const itemType = item.itemType || 'product'
+    const customerChoice = item.customerChoice ? 1 : 0
     await pool.query(
       `INSERT INTO deal_items (
          id, deal_id, item_type, product_id, drink_id, addon_id,
-         name, qty, unit_price, sort_order
+         name, qty, unit_price, customer_choice, choice_ids, sort_order
        ) VALUES (
          :id, :dealId, :itemType, :productId, :drinkId, :addonId,
-         :name, :qty, :unitPrice, :sortOrder
+         :name, :qty, :unitPrice, :customerChoice, :choiceIds, :sortOrder
        )`,
       {
         id: item.id,
         dealId,
         itemType,
         productId: itemType === 'product' ? item.productId || null : null,
-        drinkId: itemType === 'drink' ? item.drinkId || null : null,
+        drinkId: itemType === 'drink' && !customerChoice ? item.drinkId || null : null,
         addonId: itemType === 'addon' ? item.addonId || null : null,
         name: item.name,
         qty: item.qty,
         unitPrice: item.unitPrice,
+        customerChoice,
+        choiceIds:
+          customerChoice && Array.isArray(item.choiceIds)
+            ? JSON.stringify(item.choiceIds)
+            : null,
         sortOrder: item.sortOrder ?? i,
       }
     )
@@ -827,6 +943,13 @@ export async function deleteDealRecord(id) {
 // Payment
 export async function findAllPaymentGateways() {
   const [rows] = await pool.query('SELECT * FROM payment_gateways ORDER BY name ASC')
+  return rows.map(mapPaymentGateway)
+}
+
+export async function findEnabledPaymentGateways() {
+  const [rows] = await pool.query(
+    'SELECT * FROM payment_gateways WHERE enabled = 1 ORDER BY name ASC'
+  )
   return rows.map(mapPaymentGateway)
 }
 
@@ -897,6 +1020,15 @@ export async function deleteShippingMethodRecord(id) {
 
 // Carts
 export async function findAllCarts() {
+  const [rows] = await pool.query(
+    `SELECT * FROM abandoned_carts
+     WHERE recovered = 0
+     ORDER BY abandoned_at DESC`
+  )
+  return rows.map(mapCart)
+}
+
+export async function findAllCartsIncludingRecovered() {
   const [rows] = await pool.query('SELECT * FROM abandoned_carts ORDER BY abandoned_at DESC')
   return rows.map(mapCart)
 }
@@ -906,11 +1038,50 @@ export async function findCartById(id) {
   return mapCart(rows[0])
 }
 
+export async function findCartBySessionKey(sessionKey) {
+  if (!sessionKey) return null
+  const [rows] = await pool.query(
+    `SELECT * FROM abandoned_carts
+     WHERE session_key = :sessionKey AND recovered = 0
+     ORDER BY abandoned_at DESC
+     LIMIT 1`,
+    { sessionKey }
+  )
+  return mapCart(rows[0])
+}
+
+export async function findOpenCartByEmail(email) {
+  if (!email) return null
+  const [rows] = await pool.query(
+    `SELECT * FROM abandoned_carts
+     WHERE email = :email AND recovered = 0
+     ORDER BY abandoned_at DESC
+     LIMIT 1`,
+    { email }
+  )
+  return mapCart(rows[0])
+}
+
 export async function insertCart(data) {
   await pool.query(
-    `INSERT INTO abandoned_carts (id, customer_id, customer_name, email, items, value, abandoned_at, recovered)
-     VALUES (:id, :customerId, :customerName, :email, :items, :value, :abandonedAt, :recovered)`,
-    { ...data, items: JSON.stringify(data.items ?? []) }
+    `INSERT INTO abandoned_carts (
+       id, customer_id, customer_name, email, phone, address, landmark,
+       delivery_type, session_key, details, items, value, abandoned_at, recovered
+     ) VALUES (
+       :id, :customerId, :customerName, :email, :phone, :address, :landmark,
+       :deliveryType, :sessionKey, :details, :items, :value, :abandonedAt, :recovered
+     )`,
+    {
+      ...data,
+      phone: data.phone ?? null,
+      address: data.address ?? null,
+      landmark: data.landmark ?? null,
+      deliveryType: data.deliveryType ?? null,
+      sessionKey: data.sessionKey ?? null,
+      details: data.details != null ? JSON.stringify(data.details) : null,
+      items: JSON.stringify(data.items ?? []),
+      abandonedAt: toMysqlDateTime(data.abandonedAt) || toMysqlDateTime(new Date()),
+    }
   )
   return findCartById(data.id)
 }
@@ -919,15 +1090,63 @@ export async function updateCartRecord(id, data) {
   await pool.query(
     `UPDATE abandoned_carts
      SET customer_id = :customerId, customer_name = :customerName, email = :email,
+         phone = :phone, address = :address, landmark = :landmark,
+         delivery_type = :deliveryType, session_key = :sessionKey, details = :details,
          items = :items, value = :value, abandoned_at = :abandonedAt, recovered = :recovered
      WHERE id = :id`,
-    { id, ...data, items: JSON.stringify(data.items ?? []) }
+    {
+      id,
+      ...data,
+      phone: data.phone ?? null,
+      address: data.address ?? null,
+      landmark: data.landmark ?? null,
+      deliveryType: data.deliveryType ?? null,
+      sessionKey: data.sessionKey ?? null,
+      details: data.details != null ? JSON.stringify(data.details) : null,
+      items: JSON.stringify(data.items ?? []),
+      abandonedAt: toMysqlDateTime(data.abandonedAt) || toMysqlDateTime(new Date()),
+    }
   )
   return findCartById(id)
 }
 
 export async function deleteCartRecord(id) {
   const [result] = await pool.query('DELETE FROM abandoned_carts WHERE id = :id', { id })
+  return result.affectedRows > 0
+}
+
+// Tax codes
+export async function findAllTaxCodes() {
+  const [rows] = await pool.query('SELECT * FROM tax_codes ORDER BY name ASC')
+  return rows.map(mapTaxCode)
+}
+
+export async function findTaxCodeById(id) {
+  const [rows] = await pool.query('SELECT * FROM tax_codes WHERE id = :id LIMIT 1', { id })
+  return mapTaxCode(rows[0])
+}
+
+export async function insertTaxCode(data) {
+  await pool.query(
+    `INSERT INTO tax_codes (id, name, code, rate, active)
+     VALUES (:id, :name, :code, :rate, :active)`,
+    data
+  )
+  return findTaxCodeById(data.id)
+}
+
+export async function updateTaxCodeRecord(id, data) {
+  await pool.query(
+    `UPDATE tax_codes
+     SET name = :name, code = :code, rate = :rate, active = :active
+     WHERE id = :id`,
+    { id, ...data }
+  )
+  return findTaxCodeById(id)
+}
+
+export async function deleteTaxCodeRecord(id) {
+  const [result] = await pool.query('DELETE FROM tax_codes WHERE id = :id', { id })
   return result.affectedRows > 0
 }
 

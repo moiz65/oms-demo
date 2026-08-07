@@ -16,9 +16,6 @@ export function useFeaturedProducts() {
     let list = products;
     if (activeCategorySlug) {
       list = products.filter((p) => p.categorySlug === activeCategorySlug);
-    } else {
-      const featured = products.filter((p) => p.isFeatured);
-      list = featured.length > 0 ? featured : products;
     }
     return [...list].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map(toDisplayProduct);
   }, [products, activeCategorySlug]);

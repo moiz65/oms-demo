@@ -7,7 +7,7 @@ import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { updateShippingMethod } from '@/store/slices/settingsSlice'
 import { selectAuth } from '@/store/selectors'
@@ -118,51 +118,50 @@ export default function ShippingPage() {
         )}
       </div>
 
-      <Dialog open={!!editing} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit Shipping Method</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="grid gap-2">
-              <Label>Description</Label>
-              <Input
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Price</Label>
-                <Input
-                  type="number"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label>Est. Time</Label>
-                <Input
-                  value={form.estimatedTime}
-                  onChange={(e) => setForm({ ...form, estimatedTime: e.target.value })}
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
+      <FormDialog
+        open={!!editing}
+        onOpenChange={handleOpenChange}
+        title="Edit Shipping Method"
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
             <Button type="button" onClick={handleSave} disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="grid gap-2">
+          <Label>Name</Label>
+          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <div className="grid gap-2">
+          <Label>Description</Label>
+          <Input
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-2">
+            <Label>Price</Label>
+            <Input
+              type="number"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label>Est. Time</Label>
+            <Input
+              value={form.estimatedTime}
+              onChange={(e) => setForm({ ...form, estimatedTime: e.target.value })}
+            />
+          </div>
+        </div>
+      </FormDialog>
     </div>
   )
 }

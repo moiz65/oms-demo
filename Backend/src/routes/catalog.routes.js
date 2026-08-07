@@ -81,6 +81,11 @@ router.post('/carts', catalog.createCart)
 router.patch('/carts/:id', catalog.updateCart)
 router.delete('/carts/:id', catalog.removeCart)
 
+router.get('/tax-codes', catalog.listTaxCodes)
+router.post('/tax-codes', catalog.createTaxCode)
+router.patch('/tax-codes/:id', catalog.updateTaxCode)
+router.delete('/tax-codes/:id', catalog.removeTaxCode)
+
 router.get('/users', catalog.listUsers)
 router.post('/users', catalog.createUser)
 router.patch('/users/:id', catalog.updateUser)

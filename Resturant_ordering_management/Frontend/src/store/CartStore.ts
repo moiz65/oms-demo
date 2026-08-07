@@ -17,7 +17,10 @@ export type CartItem = {
   currency: string;
   quantity: number;
   src: string;
+  /** Paid extras (addon names) */
   addons?: string[];
+  /** Bundle contents already covered by deal/product price */
+  includedItems?: string[];
   selectedAddons?: CartAddon[];
   specialInstructions?: string;
 };

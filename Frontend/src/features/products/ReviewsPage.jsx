@@ -174,8 +174,14 @@ export default function ReviewsPage() {
                           <TableCell>
                             <span className="max-w-xs truncate block">{r.comment || '—'}</span>
                           </TableCell>
-                          <TableCell className="text-muted-foreground text-sm">
-                            {hasItems ? `${r.items.length} rated` : '—'}
+                          <TableCell className="text-sm">
+                            {hasItems ? (
+                              <span className="max-w-[180px] truncate block" title={r.items.map((i) => i.productName).join(', ')}>
+                                {r.items.map((i) => i.productName).join(', ')}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
                           </TableCell>
                           <TableCell className="capitalize text-sm">{r.source || 'tracking'}</TableCell>
                           <TableCell>

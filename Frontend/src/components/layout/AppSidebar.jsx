@@ -76,6 +76,7 @@ const navItems = [
     children: [
       { title: 'Payment Gateways', href: '/settings/payment' },
       { title: 'Shipping Methods', href: '/settings/shipping' },
+      { title: 'Tax Codes', href: '/settings/tax-codes' },
       { title: 'Order Tracking', href: '/settings/tracking' },
       { title: 'Review Invites', href: '/settings/reviews' },
       { title: 'Users & Roles', href: '/settings/users' },

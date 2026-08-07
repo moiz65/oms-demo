@@ -1,3 +1,4 @@
+import path from 'path'
 import * as catalogService from '../services/catalog.service.js'
 import * as aiImageService from '../services/aiImage.service.js'
 import { sendSuccess } from '../utils/response.js'
@@ -83,7 +84,23 @@ export const uploadCatalogImage = wrap(async (req, res) => {
     err.statusCode = 400
     throw err
   }
-  sendSuccess(res, { url: `/uploads/${req.file.filename}` }, 201)
+
+  const { isCloudinaryConfigured, uploadImageBuffer } = await import(
+    '../services/cloudinary.service.js'
+  )
+  const { saveBufferLocally } = await import('../middleware/upload.js')
+
+  let url
+  if (isCloudinaryConfigured()) {
+    url = await uploadImageBuffer(req.file.buffer, {
+      folder: 'restaurant-admin/catalog',
+    })
+  } else {
+    const ext = path.extname(req.file.originalname || '').toLowerCase() || '.jpg'
+    url = saveBufferLocally(req.file.buffer, ext)
+  }
+
+  sendSuccess(res, { url }, 201)
 })
 
 export const generateCatalogImage = wrap(async (req, res) => {
@@ -201,6 +218,19 @@ export const updateCart = wrap(async (req, res) => {
 })
 export const removeCart = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeCart(req.params.id))
+})
+
+export const listTaxCodes = wrap(async (_req, res) => {
+  sendSuccess(res, { taxCodes: await catalogService.listTaxCodes() })
+})
+export const createTaxCode = wrap(async (req, res) => {
+  sendSuccess(res, { taxCode: await catalogService.createTaxCode(req.body) }, 201)
+})
+export const updateTaxCode = wrap(async (req, res) => {
+  sendSuccess(res, { taxCode: await catalogService.updateTaxCode(req.params.id, req.body) })
+})
+export const removeTaxCode = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.removeTaxCode(req.params.id))
 })
 
 export const listUsers = wrap(async (_req, res) => {
