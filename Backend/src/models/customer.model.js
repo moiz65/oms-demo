@@ -1,10 +1,15 @@
 import pool from '../config/database.js'
 import { mapCustomer } from '../utils/mappers.js'
 
-export async function findAllCustomers() {
-  const [rows] = await pool.query(
-    'SELECT * FROM customers ORDER BY joined_at DESC'
-  )
+export async function findAllCustomers({ branchId } = {}) {
+  let sql = 'SELECT * FROM customers'
+  const params = {}
+  if (branchId) {
+    sql += ' WHERE branch_id = :branchId'
+    params.branchId = branchId
+  }
+  sql += ' ORDER BY joined_at DESC'
+  const [rows] = await pool.query(sql, params)
   return rows.map(mapCustomer)
 }
 
@@ -26,8 +31,8 @@ export async function findCustomerByEmail(email) {
 
 export async function insertCustomer(connection, customer) {
   await connection.query(
-    `INSERT INTO customers (id, name, email, phone, total_orders, spent, joined_at)
-     VALUES (:id, :name, :email, :phone, :totalOrders, :spent, :joinedAt)`,
+    `INSERT INTO customers (id, name, email, phone, total_orders, spent, joined_at, branch_id)
+     VALUES (:id, :name, :email, :phone, :totalOrders, :spent, :joinedAt, :branchId)`,
     customer
   )
   return findCustomerById(customer.id)

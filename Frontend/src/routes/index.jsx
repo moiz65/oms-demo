@@ -14,6 +14,7 @@ import BrandsPage from '@/features/products/BrandsPage'
 import ReviewsPage from '@/features/products/ReviewsPage'
 import AbandonedCartsPage from '@/features/abandoned-carts/AbandonedCartsPage'
 import ReportsPage from '@/features/reports/ReportsPage'
+import CombinedReportsPage from '@/features/reports/CombinedReportsPage'
 import CouponsPage from '@/features/marketing/CouponsPage'
 import DiscountsPage from '@/features/marketing/DiscountsPage'
 import OffersPage from '@/features/marketing/OffersPage'
@@ -24,6 +25,8 @@ import UsersPage from '@/features/settings/UsersPage'
 import TaxCodesPage from '@/features/settings/TaxCodesPage'
 import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
 import ReviewSettingsPage from '@/features/settings/ReviewSettingsPage'
+import RolesPage from '@/features/settings/RolesPage'
+import BranchesPage from '@/features/settings/BranchesPage'
 
 export const router = createBrowserRouter([
   {
@@ -54,6 +57,7 @@ export const router = createBrowserRouter([
       { path: 'products/reviews', element: <ReviewsPage /> },
       { path: 'abandoned-carts', element: <AbandonedCartsPage /> },
       { path: 'reports', element: <ReportsPage /> },
+      { path: 'reports/combined', element: <CombinedReportsPage /> },
       { path: 'marketing/deals', element: <DealsPage /> },
       { path: 'marketing/coupons', element: <CouponsPage /> },
       { path: 'marketing/discounts', element: <DiscountsPage /> },
@@ -64,6 +68,8 @@ export const router = createBrowserRouter([
       { path: 'settings/tracking', element: <OrderTrackingPage /> },
       { path: 'settings/reviews', element: <ReviewSettingsPage /> },
       { path: 'settings/users', element: <UsersPage /> },
+      { path: 'settings/roles', element: <RolesPage /> },
+      { path: 'settings/branches', element: <BranchesPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

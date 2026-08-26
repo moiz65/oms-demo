@@ -1,5 +1,5 @@
 // src/components/landing/Checkout.tsx
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { 
   CreditCard, Truck, MapPin, ChevronRight, 
   CheckCircle, AlertCircle, ArrowLeft, 
@@ -11,12 +11,18 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import logo from "@/assets/main_logo.png";
 import {
   fetchPublicPaymentGateways,
+  fetchPublicBranches,
+  fetchPublicShippingMethods,
   fetchCheckoutQuote,
   validatePublicCoupon,
   getCheckoutSessionKey,
   upsertAbandonedCart,
+  expandCartItemsForApi,
   type PublicPaymentGateway,
+  type PublicBranch,
+  type PublicShippingMethod,
 } from "@/lib/api";
+import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 
 type CartItem = {
   id: string;
@@ -31,6 +37,17 @@ type CartItem = {
   includedItems?: string[];
   selectedAddons?: Array<{ id: string; name: string; price: number }>;
   specialInstructions?: string;
+  offerBundle?: {
+    offerId: string;
+    offerTitle: string;
+    lines: Array<{
+      productId: string;
+      name: string;
+      price: number;
+      qty: number;
+      role: "buy" | "get";
+    }>;
+  };
 };
 
 type CheckoutPageProps = {
@@ -51,16 +68,29 @@ type OrderData = {
   deliveryInstructions?: string;
   deliveryType: "delivery" | "pickup";
   branch?: string;
+  branchId?: string;
+  shippingMethodId?: string;
+  deliveryAreaId?: string;
+  deliveryAreaName?: string;
   paymentMethod: string;
   items: CartItem[];
   total: number;
+  couponCode?: string;
 };
 
 export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitError = null }: CheckoutPageProps) {
   const navigate = useNavigate();
+  const storedLocation = typeof window !== "undefined" ? getStoredDeliveryLocation() : null;
   const [step, setStep] = useState(1);
-  const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">("delivery");
-  const [branch, setBranch] = useState("");
+  const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">(
+    storedLocation?.type === "pickup" ? "pickup" : "delivery"
+  );
+  const [branchId, setBranchId] = useState(storedLocation?.branchId || "");
+  const [deliveryAreaId, setDeliveryAreaId] = useState(storedLocation?.areaId || "");
+  const [deliveryAreaName, setDeliveryAreaName] = useState(storedLocation?.areaName || "");
+  const [branches, setBranches] = useState<PublicBranch[]>([]);
+  const [shippingMethods, setShippingMethods] = useState<PublicShippingMethod[]>([]);
+  const [shippingMethodId, setShippingMethodId] = useState("");
   const [paymentGateways, setPaymentGateways] = useState<PublicPaymentGateway[]>([]);
   const [paymentLoading, setPaymentLoading] = useState(true);
   const [paymentMethodId, setPaymentMethodId] = useState("");
@@ -70,6 +100,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [quotedSubtotal, setQuotedSubtotal] = useState<number | null>(null);
   const [offerDiscount, setOfferDiscount] = useState(0);
   const [appliedOfferTitle, setAppliedOfferTitle] = useState("");
+  const [appliedOfferDetail, setAppliedOfferDetail] = useState("");
+  const [shippingFee, setShippingFee] = useState(0);
+  const [freeDeliveryMessage, setFreeDeliveryMessage] = useState("");
+  const [quotedTotal, setQuotedTotal] = useState<number | null>(null);
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
@@ -88,20 +122,53 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
 
   useEffect(() => {
+    const syncLocation = () => {
+      const stored = getStoredDeliveryLocation();
+      if (!stored) return;
+      if (stored.type) setDeliveryType(stored.type === "pickup" ? "pickup" : "delivery");
+      if (stored.branchId) setBranchId(stored.branchId);
+      setDeliveryAreaId(stored.areaId || "");
+      setDeliveryAreaName(stored.areaName || "");
+      if (stored.type === "delivery" && stored.areaName && !deliveryAddress.trim()) {
+        setDeliveryAddress(stored.areaName);
+      }
+    };
+    syncLocation();
+    window.addEventListener("branch-selected", syncLocation);
+    return () => window.removeEventListener("branch-selected", syncLocation);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     let active = true;
     (async () => {
       setPaymentLoading(true);
       try {
-        const gateways = await fetchPublicPaymentGateways();
+        const [gateways, branchList, shipList] = await Promise.all([
+          fetchPublicPaymentGateways(),
+          fetchPublicBranches(),
+          fetchPublicShippingMethods(),
+        ]);
         if (!active) return;
         setPaymentGateways(gateways);
+        setBranches(branchList);
+        setShippingMethods(shipList);
         if (gateways.length > 0) {
           setPaymentMethodId(gateways[0].id);
           setPaymentMethod(gateways[0].name);
         }
+        const preferred =
+          storedLocation?.branchId && branchList.some((b) => b.id === storedLocation.branchId)
+            ? storedLocation.branchId
+            : branchList.find((b) => b.isPrimary)?.id || branchList[0]?.id || "";
+        if (preferred) setBranchId(preferred);
+        const deliveryMethod = shipList.find((m) => !/pickup/i.test(m.name)) || shipList[0];
+        if (deliveryMethod) setShippingMethodId(deliveryMethod.id);
       } catch {
         if (!active) return;
         setPaymentGateways([]);
+        setBranches([]);
+        setShippingMethods([]);
       } finally {
         if (active) setPaymentLoading(false);
       }
@@ -111,14 +178,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     };
   }, []);
 
-  const quoteItems = () =>
-    items.map((item) => ({
-      productId: item.productId || item.id,
-      name: item.name,
-      qty: item.quantity,
-      price: item.price,
-      selectedAddons: item.selectedAddons || [],
-    }));
+  const quoteItems = () => expandCartItemsForApi(items);
 
   useEffect(() => {
     let active = true;
@@ -129,18 +189,40 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
         setQuotedSubtotal(null);
         setOfferDiscount(0);
         setAppliedOfferTitle("");
+        setAppliedOfferDetail("");
+        setShippingFee(0);
+        setFreeDeliveryMessage("");
+        setQuotedTotal(null);
         setCouponDiscount(0);
         setCoversFullSubtotal(false);
         return;
       }
       try {
-        const quote = await fetchCheckoutQuote(quoteItems(), appliedCoupon || null);
+        const quote = await fetchCheckoutQuote(quoteItems(), appliedCoupon || null, {
+          deliveryType,
+          shippingMethodId: deliveryType === "delivery" ? shippingMethodId : null,
+          deliveryAreaId: deliveryType === "delivery" ? deliveryAreaId || null : null,
+        });
         if (!active) return;
         setTaxExclusive(quote.taxExclusive);
         setTaxInclusive(quote.taxInclusive);
         setQuotedSubtotal(quote.subtotal);
         setOfferDiscount(quote.offerDiscount || 0);
         setAppliedOfferTitle(quote.appliedOffer?.title || "");
+        if (quote.appliedOffer?.type === "bogo") {
+          const buy = (quote.appliedOffer.buyProducts || []).map((p) => p.name).join(", ");
+          const get = (quote.appliedOffer.getProducts || []).map((p) => p.name).join(", ");
+          setAppliedOfferDetail(
+            buy && get
+              ? `Buy ${quote.appliedOffer.buyQty || 1}× ${buy} → Get ${quote.appliedOffer.getQty || 1}× ${get} free`
+              : "",
+          );
+        } else {
+          setAppliedOfferDetail(quote.freeDeliveryMessage || "");
+        }
+        setShippingFee(quote.shippingFee || 0);
+        setFreeDeliveryMessage(quote.freeDeliveryMessage || "");
+        setQuotedTotal(quote.total);
         setCouponDiscount(quote.couponDiscount);
         setCoversFullSubtotal(Boolean(quote.coversFullSubtotal));
         if (appliedCoupon && quote.couponDiscount <= 0) {
@@ -159,6 +241,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
         setQuotedSubtotal(null);
         setOfferDiscount(0);
         setAppliedOfferTitle("");
+        setAppliedOfferDetail("");
+        setShippingFee(0);
+        setQuotedTotal(null);
         setCoversFullSubtotal(false);
         if (appliedCoupon) {
           setCouponDiscount(0);
@@ -170,7 +255,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     return () => {
       active = false;
     };
-  }, [items, appliedCoupon]);
+  }, [items, appliedCoupon, deliveryType, shippingMethodId, deliveryAreaId]);
 
   // Persist essential checkout details for abandoned-cart recovery
   useEffect(() => {
@@ -196,13 +281,17 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
         address: deliveryAddress.trim(),
         landmark: nearestLandmark.trim(),
         deliveryType,
+        branchId:
+          branchId ||
+          branches.find((b) => b.isPrimary)?.id ||
+          branches[0]?.id,
         items: cartItems,
         value,
         details: {
           title,
           alternateMobile: alternateMobile.trim() || null,
           deliveryInstructions: deliveryInstructions.trim() || null,
-          branch: deliveryType === "pickup" ? branch : null,
+          branch: branches.find((b) => b.id === branchId)?.name || null,
           paymentMethod: paymentMethod || null,
           couponCode: appliedCoupon || null,
         },
@@ -222,7 +311,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     deliveryAddress,
     nearestLandmark,
     deliveryType,
-    branch,
+    branchId,
     deliveryInstructions,
     paymentMethod,
     appliedCoupon,
@@ -235,11 +324,13 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
 
   const cartSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const subtotal = quotedSubtotal != null ? quotedSubtotal : cartSubtotal;
-  const deliveryFee =
-    deliveryType === "pickup" || subtotal >= 1000 ? 0 : 100;
+  const deliveryFee = deliveryType === "pickup" ? 0 : shippingFee;
   const tax = taxExclusive;
-  // Coupons/offers apply to food/subtotal only — never to delivery
-  const total = Math.max(0, subtotal - offerDiscount - couponDiscount) + deliveryFee + tax;
+  const total =
+    quotedTotal != null
+      ? quotedTotal
+      : Math.max(0, subtotal - offerDiscount - couponDiscount) + deliveryFee + tax;
+  const selectedBranch = branches.find((b) => b.id === branchId);
 
   const applyCoupon = async () => {
     const code = couponCode.trim().toUpperCase();
@@ -288,7 +379,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
       emailAddress,
       deliveryInstructions,
       deliveryType,
-      branch: deliveryType === "pickup" ? branch : undefined,
+      branch: selectedBranch?.name,
+      branchId: branchId || undefined,
+      shippingMethodId: deliveryType === "delivery" ? shippingMethodId : undefined,
+      deliveryAreaId: deliveryType === "delivery" ? deliveryAreaId || undefined : undefined,
+      deliveryAreaName: deliveryType === "delivery" ? deliveryAreaName || undefined : undefined,
       paymentMethod,
       items,
       total,
@@ -305,7 +400,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
            mobileNumber.trim() !== "" && 
            deliveryAddress.trim() !== "" && 
            emailAddress.trim() !== "" &&
-           (deliveryType === "pickup" ? branch !== "" : true);
+           (deliveryType === "pickup" ? branchId !== "" : true);
   };
 
   return (
@@ -512,15 +607,16 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     >
                       <label className="text-sm font-semibold block mb-2">Select Branch *</label>
                       <select
-                        value={branch}
-                        onChange={(e) => setBranch(e.target.value)}
+                        value={branchId}
+                        onChange={(e) => setBranchId(e.target.value)}
                         className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
                       >
                         <option value="">Select a branch</option>
-                        <option value="Gulshan-e-Iqbal">Gulshan-e-Iqbal</option>
-                        <option value="Clifton">Clifton</option>
-                        <option value="Korangi">Korangi</option>
-                        <option value="North Nazimabad">North Nazimabad</option>
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}{b.city ? ` — ${b.city}` : ""}
+                          </option>
+                        ))}
                       </select>
                     </motion.div>
                   )}
@@ -679,7 +775,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         {deliveryType === "delivery" ? "Delivery" : "Pickup"}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {deliveryType === "delivery" ? "Home Delivery" : `Branch: ${branch}`}
+                        {deliveryType === "delivery" ? "Home Delivery" : `Branch: ${selectedBranch?.name || "—"}`}
                       </p>
                     </div>
                   </div>
@@ -708,11 +804,19 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium truncate">{item.name}</p>
-                            {item.addons && item.addons.length > 0 && (
+                            {item.includedItems && item.includedItems.length > 0 && (
                               <p className="text-xs text-muted-foreground truncate">
-                                + {item.addons.join(", ")}
+                                Includes: {item.includedItems.join(", ")}
                               </p>
                             )}
+                            {item.addons && item.addons.length > 0 && (
+                              <p className="text-xs text-muted-foreground truncate">
+                                {item.includedItems?.length ? "Extras" : "+"} {item.addons.join(", ")}
+                              </p>
+                            )}
+                            {item.specialInstructions ? (
+                              <p className="text-xs text-muted-foreground truncate">{item.specialInstructions}</p>
+                            ) : null}
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="text-xs text-muted-foreground">×{item.quantity}</span>
                               <span className="text-sm font-bold">
@@ -763,14 +867,21 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
 
               <div className="space-y-2 mb-4 max-h-40 overflow-y-auto">
                 {items.map((item) => (
-                  <div key={item.id} className="flex justify-between gap-2 text-sm">
-                    <span className="text-muted-foreground truncate">
-                      {item.quantity}× {item.name}
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      {item.currency}
-                      {(item.price * item.quantity).toFixed(2)}
-                    </span>
+                  <div key={item.id} className="text-sm">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-muted-foreground truncate">
+                        {item.quantity}× {item.name}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {item.currency}
+                        {(item.price * item.quantity).toFixed(2)}
+                      </span>
+                    </div>
+                    {item.includedItems?.length ? (
+                      <p className="text-[11px] text-muted-foreground truncate pl-3">
+                        Includes: {item.includedItems.join(", ")}
+                      </p>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -816,12 +927,19 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     </p>
                   ) : null}
                 </div>
-                {offerDiscount > 0 ? (
-                  <div className="flex justify-between text-green-600 dark:text-green-400">
-                    <span className="truncate pr-2">
-                      {appliedOfferTitle || "Offer"} discount
-                    </span>
-                    <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{offerDiscount.toFixed(2)}</span>
+                {(offerDiscount > 0 || appliedOfferTitle) ? (
+                  <div className="flex flex-col gap-0.5 text-green-600 dark:text-green-400">
+                    <div className="flex justify-between">
+                      <span className="truncate pr-2">
+                        {appliedOfferTitle || "Offer"} discount
+                      </span>
+                      {offerDiscount > 0 ? (
+                        <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{offerDiscount.toFixed(2)}</span>
+                      ) : null}
+                    </div>
+                    {appliedOfferDetail ? (
+                      <p className="text-xs text-muted-foreground">{appliedOfferDetail}</p>
+                    ) : null}
                   </div>
                 ) : null}
                 {couponDiscount > 0 ? (
@@ -834,6 +952,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   <span className="text-muted-foreground">Delivery</span>
                   <span className="tabular-nums">{deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + deliveryFee.toFixed(2)}</span>
                 </div>
+                {freeDeliveryMessage ? (
+                  <p className="text-xs text-green-600 dark:text-green-400">{freeDeliveryMessage}</p>
+                ) : null}
                 {tax > 0 ? (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">GST (extra)</span>

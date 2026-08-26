@@ -1,12 +1,17 @@
+import { Link } from 'react-router-dom'
 import { Banknote, ShoppingCart, Users, TrendingUp } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatCard } from '@/components/shared/StatCard'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { BranchBadge } from '@/components/shared/BranchBadge'
 import { useAppSelector } from '@/store/hooks'
 import {
+  selectCombinedBranchStats,
+  selectCurrentBranch,
   selectDashboardStats,
+  selectIsAllBranches,
   selectRevenueChartData,
   selectOrdersByStatus,
   selectRecentOrders,
@@ -21,6 +26,9 @@ export default function DashboardPage() {
   const ordersByStatus = useAppSelector(selectOrdersByStatus)
   const recentOrders = useAppSelector(selectRecentOrders)
   const topProducts = useAppSelector(selectTopProducts)
+  const allMode = useAppSelector(selectIsAllBranches)
+  const currentBranch = useAppSelector(selectCurrentBranch)
+  const branchStats = useAppSelector(selectCombinedBranchStats)
 
   const recentColumns = [
     {
@@ -31,6 +39,9 @@ export default function DashboardPage() {
       ),
     },
     { header: 'Customer', key: 'customerName' },
+    ...(allMode
+      ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
+      : []),
     { header: 'Total', render: (r) => formatCurrency(r.total) },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     { header: 'Date', render: (r) => formatDateTime(r.createdAt) },
@@ -40,7 +51,19 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground text-sm">Overview of your restaurant performance</p>
+        <p className="text-muted-foreground text-sm">
+          {allMode
+            ? 'Combined overview of every restaurant location'
+            : `Overview of ${currentBranch?.name || 'this location'}`}
+          {allMode ? (
+            <>
+              {' · '}
+              <Link to="/reports/combined" className="text-primary hover:underline">
+                Open combined report
+              </Link>
+            </>
+          ) : null}
+        </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -49,6 +72,24 @@ export default function DashboardPage() {
         <StatCard title="Total Customers" value={stats.totalCustomers} icon={Users} trend={5} />
         <StatCard title="Avg Order Value" value={formatCurrency(stats.avgOrderValue)} icon={TrendingUp} trend={-2} />
       </div>
+
+      {allMode ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {branchStats.map((b) => (
+            <Card key={b.id}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">{b.name}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-lg font-bold tabular-nums">{formatCurrency(b.revenue)}</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {b.orders} orders · {b.pending} pending
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-7">
         <Card className="lg:col-span-4">

@@ -6,6 +6,7 @@ import { orders } from './orders'
 import { abandonedCarts } from './carts'
 import { coupons, discounts, offers } from './marketing'
 import { settings } from './settings'
+import { demoBranches } from './branches'
 
 export const mockData = {
   categories,
@@ -19,4 +20,5 @@ export const mockData = {
   discounts,
   offers,
   settings,
+  branches: demoBranches,
 }

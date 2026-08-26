@@ -40,7 +40,7 @@ export function AddonsMenu() {
   if (loaded && !isLoading && addons.length === 0) return null;
 
   return (
-    <section id="addons" className="py-10 lg:py-14">
+    <section id="addons" className="py-10 lg:py-14 scroll-mt-28 md:scroll-mt-[7.25rem]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Extras"

@@ -5,7 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { useAppSelector } from '@/store/hooks'
-import { selectOrders, selectRevenueChartData, selectSalesByCategory } from '@/store/selectors'
+import {
+  selectCurrentBranch,
+  selectIsAllBranches,
+  selectOrders,
+  selectRevenueChartData,
+  selectSalesByCategory,
+  selectCombinedBranchStats,
+} from '@/store/selectors'
 import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
 
 const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
@@ -14,6 +21,9 @@ export default function ReportsPage() {
   const orders = useAppSelector(selectOrders)
   const revenueData = useAppSelector(selectRevenueChartData)
   const categoryData = useAppSelector(selectSalesByCategory)
+  const allMode = useAppSelector(selectIsAllBranches)
+  const currentBranch = useAppSelector(selectCurrentBranch)
+  const branchStats = useAppSelector(selectCombinedBranchStats)
 
   const stats = useMemo(() => {
     const delivered = orders.filter((o) => o.status === 'delivered')
@@ -38,7 +48,11 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Reports"
-        description="Sales analytics and performance reports"
+        description={
+          allMode
+            ? 'Analytics for every location. Open Combined report for the headquarters breakdown.'
+            : `Sales analytics for ${currentBranch?.name || 'this location'}`
+        }
         action={
           <Button variant="outline" onClick={handleExport}>
             <Download className="mr-2 h-4 w-4" /> Export CSV
@@ -98,6 +112,38 @@ export default function ReportsPage() {
           </ResponsiveContainer>
         </CardContent>
       </Card>
+
+      {allMode ? (
+        <Card>
+          <CardHeader><CardTitle>By location</CardTitle></CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="pb-2 font-medium">Branch</th>
+                    <th className="pb-2 font-medium">Orders</th>
+                    <th className="pb-2 font-medium">Pending</th>
+                    <th className="pb-2 font-medium">Revenue</th>
+                    <th className="pb-2 font-medium">Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {branchStats.map((b) => (
+                    <tr key={b.id} className="border-b last:border-0">
+                      <td className="py-2 font-medium">{b.name}</td>
+                      <td className="py-2">{b.orders}</td>
+                      <td className="py-2">{b.pending}</td>
+                      <td className="py-2">{formatCurrency(b.revenue)}</td>
+                      <td className="py-2">{b.share.toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   )
 }

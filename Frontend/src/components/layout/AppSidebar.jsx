@@ -10,9 +10,11 @@ import {
   Settings,
   ChevronRight,
   UtensilsCrossed,
+  Layers,
 } from 'lucide-react'
 import { useAppSelector } from '@/store/hooks'
-import { selectPendingOrders } from '@/store/selectors'
+import { selectCurrentBranch, selectIsAllBranches, selectPendingOrders, selectAuth } from '@/store/selectors'
+import { NAV_CHILD_PERMISSIONS, NAV_PERMISSIONS, hasPermission, isSuperAdmin } from '@/lib/permissions'
 import {
   Sidebar,
   SidebarContent,
@@ -59,7 +61,14 @@ const navItems = [
     ],
   },
   { title: 'Abandoned Carts', icon: ShoppingBag, href: '/abandoned-carts' },
-  { title: 'Reports', icon: BarChart3, href: '/reports' },
+  {
+    title: 'Reports',
+    icon: BarChart3,
+    children: [
+      { title: 'Branch reports', href: '/reports' },
+      { title: 'Combined report', href: '/reports/combined' },
+    ],
+  },
   {
     title: 'Marketing & Promotions',
     icon: Megaphone,
@@ -75,11 +84,13 @@ const navItems = [
     icon: Settings,
     children: [
       { title: 'Payment Gateways', href: '/settings/payment' },
-      { title: 'Shipping Methods', href: '/settings/shipping' },
+      { title: 'Delivery Charges', href: '/settings/shipping' },
       { title: 'Tax Codes', href: '/settings/tax-codes' },
       { title: 'Order Tracking', href: '/settings/tracking' },
       { title: 'Review Invites', href: '/settings/reviews' },
       { title: 'Users & Roles', href: '/settings/users' },
+      { title: 'Roles', href: '/settings/roles' },
+      { title: 'Branches', href: '/settings/branches' },
     ],
   },
 ]
@@ -149,6 +160,32 @@ function NavItem({ item, pendingCount = 0 }) {
 
 export function AppSidebar() {
   const pendingCount = useAppSelector(selectPendingOrders).length
+  const allMode = useAppSelector(selectIsAllBranches)
+  const currentBranch = useAppSelector(selectCurrentBranch)
+  const { user } = useAppSelector(selectAuth)
+  const permissions = user?.permissions || []
+
+  const visibleNav = navItems
+    .map((item) => {
+      if (item.title === 'Settings' && !isSuperAdmin(user)) return null
+      const parentPerm = NAV_PERMISSIONS[item.title]
+      if (item.children) {
+        const children = item.children.filter((child) => {
+          if (item.title === 'Settings' && !isSuperAdmin(user)) return false
+          const perm = NAV_CHILD_PERMISSIONS[child.title]
+          return !perm || hasPermission(permissions, perm)
+        })
+        if (!children.length) return null
+        if (parentPerm && !hasPermission(permissions, parentPerm)) {
+          const anyChild = children.length > 0
+          if (!anyChild) return null
+        }
+        return { ...item, children }
+      }
+      if (parentPerm && !hasPermission(permissions, parentPerm)) return null
+      return item
+    })
+    .filter(Boolean)
 
   return (
     <Sidebar collapsible="icon">
@@ -162,7 +199,9 @@ export function AppSidebar() {
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">Savory Admin</span>
-                  <span className="truncate text-xs text-muted-foreground">Restaurant Portal</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {allMode ? 'All locations' : currentBranch?.name || 'Restaurant Portal'}
+                  </span>
                 </div>
               </Link>
             </SidebarMenuButton>
@@ -174,7 +213,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
+              {visibleNav.map((item) => (
                 <NavItem key={item.title} item={item} pendingCount={pendingCount} />
               ))}
             </SidebarMenu>
@@ -182,7 +221,10 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <p className="text-xs text-muted-foreground px-2">Demo data · localStorage</p>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground px-2">
+          <Layers className="h-3 w-3" />
+          {allMode ? 'Combined network view' : currentBranch?.name || 'Branch view'}
+        </p>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

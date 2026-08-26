@@ -4,8 +4,9 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setOrders } from '@/store/slices/ordersSlice'
 import { setCustomers } from '@/store/slices/customersSlice'
 import { logout } from '@/store/slices/authSlice'
-import { selectAuth } from '@/store/selectors'
+import { selectAuth, selectSelectedBranchId } from '@/store/selectors'
 import { fetchCustomers, fetchOrders, isUnauthorizedError } from '@/lib/api'
+import { apiBranchParams } from '@/lib/branches'
 import { formatOrderId } from '@/lib/formatters'
 
 const POLL_INTERVAL_MS = 15_000
@@ -39,18 +40,24 @@ function playNewOrderChime() {
 export function OrdersCustomersSync() {
   const dispatch = useAppDispatch()
   const { token, isAuthenticated } = useAppSelector(selectAuth)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const knownIdsRef = useRef(null)
+
+  useEffect(() => {
+    knownIdsRef.current = null
+  }, [selectedBranchId])
 
   useEffect(() => {
     if (!isAuthenticated || !token) return
 
     let active = true
+    const branchParams = apiBranchParams(selectedBranchId)
 
     async function load(showError = false) {
       try {
         const [orders, customers] = await Promise.all([
-          fetchOrders(token),
-          fetchCustomers(token),
+          fetchOrders(token, branchParams),
+          fetchCustomers(token, branchParams),
         ])
         if (!active) return
 
@@ -107,7 +114,7 @@ export function OrdersCustomersSync() {
       active = false
       window.clearInterval(intervalId)
     }
-  }, [dispatch, isAuthenticated, token])
+  }, [dispatch, isAuthenticated, token, selectedBranchId])
 
   return null
 }

@@ -38,11 +38,11 @@ export function DrinksMenu() {
   if (loaded && !isLoading && products.length === 0) return null;
 
   return (
-    <div id="drinks">
+    <div id="drinks" className="scroll-mt-28 md:scroll-mt-[7.25rem]">
       <ProductSection
         title="Drinks"
         eyebrow="Beverages"
-        subtitle="Order on their own or add with a meal."
+        subtitle="Order on their own — or pick one when included with a combo deal."
         products={products}
         loading={isLoading}
       />

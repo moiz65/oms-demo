@@ -13,6 +13,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FormDialog, FormSection } from '@/components/shared/FormDialog'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOffer, updateOffer, deleteOffer } from '@/store/slices/marketingSlice'
 import { selectAuth, selectOffers, selectCategories, selectProducts } from '@/store/selectors'
@@ -37,12 +43,15 @@ const emptyForm = {
   applyScope: 'all',
   categoryId: '',
   productIds: [],
+  buyProductIds: [],
+  getProductIds: [],
   freeProductId: '',
   taxCodeId: '',
   taxMode: 'inclusive',
   active: true,
   startDate: '',
   endDate: '',
+  branchScope: 'all',
 }
 
 const TYPE_LABELS = {
@@ -50,6 +59,7 @@ const TYPE_LABELS = {
   fixed: 'Fixed amount off',
   bogo: 'Buy X Get Y',
   freebie: 'Free item (min order)',
+  free_delivery: 'Free delivery',
 }
 
 export default function OffersPage() {
@@ -59,6 +69,7 @@ export default function OffersPage() {
   const products = useAppSelector(selectProducts)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -78,7 +89,7 @@ export default function OffersPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, branchScope: defaultBranchScope })
     setOpen(true)
   }
 
@@ -87,7 +98,7 @@ export default function OffersPage() {
     setForm({
       title: o.title,
       description: o.description || o.conditions || '',
-      type: ['percentage', 'fixed', 'bogo', 'freebie'].includes(o.type) ? o.type : 'percentage',
+      type: ['percentage', 'fixed', 'bogo', 'freebie', 'free_delivery'].includes(o.type) ? o.type : 'percentage',
       discountValue: String(o.discountValue ?? ''),
       minOrder: String(o.minOrder ?? 0),
       maxDiscount: o.maxDiscount != null ? String(o.maxDiscount) : '',
@@ -96,12 +107,15 @@ export default function OffersPage() {
       applyScope: o.applyScope || 'all',
       categoryId: o.categoryId || '',
       productIds: Array.isArray(o.productIds) ? o.productIds : [],
+      buyProductIds: Array.isArray(o.buyProductIds) ? o.buyProductIds : [],
+      getProductIds: Array.isArray(o.getProductIds) ? o.getProductIds : [],
       freeProductId: o.freeProductId || '',
       taxCodeId: o.taxCodeId || '',
       taxMode: o.taxMode || 'inclusive',
       active: o.active,
       startDate: o.startDate ? String(o.startDate).slice(0, 10) : '',
       endDate: o.endDate ? String(o.endDate).slice(0, 10) : '',
+      branchScope: branchScopeFromRecord(o.branchId),
     })
     setOpen(true)
   }
@@ -114,6 +128,26 @@ export default function OffersPage() {
         : [...prev.productIds, id],
     }))
   }
+
+  const toggleBuyProduct = (id) => {
+    setForm((prev) => ({
+      ...prev,
+      buyProductIds: prev.buyProductIds.includes(id)
+        ? prev.buyProductIds.filter((p) => p !== id)
+        : [...prev.buyProductIds, id],
+    }))
+  }
+
+  const toggleGetProduct = (id) => {
+    setForm((prev) => ({
+      ...prev,
+      getProductIds: prev.getProductIds.includes(id)
+        ? prev.getProductIds.filter((p) => p !== id)
+        : [...prev.getProductIds, id],
+    }))
+  }
+
+  const productName = (id) => products.find((p) => p.id === id)?.name || id
 
   const handleSave = async () => {
     if (!form.title.trim() || !token) {
@@ -133,12 +167,15 @@ export default function OffersPage() {
       applyScope: form.applyScope,
       categoryId: form.applyScope === 'category' ? form.categoryId || null : null,
       productIds: form.applyScope === 'products' ? form.productIds : [],
+      buyProductIds: form.type === 'bogo' ? form.buyProductIds : [],
+      getProductIds: form.type === 'bogo' ? form.getProductIds : [],
       freeProductId: form.type === 'freebie' ? form.freeProductId || null : null,
       taxCodeId: form.taxCodeId || null,
       taxMode: form.taxMode || 'inclusive',
       active: form.active,
       startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
       endDate: form.endDate ? new Date(form.endDate).toISOString() : null,
+      branchId: branchScopeToApi(form.branchScope),
     }
     try {
       if (editing) {
@@ -178,8 +215,13 @@ export default function OffersPage() {
       render: (r) => {
         if (r.type === 'percentage') return `${r.discountValue}% off`
         if (r.type === 'fixed') return `${r.discountValue} off`
-        if (r.type === 'bogo') return `Buy ${r.buyQty} Get ${r.getQty}`
+        if (r.type === 'bogo') {
+          const buy = (r.buyProductIds || []).map(productName).join(', ') || '—'
+          const get = (r.getProductIds || []).map(productName).join(', ') || '—'
+          return `Buy ${r.buyQty}× ${buy} → Get ${r.getQty}× ${get}`
+        }
         if (r.type === 'freebie') return `Free item @ min ${r.minOrder}`
+        if (r.type === 'free_delivery') return `Free delivery @ min ${r.minOrder}`
         return r.conditions || '—'
       },
     },
@@ -213,7 +255,7 @@ export default function OffersPage() {
     <div>
       <PageHeader
         title="Offers"
-        description="Automatic promotions (no code) — shown on the website. Use product/category scope to list orderable items with drink picker. Different from fixed-price Deals."
+        description="Automatic promotions (no code) — shown on the website. Different from Coupons (code at checkout), Discounts (menu sale prices), and Deals (fixed combos)."
         action={<Button onClick={openCreate}>Add Offer</Button>}
       />
       <DataTable data={offers} columns={columns} searchKey="title" searchPlaceholder="Search offers..." />
@@ -231,6 +273,10 @@ export default function OffersPage() {
         }
       >
         <FormSection title="Basics">
+          <BranchScopeField
+            value={form.branchScope}
+            onChange={(v) => setForm({ ...form, branchScope: v })}
+          />
           <div className="grid gap-2">
             <Label>Title</Label>
             <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -282,26 +328,54 @@ export default function OffersPage() {
           )}
 
           {form.type === 'bogo' && (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label>Buy qty</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={form.buyQty}
-                  onChange={(e) => setForm({ ...form, buyQty: e.target.value })}
-                />
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                  <Label>Buy qty (X)</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={form.buyQty}
+                    onChange={(e) => setForm({ ...form, buyQty: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label>Get qty free (Y)</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={form.getQty}
+                    onChange={(e) => setForm({ ...form, getQty: e.target.value })}
+                  />
+                </div>
               </div>
-              <div className="grid gap-2">
-                <Label>Get qty free</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={form.getQty}
-                  onChange={(e) => setForm({ ...form, getQty: e.target.value })}
-                />
+              <div className="grid gap-2 max-h-40 overflow-y-auto rounded-md border p-2">
+                <Label>Buy products (X) — customer must purchase these</Label>
+                {products.map((p) => (
+                  <label key={`buy-${p.id}`} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.buyProductIds.includes(p.id)}
+                      onChange={() => toggleBuyProduct(p.id)}
+                    />
+                    {p.name}
+                  </label>
+                ))}
               </div>
-            </div>
+              <div className="grid gap-2 max-h-40 overflow-y-auto rounded-md border p-2">
+                <Label>Get products (Y) — these become free at checkout</Label>
+                {products.map((p) => (
+                  <label key={`get-${p.id}`} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.getProductIds.includes(p.id)}
+                      onChange={() => toggleGetProduct(p.id)}
+                    />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            </>
           )}
 
           {form.type === 'freebie' && (
@@ -323,7 +397,7 @@ export default function OffersPage() {
           )}
 
           <div className="grid gap-2">
-            <Label>Min order</Label>
+            <Label>{form.type === 'free_delivery' ? 'Min order for free delivery' : 'Min order'}</Label>
             <Input
               type="number"
               value={form.minOrder}
@@ -331,6 +405,7 @@ export default function OffersPage() {
             />
           </div>
 
+          {form.type !== 'bogo' && (
           <div className="grid gap-2">
             <Label>Applies to</Label>
             <Select value={form.applyScope} onValueChange={(v) => setForm({ ...form, applyScope: v })}>
@@ -342,8 +417,9 @@ export default function OffersPage() {
               </SelectContent>
             </Select>
           </div>
+          )}
 
-          {form.applyScope === 'category' && (
+          {form.type !== 'bogo' && form.applyScope === 'category' && (
             <div className="grid gap-2">
               <Label>Category</Label>
               <Select
@@ -361,7 +437,7 @@ export default function OffersPage() {
             </div>
           )}
 
-          {form.applyScope === 'products' && (
+          {form.type !== 'bogo' && form.applyScope === 'products' && (
             <div className="grid gap-2 max-h-40 overflow-y-auto rounded-md border p-2">
               <Label>Products</Label>
               {products.map((p) => (

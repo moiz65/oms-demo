@@ -10,8 +10,10 @@ import {
   deleteCustomerRecord,
 } from '../models/customer.model.js'
 
-export async function listCustomers() {
-  return findAllCustomers()
+import { parseBranchId } from '../utils/branchQuery.js'
+
+export async function listCustomers(query = {}) {
+  return findAllCustomers({ branchId: parseBranchId(query) })
 }
 
 export async function getCustomer(id) {
@@ -38,6 +40,7 @@ export async function createCustomer(payload) {
     totalOrders: 0,
     spent: 0,
     joinedAt: new Date(),
+    branchId: payload.branchId || null,
   }
 
   const connection = await pool.getConnection()

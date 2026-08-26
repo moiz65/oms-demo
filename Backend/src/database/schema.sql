@@ -5,14 +5,46 @@ CREATE TABLE IF NOT EXISTS users (
   name          VARCHAR(120) NOT NULL,
   email         VARCHAR(255) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  role          ENUM('admin', 'manager', 'staff') NOT NULL DEFAULT 'staff',
+  role          VARCHAR(80)  NOT NULL DEFAULT 'staff',
+  role_id       VARCHAR(36)  NULL,
   status        ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   last_login    DATETIME     NULL,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_users_email (email),
   INDEX idx_users_role (role),
+  INDEX idx_users_role_id (role_id),
   INDEX idx_users_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS roles (
+  id          VARCHAR(36)  NOT NULL PRIMARY KEY,
+  name        VARCHAR(120) NOT NULL,
+  slug        VARCHAR(80)  NOT NULL,
+  description TEXT         NULL,
+  is_system   TINYINT(1)   NOT NULL DEFAULT 0,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_roles_slug (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS permissions (
+  id         VARCHAR(36)  NOT NULL PRIMARY KEY,
+  module     VARCHAR(60)  NOT NULL,
+  action     VARCHAR(20)  NOT NULL,
+  perm_key   VARCHAR(80)  NOT NULL,
+  label      VARCHAR(120) NOT NULL,
+  sort_order INT          NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_permissions_key (perm_key),
+  INDEX idx_permissions_module (module)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS role_permissions (
+  role_id       VARCHAR(36) NOT NULL,
+  permission_id VARCHAR(36) NOT NULL,
+  PRIMARY KEY (role_id, permission_id),
+  CONSTRAINT fk_role_permissions_role FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE,
+  CONSTRAINT fk_role_permissions_perm FOREIGN KEY (permission_id) REFERENCES permissions(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS refresh_tokens (
@@ -57,6 +89,9 @@ CREATE TABLE IF NOT EXISTS orders (
   notes          TEXT          NULL,
   rejection_reason TEXT        NULL,
   source         VARCHAR(50)   NOT NULL DEFAULT 'admin',
+  branch_id      VARCHAR(36)   NULL,
+  delivery_type  VARCHAR(20)   NULL,
+  shipping_fee   DECIMAL(12,2) NOT NULL DEFAULT 0,
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_orders_customer
@@ -284,6 +319,8 @@ CREATE TABLE IF NOT EXISTS offers (
   apply_scope      ENUM('all', 'category', 'products') NOT NULL DEFAULT 'all',
   category_id      VARCHAR(36)  NULL,
   product_ids      JSON         NULL,
+  buy_product_ids  JSON         NULL,
+  get_product_ids  JSON         NULL,
   free_product_id  VARCHAR(36)  NULL,
   tax_code_id      VARCHAR(36)  NULL,
   tax_mode         ENUM('inclusive', 'exclusive') NOT NULL DEFAULT 'inclusive',
@@ -360,6 +397,57 @@ CREATE TABLE IF NOT EXISTS shipping_methods (
   enabled        TINYINT(1)    NOT NULL DEFAULT 1,
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS delivery_charge_settings (
+  id                      VARCHAR(36)    NOT NULL PRIMARY KEY,
+  fuel_surcharge_fixed    DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  fuel_surcharge_percent  DECIMAL(6, 2)  NOT NULL DEFAULT 0,
+  free_delivery_min_order DECIMAL(10, 2) NULL,
+  enabled                 TINYINT(1)     NOT NULL DEFAULT 1,
+  notes                   TEXT           NULL,
+  updated_at              DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS delivery_areas (
+  id          VARCHAR(64)    NOT NULL PRIMARY KEY,
+  branch_id   VARCHAR(36)    NULL,
+  name        VARCHAR(160)   NOT NULL,
+  slug        VARCHAR(160)   NOT NULL,
+  charge      DECIMAL(10, 2) NOT NULL DEFAULT 0,
+  sort_order  INT            NOT NULL DEFAULT 0,
+  enabled     TINYINT(1)     NOT NULL DEFAULT 1,
+  created_at  DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_delivery_areas_branch_slug (branch_id, slug),
+  KEY idx_delivery_areas_branch (branch_id),
+  KEY idx_delivery_areas_enabled_sort (enabled, sort_order, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS branches (
+  id          VARCHAR(36)  NOT NULL PRIMARY KEY,
+  name        VARCHAR(180) NOT NULL,
+  code        VARCHAR(20)  NOT NULL,
+  city        VARCHAR(120) NULL,
+  address     TEXT         NULL,
+  phone       VARCHAR(30)  NULL,
+  manager     VARCHAR(120) NULL,
+  hours       VARCHAR(120) NULL,
+  status      ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  is_primary  TINYINT(1)   NOT NULL DEFAULT 0,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_branches_code (code),
+  INDEX idx_branches_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_branches (
+  user_id     VARCHAR(36) NOT NULL,
+  branch_id   VARCHAR(36) NOT NULL,
+  assigned_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, branch_id),
+  CONSTRAINT fk_user_branches_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_user_branches_branch FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS abandoned_carts (

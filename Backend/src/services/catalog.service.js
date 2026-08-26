@@ -2,6 +2,9 @@ import bcrypt from 'bcryptjs'
 import * as catalog from '../models/catalog.model.js'
 import { ApiError } from '../utils/response.js'
 import { newId } from '../utils/ids.js'
+import { resolveRoleId } from './rbac.service.js'
+import * as rbacService from './rbac.service.js'
+import { parseBranchId, parseBranchScope } from '../utils/branchQuery.js'
 
 function slugify(text) {
   return String(text || '')
@@ -16,6 +19,13 @@ function requireString(value, field) {
     throw new ApiError(400, `${field} is required`)
   }
   return String(value).trim()
+}
+
+/** Create: null = all branches. Update: keep existing when omitted. */
+function resolveBranchId(body, existing = null) {
+  if (body.branchId !== undefined) return parseBranchScope(body.branchId)
+  if (existing) return existing.branchId ?? null
+  return null
 }
 
 function normalizeNullableId(value) {
@@ -45,8 +55,8 @@ async function resolveTaxFields(body, existing = null) {
 }
 
 // Categories
-export async function listCategories() {
-  return catalog.findAllCategories()
+export async function listCategories(query = {}) {
+  return catalog.findAllCategories({ branchId: parseBranchId(query) })
 }
 
 export async function createCategory(body) {
@@ -59,6 +69,7 @@ export async function createCategory(body) {
     image: body.image ?? '',
     sortOrder: Number(body.sortOrder ?? 0),
     isVisible: body.isVisible === false ? 0 : 1,
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -73,6 +84,7 @@ export async function updateCategory(id, body) {
     image: body.image !== undefined ? body.image : existing.image,
     sortOrder: Number(body.sortOrder ?? existing.sortOrder ?? 0),
     isVisible: body.isVisible === false ? 0 : body.isVisible === true ? 1 : existing.isVisible ? 1 : 0,
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -82,8 +94,8 @@ export async function removeCategory(id) {
 }
 
 // Brands
-export async function listBrands() {
-  return catalog.findAllBrands()
+export async function listBrands(query = {}) {
+  return catalog.findAllBrands({ branchId: parseBranchId(query) })
 }
 
 export async function createBrand(body) {
@@ -92,6 +104,7 @@ export async function createBrand(body) {
     id: body.id || newId('brand'),
     name,
     logo: body.logo ?? '',
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -101,6 +114,7 @@ export async function updateBrand(id, body) {
   return catalog.updateBrandRecord(id, {
     name: requireString(body.name ?? existing.name, 'name'),
     logo: body.logo ?? existing.logo,
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -110,8 +124,8 @@ export async function removeBrand(id) {
 }
 
 // Addons
-export async function listAddons() {
-  return catalog.findAllAddons()
+export async function listAddons(query = {}) {
+  return catalog.findAllAddons({ branchId: parseBranchId(query) })
 }
 
 export async function createAddon(body) {
@@ -121,6 +135,7 @@ export async function createAddon(body) {
     price: Number(body.price ?? 0),
     image: body.image ?? '',
     status: body.status === 'inactive' ? 'inactive' : 'active',
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -132,6 +147,7 @@ export async function updateAddon(id, body) {
     price: Number(body.price ?? existing.price),
     image: body.image !== undefined ? body.image : existing.image,
     status: body.status ?? existing.status,
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -141,8 +157,8 @@ export async function removeAddon(id) {
 }
 
 // Drinks
-export async function listDrinks() {
-  return catalog.findAllDrinks()
+export async function listDrinks(query = {}) {
+  return catalog.findAllDrinks({ branchId: parseBranchId(query) })
 }
 
 export async function createDrink(body) {
@@ -160,6 +176,7 @@ export async function createDrink(body) {
     image: body.image ?? '',
     status: ['inactive', 'out_of_stock'].includes(body.status) ? body.status : 'active',
     sortOrder: Number(body.sortOrder ?? 0),
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -180,6 +197,7 @@ export async function updateDrink(id, body) {
     image: body.image !== undefined ? body.image : existing.image,
     status: body.status ?? existing.status,
     sortOrder: Number(body.sortOrder ?? existing.sortOrder),
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -189,8 +207,8 @@ export async function removeDrink(id) {
 }
 
 // Products
-export async function listProducts() {
-  return catalog.findAllProducts()
+export async function listProducts(query = {}) {
+  return catalog.findAllProducts({ branchId: parseBranchId(query) })
 }
 
 function normalizeAddonIds(body) {
@@ -244,6 +262,7 @@ export async function createProduct(body) {
     addonMode: ['none', 'all', 'selected'].includes(body.addonMode)
       ? body.addonMode
       : 'selected',
+    branchId: resolveBranchId(body),
     addonIds: normalizeAddonIds(body) ?? [],
   })
 }
@@ -284,6 +303,7 @@ export async function updateProduct(id, body) {
           ? body.addonMode
           : existing.addonMode || 'selected'
         : existing.addonMode || 'selected',
+    branchId: resolveBranchId(body, existing),
   }
   const addonIds = normalizeAddonIds(body)
   if (addonIds !== undefined) payload.addonIds = addonIds
@@ -295,12 +315,23 @@ export async function removeProduct(id) {
   return { id }
 }
 
-export async function getPublicMenu() {
+export async function getPublicMenu(query = {}) {
+  const branchId = parseBranchId(query)
+  if (!branchId) {
+    const taxCodes = await catalog.findAllTaxCodes()
+    return {
+      categories: [],
+      products: [],
+      addons: [],
+      drinks: [],
+      taxCodes: taxCodes.filter((t) => t.active),
+    }
+  }
   const [categories, products, addons, drinks, taxCodes] = await Promise.all([
-    catalog.findVisibleCategories(),
-    catalog.findActiveProductsForMenu(),
-    catalog.findActiveAddons(),
-    catalog.findActiveDrinksForMenu(),
+    catalog.findVisibleCategories({ branchId }),
+    catalog.findActiveProductsForMenu({ branchId }),
+    catalog.findActiveAddons({ branchId }),
+    catalog.findActiveDrinksForMenu({ branchId }),
     catalog.findAllTaxCodes(),
   ])
   const resolvedProducts = products.map((p) => {
@@ -319,8 +350,8 @@ export async function getPublicMenu() {
 }
 
 // Reviews
-export async function listReviews() {
-  return catalog.findAllReviews()
+export async function listReviews(query = {}) {
+  return catalog.findAllReviews({ branchId: parseBranchId(query) })
 }
 
 export async function createReview(body) {
@@ -332,6 +363,7 @@ export async function createReview(body) {
     comment: body.comment ?? '',
     status: body.status || 'pending',
     createdAt: body.createdAt || new Date(),
+    branchId: body.branchId || null,
   })
 }
 
@@ -353,8 +385,8 @@ export async function removeReview(id) {
 }
 
 // Coupons
-export async function listCoupons() {
-  return catalog.findAllCoupons()
+export async function listCoupons(query = {}) {
+  return catalog.findAllCoupons({ branchId: parseBranchId(query) })
 }
 
 export async function createCoupon(body) {
@@ -368,6 +400,7 @@ export async function createCoupon(body) {
     usedCount: Number(body.usedCount ?? 0),
     expiry: normalizeDateTime(body.expiry),
     active: body.active === false ? 0 : 1,
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -383,6 +416,7 @@ export async function updateCoupon(id, body) {
     usedCount: Number(body.usedCount ?? existing.usedCount),
     expiry: body.expiry !== undefined ? normalizeDateTime(body.expiry) : existing.expiry,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -392,8 +426,8 @@ export async function removeCoupon(id) {
 }
 
 // Discounts
-export async function listDiscounts() {
-  return catalog.findAllDiscounts()
+export async function listDiscounts(query = {}) {
+  return catalog.findAllDiscounts({ branchId: parseBranchId(query) })
 }
 
 export async function createDiscount(body) {
@@ -406,6 +440,7 @@ export async function createDiscount(body) {
     active: body.active === false ? 0 : 1,
     startDate: normalizeDateTime(body.startDate),
     endDate: normalizeDateTime(body.endDate),
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -420,6 +455,7 @@ export async function updateDiscount(id, body) {
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
     startDate: body.startDate !== undefined ? normalizeDateTime(body.startDate) : existing.startDate,
     endDate: body.endDate !== undefined ? normalizeDateTime(body.endDate) : existing.endDate,
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -429,12 +465,12 @@ export async function removeDiscount(id) {
 }
 
 // Offers
-export async function listOffers() {
-  return catalog.findAllOffers()
+export async function listOffers(query = {}) {
+  return catalog.findAllOffers({ branchId: parseBranchId(query) })
 }
 
 export async function createOffer(body) {
-  const type = ['percentage', 'fixed', 'bogo', 'freebie'].includes(body.type)
+  const type = ['percentage', 'fixed', 'bogo', 'freebie', 'free_delivery'].includes(body.type)
     ? body.type
     : 'percentage'
   const applyScope = ['all', 'category', 'products'].includes(body.applyScope)
@@ -444,6 +480,23 @@ export async function createOffer(body) {
   const productIds = Array.isArray(body.productIds)
     ? body.productIds.map(String).filter(Boolean)
     : []
+  const buyProductIds = Array.isArray(body.buyProductIds)
+    ? body.buyProductIds.map(String).filter(Boolean)
+    : []
+  const getProductIds = Array.isArray(body.getProductIds)
+    ? body.getProductIds.map(String).filter(Boolean)
+    : []
+
+  if (type === 'bogo' && buyProductIds.length === 0) {
+    throw new ApiError(400, 'BOGO offers require at least one buy product')
+  }
+  if (type === 'bogo' && getProductIds.length === 0) {
+    throw new ApiError(400, 'BOGO offers require at least one get (free) product')
+  }
+  if (type === 'free_delivery' && Number(body.minOrder ?? 0) <= 0) {
+    throw new ApiError(400, 'Free delivery offers require a minimum order amount')
+  }
+
   return catalog.insertOffer({
     id: body.id || newId('offer'),
     title: requireString(body.title, 'title'),
@@ -459,12 +512,15 @@ export async function createOffer(body) {
     applyScope,
     categoryId: applyScope === 'category' ? normalizeNullableId(body.categoryId) : null,
     productIds: applyScope === 'products' ? productIds : [],
+    buyProductIds: type === 'bogo' ? buyProductIds : [],
+    getProductIds: type === 'bogo' ? getProductIds : [],
     freeProductId: type === 'freebie' ? normalizeNullableId(body.freeProductId) : null,
     taxCodeId: tax.taxCodeId,
     taxMode: tax.taxMode,
     active: body.active === false ? 0 : 1,
     startDate: normalizeDateTime(body.startDate),
     endDate: normalizeDateTime(body.endDate),
+    branchId: resolveBranchId(body),
   })
 }
 
@@ -472,7 +528,7 @@ export async function updateOffer(id, body) {
   const existing = await catalog.findOfferById(id)
   if (!existing) throw new ApiError(404, 'Offer not found')
   const type = body.type !== undefined
-    ? ['percentage', 'fixed', 'bogo', 'freebie'].includes(body.type)
+    ? ['percentage', 'fixed', 'bogo', 'freebie', 'free_delivery'].includes(body.type)
       ? body.type
       : existing.type
     : existing.type
@@ -488,6 +544,26 @@ export async function updateOffer(id, body) {
         ? body.productIds.map(String).filter(Boolean)
         : []
       : existing.productIds || []
+  const buyProductIds =
+    body.buyProductIds !== undefined
+      ? Array.isArray(body.buyProductIds)
+        ? body.buyProductIds.map(String).filter(Boolean)
+        : []
+      : existing.buyProductIds || []
+  const getProductIds =
+    body.getProductIds !== undefined
+      ? Array.isArray(body.getProductIds)
+        ? body.getProductIds.map(String).filter(Boolean)
+        : []
+      : existing.getProductIds || []
+
+  if (type === 'bogo' && buyProductIds.length === 0) {
+    throw new ApiError(400, 'BOGO offers require at least one buy product')
+  }
+  if (type === 'bogo' && getProductIds.length === 0) {
+    throw new ApiError(400, 'BOGO offers require at least one get (free) product')
+  }
+
   return catalog.updateOfferRecord(id, {
     title: requireString(body.title ?? existing.title, 'title'),
     description:
@@ -517,6 +593,8 @@ export async function updateOffer(id, body) {
           : existing.categoryId
         : null,
     productIds: applyScope === 'products' ? productIds : [],
+    buyProductIds: type === 'bogo' ? buyProductIds : [],
+    getProductIds: type === 'bogo' ? getProductIds : [],
     freeProductId:
       type === 'freebie'
         ? body.freeProductId !== undefined
@@ -528,6 +606,7 @@ export async function updateOffer(id, body) {
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
     startDate: body.startDate !== undefined ? normalizeDateTime(body.startDate) : existing.startDate,
     endDate: body.endDate !== undefined ? normalizeDateTime(body.endDate) : existing.endDate,
+    branchId: resolveBranchId(body, existing),
   })
 }
 
@@ -538,6 +617,12 @@ export async function removeOffer(id) {
 
 function resolveOfferProducts(offer, products) {
   const list = Array.isArray(products) ? products : []
+  if (offer.type === 'bogo') {
+    const buyIds = new Set(Array.isArray(offer.buyProductIds) ? offer.buyProductIds : [])
+    const getIds = new Set(Array.isArray(offer.getProductIds) ? offer.getProductIds : [])
+    const ids = new Set([...buyIds, ...getIds])
+    if (ids.size) return list.filter((p) => ids.has(p.id))
+  }
   if (offer.applyScope === 'products') {
     const ids = new Set(Array.isArray(offer.productIds) ? offer.productIds : [])
     return list.filter((p) => ids.has(p.id))
@@ -551,29 +636,59 @@ function resolveOfferProducts(offer, products) {
   return []
 }
 
+function mapPublicProduct(p, tag) {
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description ?? '',
+    price: p.price,
+    discountedPrice: p.discountedPrice,
+    image: p.image ?? '',
+    categoryId: p.categoryId,
+    tag: tag || p.tag || '',
+  }
+}
+
 function offerBadgeLabel(offer) {
   if (offer.type === 'percentage') return `${Number(offer.discountValue || 0)}% OFF`
   if (offer.type === 'fixed') return `Rs ${Number(offer.discountValue || 0)} OFF`
   if (offer.type === 'bogo') return `Buy ${offer.buyQty || 1} Get ${offer.getQty || 1}`
   if (offer.type === 'freebie') return 'Free item'
+  if (offer.type === 'free_delivery') return 'Free delivery'
   return 'Offer'
 }
 
-const PUBLIC_OFFER_TYPES = new Set(['percentage', 'fixed', 'bogo', 'freebie'])
+const PUBLIC_OFFER_TYPES = new Set(['percentage', 'fixed', 'bogo', 'freebie', 'free_delivery', 'bundle'])
 
-export async function getPublicOffers() {
-  const [offers, menu] = await Promise.all([catalog.findActiveOffers(), getPublicMenu()])
+export async function getPublicOffers(query = {}) {
+  const branchId = parseBranchId(query)
+  if (!branchId) return []
+  const [offers, menu] = await Promise.all([
+    catalog.findActiveOffers({ branchId }),
+    getPublicMenu(query),
+  ])
+  const productList = menu.products || []
   return offers
     .filter((offer) => PUBLIC_OFFER_TYPES.has(offer.type))
     .map((offer) => {
-      const products = resolveOfferProducts(offer, menu.products).map((p) => ({
-        ...p,
-        tag: p.tag || offerBadgeLabel(offer),
+      const badge = offerBadgeLabel(offer)
+      const buyIds = new Set(offer.buyProductIds || [])
+      const getIds = new Set(offer.getProductIds || [])
+      const buyProducts = productList
+        .filter((p) => buyIds.has(p.id))
+        .map((p) => mapPublicProduct(p, `Buy ${offer.buyQty || 1}`))
+      const getProducts = productList
+        .filter((p) => getIds.has(p.id))
+        .map((p) => mapPublicProduct(p, 'FREE'))
+      const products = resolveOfferProducts(offer, productList).map((p) => ({
+        ...mapPublicProduct(p, badge),
       }))
       return {
         ...offer,
-        badgeText: offerBadgeLabel(offer),
+        badgeText: badge,
         products,
+        buyProducts,
+        getProducts,
         drinks: menu.drinks || [],
       }
     })
@@ -589,14 +704,16 @@ function normalizeDateTime(value) {
 }
 
 // Deals
-export async function listDeals() {
-  return catalog.findAllDeals()
+export async function listDeals(query = {}) {
+  return catalog.findAllDeals({ branchId: parseBranchId(query) })
 }
 
-export async function getPublicDeals() {
+export async function getPublicDeals(query = {}) {
+  const branchId = parseBranchId(query)
+  if (!branchId) return []
   const [deals, addons] = await Promise.all([
-    catalog.findActiveScheduledDeals(),
-    catalog.findActiveAddons(),
+    catalog.findActiveScheduledDeals({ branchId }),
+    catalog.findActiveAddons({ branchId }),
   ])
   const now = new Date()
   return deals
@@ -761,6 +878,7 @@ export async function createDeal(body) {
       normalizeAddonMode(body.addonMode, 'all') === 'selected'
         ? normalizeAddonIds(body) ?? []
         : null,
+    branchId: resolveBranchId(body),
   })
   await catalog.replaceDealItems(id, items)
   return catalog.findDealById(id)
@@ -839,6 +957,7 @@ export async function updateDeal(id, body) {
             }) ?? []
           : null
         : existing.addonIds ?? null,
+    branchId: resolveBranchId(body, existing),
   })
   if (body.items !== undefined) {
     await catalog.replaceDealItems(id, items)
@@ -923,6 +1042,65 @@ export async function removeShippingMethod(id) {
   return { id }
 }
 
+export async function getPublicShippingMethods() {
+  return catalog.findEnabledShippingMethods()
+}
+
+// Branches
+export async function listBranches() {
+  return catalog.findAllBranches()
+}
+
+export async function getPublicBranches() {
+  return catalog.findActiveBranches()
+}
+
+export async function createBranch(body) {
+  const name = requireString(body.name, 'name')
+  const code = (body.code || name.slice(0, 3)).trim().toUpperCase()
+  return catalog.insertBranch({
+    id: body.id || newId('br'),
+    name,
+    code,
+    city: body.city ?? '',
+    address: body.address ?? '',
+    phone: body.phone ?? '',
+    manager: body.manager ?? '',
+    hours: body.hours ?? '',
+    status: body.status === 'inactive' ? 'inactive' : 'active',
+    isPrimary: body.isPrimary ? 1 : 0,
+  })
+}
+
+export async function updateBranch(id, body) {
+  const existing = await catalog.findBranchById(id)
+  if (!existing) throw new ApiError(404, 'Branch not found')
+  return catalog.updateBranchRecord(id, {
+    name: requireString(body.name ?? existing.name, 'name'),
+    code: (body.code ?? existing.code).trim().toUpperCase(),
+    city: body.city ?? existing.city,
+    address: body.address ?? existing.address,
+    phone: body.phone ?? existing.phone,
+    manager: body.manager ?? existing.manager,
+    hours: body.hours ?? existing.hours,
+    status: body.status ?? existing.status,
+    isPrimary:
+      body.isPrimary !== undefined ? (body.isPrimary ? 1 : 0) : existing.isPrimary ? 1 : 0,
+  })
+}
+
+export async function removeBranch(id) {
+  const existing = await catalog.findBranchById(id)
+  if (!existing) throw new ApiError(404, 'Branch not found')
+  if (existing.isPrimary) {
+    throw new ApiError(400, 'Cannot delete the primary branch')
+  }
+  if (!(await catalog.deleteBranchRecord(id))) {
+    throw new ApiError(404, 'Branch not found')
+  }
+  return { id }
+}
+
 // Tax codes
 export async function listTaxCodes() {
   return catalog.findAllTaxCodes()
@@ -957,8 +1135,8 @@ export async function removeTaxCode(id) {
 }
 
 // Carts
-export async function listCarts() {
-  return catalog.findAllCarts()
+export async function listCarts(query = {}) {
+  return catalog.findAllCarts({ branchId: parseBranchId(query) })
 }
 
 export async function createCart(body) {
@@ -1049,6 +1227,7 @@ export async function upsertPublicAbandonedCart(body) {
     value,
     abandonedAt: new Date(),
     recovered: 0,
+    branchId: body.branchId || null,
   }
 
   const existing = await catalog.findCartBySessionKey(sessionKey)
@@ -1089,32 +1268,58 @@ export async function createUser(body) {
   const email = requireString(body.email, 'email').toLowerCase()
   const password = requireString(body.password, 'password')
   const passwordHash = await bcrypt.hash(password, 10)
-  return catalog.insertUser({
+  const { roleId, roleSlug } = await resolveRoleId(body)
+  const row = await catalog.insertUser({
     id: body.id || newId('user'),
     name,
     email,
     passwordHash,
-    role: ['admin', 'manager', 'staff'].includes(body.role) ? body.role : 'staff',
+    role: roleSlug || 'staff',
+    roleId: roleId || null,
     status: body.status === 'inactive' ? 'inactive' : 'active',
   })
+  const user = catalog.mapAdminUser(row, { roleSlug, roleId })
+  if (Array.isArray(body.branchIds) && body.branchIds.length) {
+    await catalog.setUserBranches(user.id, body.branchIds)
+    user.branchIds = body.branchIds
+  }
+  return user
 }
 
 export async function updateUser(id, body) {
   const existing = await catalog.findAdminUserById(id)
   if (!existing) throw new ApiError(404, 'User not found')
+  const { roleId, roleSlug } = await resolveRoleId(body, existing)
   const data = {
     name: requireString(body.name ?? existing.name, 'name'),
     email: requireString(body.email ?? existing.email, 'email').toLowerCase(),
-    role: body.role ?? existing.role,
+    role: roleSlug ?? existing.role,
+    roleId: roleId ?? existing.role_id ?? null,
     status: body.status ?? existing.status,
   }
   if (body.password?.trim()) {
     data.passwordHash = await bcrypt.hash(body.password.trim(), 10)
   }
-  return catalog.updateUserRecord(id, data)
+  const row = await catalog.updateUserRecord(id, data)
+  const user = catalog.mapAdminUser(row, { roleSlug: data.role, roleId: data.roleId })
+  if (body.branchIds !== undefined) {
+    await catalog.setUserBranches(id, body.branchIds)
+    user.branchIds = Array.isArray(body.branchIds) ? body.branchIds : []
+  } else {
+    user.branchIds = await catalog.findUserBranchIds(id)
+  }
+  return user
 }
 
 export async function removeUser(id) {
   if (!(await catalog.deleteUserRecord(id))) throw new ApiError(404, 'User not found')
   return { id }
 }
+
+// RBAC roles
+export const listPermissions = rbacService.listPermissions
+export const listRoles = rbacService.listRoles
+export const getRole = rbacService.getRole
+export const createRole = rbacService.createRole
+export const updateRole = rbacService.updateRole
+export const removeRole = rbacService.removeRole

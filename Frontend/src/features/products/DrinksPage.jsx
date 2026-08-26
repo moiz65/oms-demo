@@ -19,9 +19,16 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { FormDialog } from '@/components/shared/FormDialog'
+import { BranchBadge } from '@/components/shared/BranchBadge'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDrink, updateDrink, deleteDrink } from '@/store/slices/drinksSlice'
-import { selectDrinks, selectAuth } from '@/store/selectors'
+import { selectDrinks, selectAuth, selectIsAllBranches } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
 import {
   createDrinkRequest,
@@ -41,6 +48,7 @@ const emptyForm = {
   image: '',
   status: 'active',
   sortOrder: '0',
+  branchScope: 'all',
 }
 
 function formatStock(stock) {
@@ -55,6 +63,8 @@ export default function DrinksPage() {
   const dispatch = useAppDispatch()
   const drinks = useAppSelector(selectDrinks)
   const { token } = useAppSelector(selectAuth)
+  const allMode = useAppSelector(selectIsAllBranches)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -74,7 +84,7 @@ export default function DrinksPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, branchScope: defaultBranchScope })
     setOpen(true)
   }
 
@@ -90,6 +100,7 @@ export default function DrinksPage() {
       image: drink.image || '',
       status: drink.status || 'active',
       sortOrder: String(drink.sortOrder ?? 0),
+      branchScope: branchScopeFromRecord(drink.branchId),
     })
     setOpen(true)
   }
@@ -108,6 +119,7 @@ export default function DrinksPage() {
       image: form.image,
       status: form.status,
       sortOrder: parseInt(form.sortOrder, 10) || 0,
+      branchId: branchScopeToApi(form.branchScope),
     }
     try {
       if (editing) {
@@ -163,6 +175,9 @@ export default function DrinksPage() {
       ),
     },
     { header: 'Price', render: (r) => formatCurrency(r.price) },
+    ...(allMode
+      ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
+      : []),
     { header: 'Stock', render: (r) => formatStock(r.stock) },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     {
@@ -204,6 +219,10 @@ export default function DrinksPage() {
           </>
         }
       >
+        <BranchScopeField
+          value={form.branchScope}
+          onChange={(v) => setForm({ ...form, branchScope: v })}
+        />
         <div className="grid gap-2">
           <Label>Name</Label>
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

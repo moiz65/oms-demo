@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { logout, loginSuccess } from '@/store/slices/authSlice'
+import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { selectAuth } from '@/store/selectors'
 import { fetchProfile, isUnauthorizedError } from '@/lib/api'
 import { AppLoader } from '@/components/shared/AppLoader'
@@ -27,6 +28,10 @@ export function AuthSession({ children }) {
         if (!active) return
         if (data?.user) {
           dispatch(loginSuccess({ token, user: data.user }))
+          const branchIds = data.user.branchIds || []
+          if (branchIds.length === 1) {
+            dispatch(setSelectedBranchId(branchIds[0]))
+          }
         }
         setReady(true)
       } catch (err) {

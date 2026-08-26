@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Percent, ShoppingBag, Tag, Timer, Check, X, Minus, Plus } from "lucide-react";
 import { fetchPublicDeals, resolveMediaUrl, type MenuAddon, type PublicDeal } from "@/lib/api";
+import { buildDrinkChoiceSlots, drinksForDealSlot } from "@/lib/dealDrinks";
+import { DrinkChoicePicker } from "./DrinkChoicePicker";
 import { useCartStore } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
 
@@ -154,7 +156,7 @@ function DealCard({
               Rs {Number(deal.price).toFixed(0)}
             </p>
             {hasCompare ? (
-              <span className="text-sm text-muted-foreground line-through">
+              <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
                 Rs {Number(deal.originalPrice).toFixed(0)}
               </span>
             ) : null}
@@ -194,7 +196,7 @@ function DealCard({
   );
 }
 
-export function HotDeals() {
+export function HotDeals({ embedded = false }: { embedded?: boolean }) {
   const [deals, setDeals] = useState<PublicDeal[]>([]);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
@@ -209,21 +211,27 @@ export function HotDeals() {
   const addItem = useCartStore((s) => s.addItem);
   const menuDrinks = useMenuStore((s) => s.drinks);
   const loadMenu = useMenuStore((s) => s.loadMenu);
+  const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
 
   const loadDeals = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
-      const list = await fetchPublicDeals();
+      const list = await fetchPublicDeals(selectedBranchId);
       setDeals(list);
     } catch {
       if (showLoading) setDeals([]);
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, []);
+  }, [selectedBranchId]);
 
   useEffect(() => {
-    loadMenu({ silent: true });
+    if (!selectedBranchId) {
+      setDeals([]);
+      setLoading(false);
+      return;
+    }
+    loadMenu({ silent: true, branchId: selectedBranchId });
     loadDeals(true);
     const intervalId = window.setInterval(() => loadDeals(false), DEALS_POLL_MS);
 
@@ -238,7 +246,7 @@ export function HotDeals() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [loadDeals, loadMenu]);
+  }, [loadDeals, loadMenu, selectedBranchId]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -271,12 +279,12 @@ export function HotDeals() {
     );
   };
 
-  const drinksForSlot = (item: NonNullable<PublicDeal["items"]>[number]) => {
-    const active = menuDrinks.filter((d) => d.status !== "inactive");
-    const allowed = Array.isArray(item.choiceIds) ? item.choiceIds.filter(Boolean) : [];
-    if (!allowed.length) return active;
-    return active.filter((d) => allowed.includes(d.id));
-  };
+  const drinksForSlot = (item: Parameters<typeof drinksForDealSlot>[0]) =>
+    drinksForDealSlot(item, menuDrinks);
+
+  const drinkChoiceSlots = selectedDeal
+    ? buildDrinkChoiceSlots(selectedDeal.items || [])
+    : [];
 
   const dealUnitPrice = () => {
     if (!selectedDeal) return 0;
@@ -296,23 +304,27 @@ export function HotDeals() {
     if (!Number.isFinite(price) || price <= 0) return;
 
     const items = selectedDeal.items || [];
-    const choiceSlots = items.filter((i) => i.itemType === "drink" && i.customerChoice);
+    const choiceSlots = buildDrinkChoiceSlots(items);
     for (const slot of choiceSlots) {
-      const key = slot.id || slot.name;
-      if (!drinkChoices[key]) {
-        window.alert("Please choose your drink for this deal.");
+      if (!drinkChoices[slot.key]) {
+        window.alert(`Please select ${slot.label.toLowerCase()} for this deal.`);
         return;
       }
     }
 
-    const includedLabels = items.map((i) => {
-      const key = i.id || i.name;
-      if (i.itemType === "drink" && i.customerChoice) {
-        const drink = menuDrinks.find((d) => d.id === drinkChoices[key]);
-        return `${i.qty}× ${drink?.name || "Drink"}`;
+    const includedLabels: string[] = [];
+    for (const item of items) {
+      if (item.itemType === "drink" && item.customerChoice) {
+        const total = Math.max(1, Number(item.qty) || 1);
+        for (let i = 0; i < total; i++) {
+          const key = `${item.id || item.name || "drink"}-${i}`;
+          const drink = menuDrinks.find((d) => d.id === drinkChoices[key]);
+          includedLabels.push(`1× ${drink?.name || "Drink"}`);
+        }
+      } else {
+        includedLabels.push(`${item.qty}× ${item.name}`);
       }
-      return `${i.qty}× ${i.name}`;
-    });
+    }
     const bundle = includedLabels.join(", ");
     const includedAddonIds = new Set(
       items.filter((i) => i.itemType === "addon" && i.addonId).map((i) => i.addonId as string)
@@ -322,10 +334,9 @@ export function HotDeals() {
     );
     const addonTotal = chosen.reduce((sum, a) => sum + Number(a.price || 0), 0);
     const addonNames = chosen.map((a) => a.name);
-    const chosenDrinkNames = choiceSlots.map((slot) => {
-      const drink = menuDrinks.find((d) => d.id === drinkChoices[slot.id || slot.name]);
-      return drink?.name;
-    }).filter(Boolean);
+    const chosenDrinkNames = choiceSlots
+      .map((slot) => menuDrinks.find((d) => d.id === drinkChoices[slot.key])?.name)
+      .filter(Boolean);
     const noteParts = [
       bundle ? `Includes: ${bundle}` : null,
       chosenDrinkNames.length ? `Drink choice: ${chosenDrinkNames.join(", ")}` : null,
@@ -374,25 +385,43 @@ export function HotDeals() {
   if (!loading && visible.length === 0) return null;
 
   return (
-    <section id="deals" className="py-10 lg:py-14">
+    <section
+      id="deals"
+      className="py-8 lg:py-12 scroll-mt-28 md:scroll-mt-[7.25rem]"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeader
-          eyebrow="Combo Deals"
-          title="Limited-time combos"
-          subtitle="Fixed-price meals — pick your drink and extras, then add to cart."
-        />
+        {/* Same category-style banner as Breakfast / Menu sections */}
+        <div className="relative rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-red-950 p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="relative z-10">
+            <span className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-white/15 text-white border border-white/20 mb-2 inline-block">
+              CATEGORY SELECTION
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display text-white">
+              DEALS RANGE
+            </h2>
+            <p className="text-xs sm:text-sm text-white/80 mt-1 max-w-xl">
+              Limited-time combo meals — pick your drink and extras, then add to cart.
+            </p>
+          </div>
+          <div className="relative z-10 shrink-0 flex items-center gap-2">
+            <span className="text-xs font-bold bg-white text-primary px-3 py-1.5 rounded-full shadow-md">
+              {loading ? "…" : `${visible.length} ${visible.length === 1 ? "Deal" : "Deals"}`}
+            </span>
+          </div>
+          <Percent className="absolute -right-4 -bottom-6 h-36 w-36 text-white/10 pointer-events-none" />
+        </div>
 
         {loading ? (
-          <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-48 rounded-3xl bg-muted/40 animate-pulse border border-border"
+                className="h-72 rounded-3xl bg-muted/40 animate-pulse border border-border"
               />
             ))}
           </div>
         ) : (
-          <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {visible.map((deal) => (
               <DealCard
                 key={deal.id}
@@ -465,7 +494,7 @@ export function HotDeals() {
                         Rs {dealTotalPrice().toFixed(0)}
                       </span>
                       {hasCompare ? (
-                        <span className="text-sm text-muted-foreground line-through">
+                        <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
                           Rs {(Number(selectedDeal.originalPrice) * quantity).toFixed(0)}
                         </span>
                       ) : null}
@@ -484,39 +513,7 @@ export function HotDeals() {
                         {(selectedDeal.items || []).map((item) => {
                           const key = item.id || item.name;
                           if (item.itemType === "drink" && item.customerChoice) {
-                            const options = drinksForSlot(item);
-                            return (
-                              <li
-                                key={key}
-                                className="rounded-xl border border-primary/40 bg-primary/5 p-3 space-y-2"
-                              >
-                                <div className="flex items-center justify-between gap-2 text-sm">
-                                  <span className="font-medium">
-                                    {item.qty}× Choose your drink
-                                  </span>
-                                  <span className="text-[10px] uppercase tracking-wide text-primary shrink-0">
-                                    Included
-                                  </span>
-                                </div>
-                                <select
-                                  value={drinkChoices[key] || ""}
-                                  onChange={(e) =>
-                                    setDrinkChoices((prev) => ({
-                                      ...prev,
-                                      [key]: e.target.value,
-                                    }))
-                                  }
-                                  className="w-full px-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
-                                >
-                                  <option value="">Select a drink…</option>
-                                  {options.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                      {d.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </li>
-                            );
+                            return null;
                           }
                           return (
                             <li
@@ -533,6 +530,25 @@ export function HotDeals() {
                           );
                         })}
                       </ul>
+
+                      {drinkChoiceSlots.length > 0 ? (
+                        <div className="space-y-3 pt-1">
+                          <p className="text-xs font-medium text-primary">
+                            Pick your included drink{drinkChoiceSlots.length > 1 ? "s" : ""}
+                          </p>
+                          {drinkChoiceSlots.map((slot) => (
+                            <DrinkChoicePicker
+                              key={slot.key}
+                              label={slot.label}
+                              value={drinkChoices[slot.key] || ""}
+                              options={drinksForSlot(slot.item)}
+                              onChange={(drinkId) =>
+                                setDrinkChoices((prev) => ({ ...prev, [slot.key]: drinkId }))
+                              }
+                            />
+                          ))}
+                        </div>
+                      ) : null}
                     </section>
                   ) : null}
 

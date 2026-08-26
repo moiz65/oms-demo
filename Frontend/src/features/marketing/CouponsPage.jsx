@@ -5,6 +5,12 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormDialog } from '@/components/shared/FormDialog'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,12 +27,22 @@ import {
   updateCouponRequest,
 } from '@/lib/api'
 
-const emptyCoupon = { code: '', type: 'percentage', value: '', minOrder: '', maxUses: '', expiry: '', active: true }
+const emptyCoupon = {
+  code: '',
+  type: 'percentage',
+  value: '',
+  minOrder: '',
+  maxUses: '',
+  expiry: '',
+  active: true,
+  branchScope: 'all',
+}
 
 export default function CouponsPage() {
   const dispatch = useAppDispatch()
   const coupons = useAppSelector(selectCoupons)
   const { token } = useAppSelector(selectAuth)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -44,7 +60,11 @@ export default function CouponsPage() {
     else setOpen(true)
   }
 
-  const openCreate = () => { setEditing(null); setForm(emptyCoupon); setOpen(true) }
+  const openCreate = () => {
+    setEditing(null)
+    setForm({ ...emptyCoupon, branchScope: defaultBranchScope })
+    setOpen(true)
+  }
   const openEdit = (c) => {
     setEditing(c)
     setForm({
@@ -55,6 +75,7 @@ export default function CouponsPage() {
       maxUses: String(c.maxUses),
       expiry: c.expiry ? String(c.expiry).slice(0, 10) : '',
       active: c.active,
+      branchScope: branchScopeFromRecord(c.branchId),
     })
     setOpen(true)
   }
@@ -74,6 +95,7 @@ export default function CouponsPage() {
       expiry: form.expiry ? new Date(form.expiry).toISOString() : null,
       usedCount: editing?.usedCount || 0,
       active: form.active,
+      branchId: branchScopeToApi(form.branchScope),
     }
     try {
       if (editing) {
@@ -122,7 +144,7 @@ export default function CouponsPage() {
 
   return (
     <div>
-      <PageHeader title="Coupons" description="Create and manage discount coupon codes" actionLabel="Create Coupon" onAction={openCreate} />
+      <PageHeader title="Coupons" description="Customer-entered codes at checkout. Discount food subtotal only — not delivery. Different from automatic Offers." actionLabel="Create Coupon" onAction={openCreate} />
       <DataTable data={coupons} columns={columns} searchKey="code" />
       <FormDialog
         open={open}
@@ -135,6 +157,10 @@ export default function CouponsPage() {
           </>
         }
       >
+        <BranchScopeField
+          value={form.branchScope}
+          onChange={(v) => setForm({ ...form, branchScope: v })}
+        />
         <div className="grid gap-2"><Label>Code</Label><Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></div>
         <div className="grid grid-cols-2 gap-4">
           <div className="grid gap-2"><Label>Type</Label>

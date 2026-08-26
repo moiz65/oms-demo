@@ -97,11 +97,65 @@ async function attachItems(reviews) {
   })
 }
 
-export async function findAllOrderReviews() {
-  const [rows] = await pool.query(
-    'SELECT * FROM order_reviews ORDER BY created_at DESC'
-  )
+export async function findAllOrderReviews({ branchId } = {}) {
+  const params = {}
+  let sql = `SELECT r.* FROM order_reviews r`
+  if (branchId) {
+    sql += ` INNER JOIN orders o ON o.id = r.order_id WHERE o.branch_id = :branchId`
+    params.branchId = branchId
+  }
+  sql += ' ORDER BY r.created_at DESC'
+  const [rows] = await pool.query(sql, params)
   return attachItems(rows)
+}
+
+/** Approved reviews for the public website (optionally branch-scoped). */
+export async function findApprovedPublicReviews({ branchId, limit = 12 } = {}) {
+  const safeLimit = Math.min(50, Math.max(1, Number(limit) || 12))
+  const params = {}
+  let sql = `
+    SELECT r.id, r.customer_name, r.overall_rating, r.comment, r.created_at, o.branch_id
+    FROM order_reviews r
+    INNER JOIN orders o ON o.id = r.order_id
+    WHERE r.status = 'approved'
+      AND TRIM(COALESCE(r.comment, '')) <> ''
+  `
+  if (branchId) {
+    sql += ' AND o.branch_id = :branchId'
+    params.branchId = branchId
+  }
+  sql += ` ORDER BY r.created_at DESC LIMIT ${safeLimit}`
+  const [rows] = await pool.query(sql, params)
+  return rows.map((row) => ({
+    id: row.id,
+    customerName: row.customer_name || 'Guest',
+    overallRating: Number(row.overall_rating ?? 5),
+    comment: row.comment || '',
+    createdAt: row.created_at,
+    branchId: row.branch_id ?? null,
+  }))
+}
+
+export async function findPublicReviewStats({ branchId } = {}) {
+  const params = {}
+  let sql = `
+    SELECT
+      COUNT(*) AS review_count,
+      AVG(r.overall_rating) AS avg_rating
+    FROM order_reviews r
+    INNER JOIN orders o ON o.id = r.order_id
+    WHERE r.status = 'approved'
+  `
+  if (branchId) {
+    sql += ' AND o.branch_id = :branchId'
+    params.branchId = branchId
+  }
+  const [rows] = await pool.query(sql, params)
+  const row = rows[0] || {}
+  return {
+    reviewCount: Number(row.review_count || 0),
+    avgRating: row.avg_rating != null ? Math.round(Number(row.avg_rating) * 10) / 10 : null,
+  }
 }
 
 export async function findOrderReviewById(id) {

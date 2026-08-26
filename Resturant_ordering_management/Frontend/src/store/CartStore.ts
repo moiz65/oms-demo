@@ -8,6 +8,15 @@ export type CartAddon = {
   price: number;
 };
 
+/** Expanded product lines for BOGO/offer bundles (used at checkout pricing). */
+export type OfferBundleLine = {
+  productId: string;
+  name: string;
+  price: number;
+  qty: number;
+  role: "buy" | "get";
+};
+
 export type CartItem = {
   id: string;
   productId: string;
@@ -23,6 +32,12 @@ export type CartItem = {
   includedItems?: string[];
   selectedAddons?: CartAddon[];
   specialInstructions?: string;
+  /** When set, cart shows one deal line; checkout expands to these products */
+  offerBundle?: {
+    offerId: string;
+    offerTitle: string;
+    lines: OfferBundleLine[];
+  };
 };
 
 type CartStore = {
@@ -37,7 +52,15 @@ function buildLineId(item: {
   productId: string;
   selectedAddons?: CartAddon[];
   specialInstructions?: string;
+  offerBundle?: CartItem["offerBundle"];
 }) {
+  if (item.offerBundle?.offerId) {
+    const lineKey = item.offerBundle.lines
+      .map((l) => `${l.role}:${l.productId}x${l.qty}`)
+      .sort()
+      .join(",");
+    return `offer:${item.offerBundle.offerId}|${lineKey}`;
+  }
   const addonKey = (item.selectedAddons || [])
     .map((a) => a.id)
     .sort()

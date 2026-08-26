@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authorizeRequest } from '../middleware/authorizeRequest.js'
+import { requirePermission } from '../middleware/requirePermission.js'
 import { uploadImage } from '../middleware/upload.js'
 import * as catalog from '../controllers/catalog.controller.js'
 
@@ -66,15 +67,20 @@ router.post('/deals', catalog.createDeal)
 router.patch('/deals/:id', catalog.updateDeal)
 router.delete('/deals/:id', catalog.removeDeal)
 
-router.get('/payment-gateways', catalog.listPaymentGateways)
-router.post('/payment-gateways', catalog.createPaymentGateway)
-router.patch('/payment-gateways/:id', catalog.updatePaymentGateway)
-router.delete('/payment-gateways/:id', catalog.removePaymentGateway)
+router.get('/payment-gateways', requirePermission('settings.view'), catalog.listPaymentGateways)
+router.post('/payment-gateways', requirePermission('settings.manage'), catalog.createPaymentGateway)
+router.patch('/payment-gateways/:id', requirePermission('settings.manage'), catalog.updatePaymentGateway)
+router.delete('/payment-gateways/:id', requirePermission('settings.manage'), catalog.removePaymentGateway)
 
-router.get('/shipping-methods', catalog.listShippingMethods)
-router.post('/shipping-methods', catalog.createShippingMethod)
-router.patch('/shipping-methods/:id', catalog.updateShippingMethod)
-router.delete('/shipping-methods/:id', catalog.removeShippingMethod)
+router.get('/shipping-methods', requirePermission('settings.view'), catalog.listShippingMethods)
+router.post('/shipping-methods', requirePermission('settings.manage'), catalog.createShippingMethod)
+router.patch('/shipping-methods/:id', requirePermission('settings.manage'), catalog.updateShippingMethod)
+router.delete('/shipping-methods/:id', requirePermission('settings.manage'), catalog.removeShippingMethod)
+
+router.get('/branches', catalog.listBranches)
+router.post('/branches', requirePermission('branches.manage'), catalog.createBranch)
+router.patch('/branches/:id', requirePermission('branches.manage'), catalog.updateBranch)
+router.delete('/branches/:id', requirePermission('branches.manage'), catalog.removeBranch)
 
 router.get('/carts', catalog.listCarts)
 router.post('/carts', catalog.createCart)
@@ -82,13 +88,19 @@ router.patch('/carts/:id', catalog.updateCart)
 router.delete('/carts/:id', catalog.removeCart)
 
 router.get('/tax-codes', catalog.listTaxCodes)
-router.post('/tax-codes', catalog.createTaxCode)
-router.patch('/tax-codes/:id', catalog.updateTaxCode)
-router.delete('/tax-codes/:id', catalog.removeTaxCode)
+router.post('/tax-codes', requirePermission('settings.manage'), catalog.createTaxCode)
+router.patch('/tax-codes/:id', requirePermission('settings.manage'), catalog.updateTaxCode)
+router.delete('/tax-codes/:id', requirePermission('settings.manage'), catalog.removeTaxCode)
 
-router.get('/users', catalog.listUsers)
-router.post('/users', catalog.createUser)
-router.patch('/users/:id', catalog.updateUser)
-router.delete('/users/:id', catalog.removeUser)
+router.get('/users', requirePermission('users.view'), catalog.listUsers)
+router.post('/users', requirePermission('users.manage'), catalog.createUser)
+router.patch('/users/:id', requirePermission('users.manage'), catalog.updateUser)
+router.delete('/users/:id', requirePermission('users.manage'), catalog.removeUser)
+
+router.get('/permissions', requirePermission('roles.view'), catalog.listPermissions)
+router.get('/roles', requirePermission('roles.view'), catalog.listRoles)
+router.post('/roles', requirePermission('roles.manage'), catalog.createRole)
+router.patch('/roles/:id', requirePermission('roles.manage'), catalog.updateRole)
+router.delete('/roles/:id', requirePermission('roles.manage'), catalog.removeRole)
 
 export default router

@@ -6,7 +6,9 @@ import {
   findUserById,
   updateLastLogin,
   toPublicUser,
+  loadUserBranchIds,
 } from '../models/user.model.js'
+import { resolveUserPermissions } from './rbac.service.js'
 
 export async function login(email, password) {
   if (!email || !password) {
@@ -29,16 +31,20 @@ export async function login(email, password) {
 
   await updateLastLogin(user.id)
   const refreshed = await findUserById(user.id)
+  const branchIds = await loadUserBranchIds(refreshed.id)
+  refreshed.branchIds = branchIds
+  const rbac = await resolveUserPermissions(refreshed)
 
   const token = signAccessToken({
     sub: refreshed.id,
     email: refreshed.email,
-    role: refreshed.role,
+    role: rbac.roleSlug || refreshed.role,
+    roleId: rbac.roleId,
   })
 
   return {
     token,
-    user: toPublicUser(refreshed),
+    user: toPublicUser(refreshed, rbac),
   }
 }
 
@@ -47,5 +53,7 @@ export async function getProfile(userId) {
   if (!user) {
     throw new ApiError(404, 'User not found')
   }
-  return toPublicUser(user)
+  user.branchIds = await loadUserBranchIds(userId)
+  const rbac = await resolveUserPermissions(user)
+  return toPublicUser(user, rbac)
 }

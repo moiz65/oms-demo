@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Star, Minus, X, ShoppingBag, Utensils } from "lucide-react";
+import { Plus, Star, Minus, X, ShoppingBag, Utensils, Tag } from "lucide-react";
 import { SectionHeader } from "./HotDeals";
 import { Skeleton } from "../ui/skeleton";
 import { useState } from "react";
@@ -40,7 +40,9 @@ export function ProductSection({
 
   const availableAddons: MenuAddon[] = selectedProduct?.addons || [];
   const drinkOptions: MenuDrink[] = enableDrinks
-    ? [...menuDrinks].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    ? [...menuDrinks]
+        .filter((d) => d.status !== "inactive")
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
     : [];
   const selectedDrink = drinkOptions.find((d) => d.id === selectedDrinkId) || null;
 
@@ -67,12 +69,27 @@ export function ProductSection({
 
   const getUnitPrice = () => {
     if (!selectedProduct) return 0;
-    const basePrice = selectedProduct.discountedPrice ?? selectedProduct.price;
+    const hasDiscount =
+      selectedProduct.discountedPrice != null &&
+      selectedProduct.discountedPrice > 0 &&
+      selectedProduct.discountedPrice < selectedProduct.price;
+    const basePrice = hasDiscount
+      ? selectedProduct.discountedPrice!
+      : selectedProduct.price;
     const addonsTotal = availableAddons
       .filter((a) => selectedAddons.includes(a.id))
       .reduce((sum, a) => sum + a.price, 0);
     const drinkPrice = selectedDrink ? Number(selectedDrink.price || 0) : 0;
     return basePrice + addonsTotal + drinkPrice;
+  };
+
+  const getOriginalTotalPrice = () => {
+    if (!selectedProduct) return 0;
+    const addonsTotal = availableAddons
+      .filter((a) => selectedAddons.includes(a.id))
+      .reduce((sum, a) => sum + a.price, 0);
+    const drinkPrice = selectedDrink ? Number(selectedDrink.price || 0) : 0;
+    return (selectedProduct.price + addonsTotal + drinkPrice) * quantity;
   };
 
   const getTotalPrice = () => getUnitPrice() * quantity;
@@ -109,7 +126,7 @@ export function ProductSection({
       <section className={showHeader ? "py-10 lg:py-14" : "py-4 lg:py-6"}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {showHeader && <SectionHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />}
-          <div className={`${showHeader ? "mt-12" : ""} grid sm:grid-cols-2 lg:grid-cols-4 gap-5`}>
+          <div className={`${showHeader ? "mt-12" : "mt-6"} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6`}>
             {loading
               ? Array.from({ length: 4 }).map((_, i) => <ProductSkeleton key={i} />)
               : products.length === 0
@@ -158,11 +175,6 @@ export function ProductSection({
                       className="h-full w-full object-cover"
                     />
                   ) : null}
-                  {selectedProduct.tag && (
-                    <span className="absolute top-3 left-3 text-[10px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
-                      {selectedProduct.tag}
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex flex-col gap-4">
@@ -176,12 +188,14 @@ export function ProductSection({
                       {selectedProduct.currency}
                       {getTotalPrice().toFixed(2)}
                     </span>
-                    {selectedProduct.discountedPrice != null && (
-                      <span className="text-sm text-muted-foreground line-through">
-                        {selectedProduct.currency}
-                        {selectedProduct.price.toFixed(2)}
-                      </span>
-                    )}
+                    {selectedProduct.discountedPrice != null &&
+                      selectedProduct.discountedPrice > 0 &&
+                      selectedProduct.discountedPrice < selectedProduct.price && (
+                        <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+                          {selectedProduct.currency}
+                          {getOriginalTotalPrice().toFixed(2)}
+                        </span>
+                      )}
                   </div>
 
                   {drinkOptions.length > 0 && (
@@ -315,20 +329,23 @@ function ProductCard({
   i: number;
   onAddToCart: () => void;
 }) {
+  const hasDiscount = p.discountedPrice != null && p.discountedPrice > 0 && p.discountedPrice < p.price;
+  const currentPrice = hasDiscount ? p.discountedPrice! : p.price;
+
   return (
     <motion.article
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.5, delay: i * 0.06 }}
+      transition={{ duration: 0.45, delay: i * 0.05 }}
       whileHover={{ y: -6 }}
-      className="group rounded-3xl bg-card border border-border overflow-hidden hover:border-primary/50 transition-colors"
+      className="group flex flex-col rounded-3xl bg-card border border-border overflow-hidden hover:border-primary/50 transition-colors shadow-sm h-full"
     >
       <div
-        className="relative aspect-[1/1] grid place-items-center bg-gradient-to-br from-surface to-card overflow-hidden cursor-pointer"
+        className="relative aspect-[4/3] grid place-items-center bg-gradient-to-br from-surface to-card overflow-hidden cursor-pointer"
         onClick={onAddToCart}
       >
-        <div className="absolute inset-0 bg-radial-glow opacity-40" />
+        <div className="absolute inset-0 bg-radial-glow opacity-30" />
         {p.src ? (
           <img
             src={p.src}
@@ -338,40 +355,53 @@ function ProductCard({
         ) : (
           <Utensils className="h-12 w-12 text-muted-foreground/40 relative z-10" />
         )}
-        {p.tag && (
-          <span className="absolute top-3 left-3 text-[10px] font-semibold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
-            {p.tag}
+
+        {hasDiscount ? (
+          <span className="absolute top-3 left-3 text-[10px] font-bold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
+            Offer
           </span>
-        )}
-        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-background/70 backdrop-blur text-xs">
+        ) : null}
+
+        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-background/80 backdrop-blur text-xs font-medium">
           <Star className="h-3 w-3 fill-primary text-primary" />
           {p.rating}
         </div>
       </div>
-      <div className="p-5 flex flex-col gap-3">
-        <div>
-          <h3 className="font-bold truncate">{p.name}</h3>
-          <p className="text-xs text-muted-foreground truncate">{p.desc}</p>
+
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+        <div className="min-w-0">
+          <h3 className="font-bold text-base leading-snug line-clamp-2">{p.name}</h3>
+          <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+            {p.desc || "Prepared fresh with signature ingredients."}
+          </p>
         </div>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-display font-bold">
-              {p.currency}
-              {(p.discountedPrice ?? p.price).toFixed(2)}
-            </span>
-            {p.discountedPrice != null && (
-              <span className="text-xs text-muted-foreground line-through">
+
+        <div className="mt-auto flex items-end justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-0.5">
+              From
+            </p>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-lg font-display font-bold text-foreground">
                 {p.currency}
-                {p.price.toFixed(2)}
+                {currentPrice.toFixed(0)}
               </span>
-            )}
+              {hasDiscount ? (
+                <span className="text-xs text-muted-foreground line-through">
+                  {p.currency}
+                  {p.price.toFixed(0)}
+                </span>
+              ) : null}
+            </div>
           </div>
+
           <button
+            type="button"
             onClick={onAddToCart}
             aria-label={`Add ${p.name} to cart`}
-            className="grid place-items-center h-10 w-10 rounded-full bg-gradient-primary text-primary-foreground shadow-glow active:scale-90 hover:scale-110 transition-transform cursor-pointer"
+            className="grid place-items-center h-11 w-11 shrink-0 rounded-full bg-gradient-primary text-primary-foreground shadow-glow active:scale-90 hover:scale-110 transition-transform cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-5 w-5" />
           </button>
         </div>
       </div>
@@ -382,13 +412,14 @@ function ProductCard({
 function ProductSkeleton() {
   return (
     <div className="rounded-3xl bg-card border border-border overflow-hidden">
-      <Skeleton className="aspect-[1/1] rounded-none border-0" />
+      <Skeleton className="aspect-[4/3] rounded-none border-0" />
       <div className="p-5 space-y-3">
         <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="h-3 w-1/2" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-2/3" />
         <div className="flex justify-between items-center pt-2">
-          <Skeleton className="h-6 w-16" />
-          <Skeleton className="h-10 w-10 rounded-full" />
+          <Skeleton className="h-6 w-20" />
+          <Skeleton className="h-11 w-11 rounded-full" />
         </div>
       </div>
     </div>

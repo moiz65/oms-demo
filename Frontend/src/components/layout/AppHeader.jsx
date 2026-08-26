@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
+import { BranchSwitcher } from './BranchSwitcher'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { logout } from '@/store/slices/authSlice'
@@ -37,13 +38,15 @@ const routeLabels = {
   reviews: 'Product Reviews',
   'abandoned-carts': 'Abandoned Carts',
   reports: 'Reports',
+  combined: 'Combined report',
+  branches: 'Branches',
   marketing: 'Marketing & Promotions',
   coupons: 'Coupons',
   discounts: 'Discounts',
   offers: 'Offers',
   settings: 'Settings',
   payment: 'Payment Gateways',
-  shipping: 'Shipping Methods',
+  shipping: 'Delivery Charges',
   'tax-codes': 'Tax Codes',
   users: 'Users & Roles',
 }
@@ -95,6 +98,7 @@ export function AppHeader() {
         </BreadcrumbList>
       </Breadcrumb>
       <div className="ml-auto flex items-center gap-3">
+        <BranchSwitcher />
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

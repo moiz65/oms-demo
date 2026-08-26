@@ -13,8 +13,8 @@ function wrap(handler) {
   }
 }
 
-export const listCategories = wrap(async (_req, res) => {
-  sendSuccess(res, { categories: await catalogService.listCategories() })
+export const listCategories = wrap(async (req, res) => {
+  sendSuccess(res, { categories: await catalogService.listCategories(req.query) })
 })
 export const createCategory = wrap(async (req, res) => {
   sendSuccess(res, { category: await catalogService.createCategory(req.body) }, 201)
@@ -26,8 +26,8 @@ export const removeCategory = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeCategory(req.params.id))
 })
 
-export const listBrands = wrap(async (_req, res) => {
-  sendSuccess(res, { brands: await catalogService.listBrands() })
+export const listBrands = wrap(async (req, res) => {
+  sendSuccess(res, { brands: await catalogService.listBrands(req.query) })
 })
 export const createBrand = wrap(async (req, res) => {
   sendSuccess(res, { brand: await catalogService.createBrand(req.body) }, 201)
@@ -39,8 +39,8 @@ export const removeBrand = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeBrand(req.params.id))
 })
 
-export const listAddons = wrap(async (_req, res) => {
-  sendSuccess(res, { addons: await catalogService.listAddons() })
+export const listAddons = wrap(async (req, res) => {
+  sendSuccess(res, { addons: await catalogService.listAddons(req.query) })
 })
 export const createAddon = wrap(async (req, res) => {
   sendSuccess(res, { addon: await catalogService.createAddon(req.body) }, 201)
@@ -52,8 +52,8 @@ export const removeAddon = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeAddon(req.params.id))
 })
 
-export const listDrinks = wrap(async (_req, res) => {
-  sendSuccess(res, { drinks: await catalogService.listDrinks() })
+export const listDrinks = wrap(async (req, res) => {
+  sendSuccess(res, { drinks: await catalogService.listDrinks(req.query) })
 })
 export const createDrink = wrap(async (req, res) => {
   sendSuccess(res, { drink: await catalogService.createDrink(req.body) }, 201)
@@ -65,8 +65,8 @@ export const removeDrink = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeDrink(req.params.id))
 })
 
-export const listProducts = wrap(async (_req, res) => {
-  sendSuccess(res, { products: await catalogService.listProducts() })
+export const listProducts = wrap(async (req, res) => {
+  sendSuccess(res, { products: await catalogService.listProducts(req.query) })
 })
 export const createProduct = wrap(async (req, res) => {
   sendSuccess(res, { product: await catalogService.createProduct(req.body) }, 201)
@@ -112,8 +112,8 @@ export const generateCatalogImage = wrap(async (req, res) => {
   sendSuccess(res, result, 201)
 })
 
-export const listReviews = wrap(async (_req, res) => {
-  sendSuccess(res, { reviews: await catalogService.listReviews() })
+export const listReviews = wrap(async (req, res) => {
+  sendSuccess(res, { reviews: await catalogService.listReviews(req.query) })
 })
 export const createReview = wrap(async (req, res) => {
   sendSuccess(res, { review: await catalogService.createReview(req.body) }, 201)
@@ -125,8 +125,8 @@ export const removeReview = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeReview(req.params.id))
 })
 
-export const listCoupons = wrap(async (_req, res) => {
-  sendSuccess(res, { coupons: await catalogService.listCoupons() })
+export const listCoupons = wrap(async (req, res) => {
+  sendSuccess(res, { coupons: await catalogService.listCoupons(req.query) })
 })
 export const createCoupon = wrap(async (req, res) => {
   sendSuccess(res, { coupon: await catalogService.createCoupon(req.body) }, 201)
@@ -138,8 +138,8 @@ export const removeCoupon = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeCoupon(req.params.id))
 })
 
-export const listDiscounts = wrap(async (_req, res) => {
-  sendSuccess(res, { discounts: await catalogService.listDiscounts() })
+export const listDiscounts = wrap(async (req, res) => {
+  sendSuccess(res, { discounts: await catalogService.listDiscounts(req.query) })
 })
 export const createDiscount = wrap(async (req, res) => {
   sendSuccess(res, { discount: await catalogService.createDiscount(req.body) }, 201)
@@ -151,8 +151,8 @@ export const removeDiscount = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeDiscount(req.params.id))
 })
 
-export const listOffers = wrap(async (_req, res) => {
-  sendSuccess(res, { offers: await catalogService.listOffers() })
+export const listOffers = wrap(async (req, res) => {
+  sendSuccess(res, { offers: await catalogService.listOffers(req.query) })
 })
 export const createOffer = wrap(async (req, res) => {
   sendSuccess(res, { offer: await catalogService.createOffer(req.body) }, 201)
@@ -164,8 +164,8 @@ export const removeOffer = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeOffer(req.params.id))
 })
 
-export const listDeals = wrap(async (_req, res) => {
-  sendSuccess(res, { deals: await catalogService.listDeals() })
+export const listDeals = wrap(async (req, res) => {
+  sendSuccess(res, { deals: await catalogService.listDeals(req.query) })
 })
 export const createDeal = wrap(async (req, res) => {
   sendSuccess(res, { deal: await catalogService.createDeal(req.body) }, 201)
@@ -207,8 +207,21 @@ export const removeShippingMethod = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeShippingMethod(req.params.id))
 })
 
-export const listCarts = wrap(async (_req, res) => {
-  sendSuccess(res, { carts: await catalogService.listCarts() })
+export const listBranches = wrap(async (_req, res) => {
+  sendSuccess(res, { branches: await catalogService.listBranches() })
+})
+export const createBranch = wrap(async (req, res) => {
+  sendSuccess(res, { branch: await catalogService.createBranch(req.body) }, 201)
+})
+export const updateBranch = wrap(async (req, res) => {
+  sendSuccess(res, { branch: await catalogService.updateBranch(req.params.id, req.body) })
+})
+export const removeBranch = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.removeBranch(req.params.id))
+})
+
+export const listCarts = wrap(async (req, res) => {
+  sendSuccess(res, { carts: await catalogService.listCarts(req.query) })
 })
 export const createCart = wrap(async (req, res) => {
   sendSuccess(res, { cart: await catalogService.createCart(req.body) }, 201)
@@ -244,4 +257,20 @@ export const updateUser = wrap(async (req, res) => {
 })
 export const removeUser = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeUser(req.params.id))
+})
+
+export const listPermissions = wrap(async (_req, res) => {
+  sendSuccess(res, { permissions: await catalogService.listPermissions() })
+})
+export const listRoles = wrap(async (_req, res) => {
+  sendSuccess(res, { roles: await catalogService.listRoles() })
+})
+export const createRole = wrap(async (req, res) => {
+  sendSuccess(res, { role: await catalogService.createRole(req.body) }, 201)
+})
+export const updateRole = wrap(async (req, res) => {
+  sendSuccess(res, { role: await catalogService.updateRole(req.params.id, req.body) })
+})
+export const removeRole = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.removeRole(req.params.id))
 })

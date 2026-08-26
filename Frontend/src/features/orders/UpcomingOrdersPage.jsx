@@ -31,8 +31,11 @@ import {
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOrder, setOrders, updateOrderStatus } from '@/store/slices/ordersSlice'
-import { selectAuth, selectCustomers, selectProducts, selectUpcomingOrders } from '@/store/selectors'
+import { addDemoOrder, updateDemoOrderStatus } from '@/store/slices/branchesSlice'
+import { selectAuth, selectCustomers, selectIsAllBranches, selectProducts, selectSelectedBranchId, selectUpcomingOrders, selectWriteBranchId } from '@/store/selectors'
 import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
+import { apiBranchParams, isDemoRecord } from '@/lib/branches'
+import { BranchBadge } from '@/components/shared/BranchBadge'
 import { createOrder, fetchOrders, updateOrderStatusRequest, validateCouponRequest } from '@/lib/api'
 import { ORDER_ADDONS, calcAddonsTotal, getAddonNames } from '@/lib/orderAddons'
 import { buildManualOrderNotes, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
@@ -89,6 +92,9 @@ export default function UpcomingOrdersPage() {
   const customers = useAppSelector(selectCustomers)
   const products = useAppSelector(selectProducts)
   const { token } = useAppSelector(selectAuth)
+  const allMode = useAppSelector(selectIsAllBranches)
+  const writeBranchId = useAppSelector(selectWriteBranchId)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const [selected, setSelected] = useState(null)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
@@ -102,11 +108,21 @@ export default function UpcomingOrdersPage() {
   const parsedNotes = selected ? parseOrderNotes(selected.notes) : null
 
   const refreshOrders = async () => {
-    const data = await fetchOrders(token)
+    const data = await fetchOrders(token, apiBranchParams(selectedBranchId))
     dispatch(setOrders(data))
   }
 
   const handleStatus = async (id, status, rejectionReason) => {
+    const existing = orders.find((o) => o.id === id)
+    if (existing && isDemoRecord(existing)) {
+      dispatch(updateDemoOrderStatus({
+        id,
+        status,
+        rejectionReason: rejectionReason ?? null,
+      }))
+      toast.success('Demo order updated')
+      return
+    }
     try {
       const order = await updateOrderStatusRequest(token, id, status, rejectionReason)
       dispatch(updateOrderStatus({
@@ -303,6 +319,7 @@ export default function UpcomingOrdersPage() {
         notes,
         couponCode: form.couponCode.trim() || undefined,
         source: 'admin',
+        branchId: writeBranchId,
         items: prepared.map(({ productId, name, qty, price }) => ({
           productId,
           name,
@@ -328,13 +345,28 @@ export default function UpcomingOrdersPage() {
 
   const columns = [
     {
-      header: 'Order ID',
+      header: 'Track ID',
       key: 'id',
       render: (r) => (
-        <span className="font-mono text-xs" title={r.id}>{formatOrderId(r.id)}</span>
+        <button
+          type="button"
+          className="font-mono text-xs font-semibold tracking-wide text-primary hover:underline"
+          title="Click to copy track ID"
+          onClick={() => {
+            navigator.clipboard?.writeText(String(r.id || '')).then(
+              () => toast.success(`Copied track ID: ${formatOrderId(r.id)}`),
+              () => {},
+            )
+          }}
+        >
+          {formatOrderId(r.id)}
+        </button>
       ),
     },
     { header: 'Customer', key: 'customerName' },
+    ...(allMode
+      ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
+      : []),
     { header: 'Source', render: (r) => <StatusBadge status={r.source || 'admin'} /> },
     { header: 'Items', render: (r) => r.items.length },
     { header: 'Total', render: (r) => formatCurrency(r.total) },
@@ -572,13 +604,26 @@ export default function UpcomingOrdersPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <SheetTitle className="text-lg">Order details</SheetTitle>
-                <p className="mt-1 font-mono text-sm text-muted-foreground" title={selected?.id}>
+                <p className="mt-1 text-xs text-muted-foreground">Track ID</p>
+                <button
+                  type="button"
+                  className="mt-0.5 font-mono text-sm font-semibold text-primary hover:underline"
+                  title="Click to copy"
+                  onClick={() => {
+                    if (!selected?.id) return
+                    navigator.clipboard?.writeText(String(selected.id)).then(
+                      () => toast.success(`Copied: ${formatOrderId(selected.id)}`),
+                      () => {},
+                    )
+                  }}
+                >
                   {selected ? formatOrderId(selected.id) : ''}
-                </p>
+                </button>
               </div>
               <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                 {selected && <StatusBadge status={selected.status} />}
                 {selected && <StatusBadge status={selected.source || 'admin'} />}
+                {selected?.branchId ? <BranchBadge branchId={selected.branchId} /> : null}
               </div>
             </div>
           </SheetHeader>

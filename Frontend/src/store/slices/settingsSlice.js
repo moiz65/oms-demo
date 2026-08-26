@@ -7,6 +7,7 @@ const settingsSlice = createSlice({
     shippingMethods: [],
     users: [],
     taxCodes: [],
+    deliveryChargeSettings: null,
   },
   reducers: {
     setSettings: (state, action) => {
@@ -14,6 +15,12 @@ const settingsSlice = createSlice({
       state.shippingMethods = action.payload.shippingMethods
       state.users = action.payload.users
       if (action.payload.taxCodes !== undefined) state.taxCodes = action.payload.taxCodes
+      if (action.payload.deliveryChargeSettings !== undefined) {
+        state.deliveryChargeSettings = action.payload.deliveryChargeSettings
+      }
+    },
+    setDeliveryChargeSettings: (state, action) => {
+      state.deliveryChargeSettings = action.payload
     },
     setTaxCodes: (state, action) => {
       state.taxCodes = action.payload
@@ -42,9 +49,15 @@ const settingsSlice = createSlice({
     deletePaymentGateway: (state, action) => {
       state.paymentGateways = state.paymentGateways.filter((p) => p.id !== action.payload)
     },
+    addShippingMethod: (state, action) => {
+      state.shippingMethods.unshift(action.payload)
+    },
     updateShippingMethod: (state, action) => {
       const idx = state.shippingMethods.findIndex((s) => s.id === action.payload.id)
       if (idx !== -1) state.shippingMethods[idx] = action.payload
+    },
+    deleteShippingMethod: (state, action) => {
+      state.shippingMethods = state.shippingMethods.filter((s) => s.id !== action.payload)
     },
     toggleShippingMethod: (state, action) => {
       const sm = state.shippingMethods.find((s) => s.id === action.payload)
@@ -65,6 +78,7 @@ const settingsSlice = createSlice({
 
 export const {
   setSettings,
+  setDeliveryChargeSettings,
   setTaxCodes,
   addTaxCode,
   updateTaxCode,
@@ -73,7 +87,9 @@ export const {
   addPaymentGateway,
   updatePaymentGateway,
   deletePaymentGateway,
+  addShippingMethod,
   updateShippingMethod,
+  deleteShippingMethod,
   toggleShippingMethod,
   addUser,
   updateUser,

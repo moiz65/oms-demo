@@ -31,13 +31,21 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addProduct, updateProduct, deleteProduct } from '@/store/slices/productsSlice'
-import { selectProducts, selectCategories, selectBrands, selectAddons, selectAuth, selectDiscounts } from '@/store/selectors'
+import { selectProducts, selectCategories, selectBrands, selectAddons, selectAuth, selectDiscounts, selectIsAllBranches } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
+import { filterByBranch } from '@/lib/branches'
 import {
   applyDiscountToPrice,
   findMatchingDiscount,
   formatDiscountLabel,
 } from '@/lib/discounts'
+import { BranchBadge } from '@/components/shared/BranchBadge'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import {
   createProductRequest,
   updateProductRequest,
@@ -69,6 +77,7 @@ const emptyForm = {
   addonMode: 'all',
   taxCodeId: '',
   taxMode: 'inclusive',
+  branchScope: 'all',
 }
 
 function formatStock(stock) {
@@ -111,12 +120,24 @@ export default function ProductsPage() {
   const discounts = useAppSelector(selectDiscounts)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
+  const allMode = useAppSelector(selectIsAllBranches)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [filters, setFilters] = useState(defaultFilters)
+
+  const formCategories = useMemo(() => {
+    if (!form.branchScope || form.branchScope === 'all') return categories
+    return filterByBranch(categories, form.branchScope, { includeAllScoped: true })
+  }, [categories, form.branchScope])
+
+  const formBrands = useMemo(() => {
+    if (!form.branchScope || form.branchScope === 'all') return brands
+    return filterByBranch(brands, form.branchScope, { includeAllScoped: true })
+  }, [brands, form.branchScope])
 
   const resetAndClose = () => {
     setOpen(false)
@@ -186,7 +207,7 @@ export default function ProductsPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, branchScope: defaultBranchScope })
     setOpen(true)
   }
 
@@ -218,6 +239,7 @@ export default function ProductsPage() {
       addonMode: product.addonMode || (product.addons?.length ? 'selected' : 'all'),
       taxCodeId: product.taxCodeId || '',
       taxMode: product.taxMode || 'inclusive',
+      branchScope: branchScopeFromRecord(product.branchId),
     })
     setOpen(true)
   }
@@ -274,6 +296,7 @@ export default function ProductsPage() {
       addonMode: form.addonMode || 'all',
       taxCodeId: form.taxCodeId || null,
       taxMode: form.taxMode || 'inclusive',
+      branchId: branchScopeToApi(form.branchScope),
     }
     if (form.addonMode === 'selected') {
       payload.addonIds = form.addonIds || []
@@ -321,6 +344,9 @@ export default function ProductsPage() {
       },
     },
     { header: 'Name', key: 'name' },
+    ...(allMode
+      ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
+      : []),
     { header: 'Category', render: (r) => getCategoryName(r.categoryId) },
     { header: 'Brand', render: (r) => getBrandName(r.brandId) },
     {
@@ -491,6 +517,10 @@ export default function ProductsPage() {
         }
       >
         <FormSection title="Basics">
+          <BranchScopeField
+            value={form.branchScope}
+            onChange={(v) => setForm({ ...form, branchScope: v })}
+          />
           <div className="grid gap-2">
             <Label>Name</Label>
             <Input
@@ -526,8 +556,11 @@ export default function ProductsPage() {
                 <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>None</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  {formCategories.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                      {c.branchId ? '' : ' (all branches)'}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -541,8 +574,11 @@ export default function ProductsPage() {
                 <SelectTrigger><SelectValue placeholder="Select brand" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>None</SelectItem>
-                  {brands.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                  {formBrands.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                      {b.branchId ? '' : ' (all branches)'}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>

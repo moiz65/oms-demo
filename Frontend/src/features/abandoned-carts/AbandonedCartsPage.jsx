@@ -7,17 +7,27 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { deleteCart } from '@/store/slices/cartsSlice'
-import { selectAuth } from '@/store/selectors'
+import { deleteDemoCart } from '@/store/slices/branchesSlice'
+import { selectAuth, selectCarts, selectIsAllBranches } from '@/store/selectors'
 import { deleteCartRequest, updateCartRequest } from '@/lib/api'
 import { formatCurrency, formatRelative } from '@/lib/formatters'
+import { isDemoRecord } from '@/lib/branches'
+import { BranchBadge } from '@/components/shared/BranchBadge'
 
 export default function AbandonedCartsPage() {
   const dispatch = useAppDispatch()
   const { token } = useAppSelector(selectAuth)
-  const carts = useAppSelector((s) => s.carts.items).filter((c) => !c.recovered)
+  const carts = useAppSelector(selectCarts)
+  const allMode = useAppSelector(selectIsAllBranches)
   const [busyId, setBusyId] = useState(null)
 
   const handleDismiss = async (cart) => {
+    if (isDemoRecord(cart)) {
+      dispatch(deleteDemoCart(cart.id))
+      toast.success('Removed demo cart')
+      setBusyId(null)
+      return
+    }
     if (!token) {
       toast.error('Please sign in again')
       return
@@ -91,6 +101,9 @@ export default function AbandonedCartsPage() {
       },
     },
     { header: 'Value', render: (r) => formatCurrency(r.value) },
+    ...(allMode
+      ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
+      : []),
     { header: 'Last activity', render: (r) => formatRelative(r.abandonedAt) },
     {
       header: 'Status',

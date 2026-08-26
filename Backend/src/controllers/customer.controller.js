@@ -3,7 +3,7 @@ import { sendSuccess } from '../utils/response.js'
 
 export async function list(req, res, next) {
   try {
-    const customers = await customerService.listCustomers()
+    const customers = await customerService.listCustomers(req.query)
     sendSuccess(res, { customers })
   } catch (err) {
     next(err)

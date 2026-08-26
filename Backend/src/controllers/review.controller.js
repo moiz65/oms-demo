@@ -11,8 +11,12 @@ function wrap(handler) {
   }
 }
 
-export const listReviews = wrap(async (_req, res) => {
-  sendSuccess(res, { reviews: await reviewService.listOrderReviews() })
+export const listReviews = wrap(async (req, res) => {
+  sendSuccess(res, { reviews: await reviewService.listOrderReviews(req.query) })
+})
+
+export const getPublicReviews = wrap(async (req, res) => {
+  sendSuccess(res, await reviewService.getPublicReviews(req.query))
 })
 
 export const updateReview = wrap(async (req, res) => {

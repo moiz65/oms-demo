@@ -8,11 +8,14 @@ import {
   deleteOrderReviewRecord,
   findReviewSettings,
   updateReviewSettingsRecord,
+  findApprovedPublicReviews,
+  findPublicReviewStats,
 } from '../models/review.model.js'
 import { REVIEW_STATUSES } from '../constants/reviewDefaults.js'
 import { normalizePhone } from '../utils/orderNotes.js'
 import { newId } from '../utils/ids.js'
 import { ApiError } from '../utils/response.js'
+import { parseBranchId } from '../utils/branchQuery.js'
 
 function clampRating(value, field = 'rating') {
   const n = Number(value)
@@ -152,8 +155,18 @@ export async function submitPublicReview(orderId, phoneQuery, body) {
   }
 }
 
-export async function listOrderReviews() {
-  return findAllOrderReviews()
+export async function listOrderReviews(query = {}) {
+  return findAllOrderReviews({ branchId: parseBranchId(query) })
+}
+
+export async function getPublicReviews(query = {}) {
+  const branchId = parseBranchId(query)
+  const limit = Number(query.limit) || 12
+  const [reviews, stats] = await Promise.all([
+    findApprovedPublicReviews({ branchId, limit }),
+    findPublicReviewStats({ branchId }),
+  ])
+  return { reviews, stats }
 }
 
 export async function updateOrderReview(id, body) {

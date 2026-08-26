@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { UtensilsCrossed, Eye, EyeOff } from 'lucide-react'
 import { useAppDispatch } from '@/store/hooks'
 import { loginSuccess } from '@/store/slices/authSlice'
+import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { loginCredentials } from '@/mock/auth'
 import { loginRequest } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,9 @@ export default function LoginPage() {
     try {
       const { token, user } = await loginRequest(email, password)
       dispatch(loginSuccess({ token, user }))
+      if (user.branchIds?.length === 1) {
+        dispatch(setSelectedBranchId(user.branchIds[0]))
+      }
       toast.success(`Welcome back, ${user.name}!`)
       navigate(from, { replace: true })
     } catch {
@@ -62,7 +66,7 @@ export default function LoginPage() {
             Manage your restaurant<br />with confidence
           </h2>
           <p className="text-lg text-primary-foreground/80 max-w-md">
-            Orders, menu, customers, marketing, and reports — all in one beautiful dashboard.
+            Orders, menu, customers, marketing, and reports — including a multi-branch switcher and a combined headquarters report.
           </p>
         </div>
       </div>

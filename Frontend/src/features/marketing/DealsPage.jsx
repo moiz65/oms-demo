@@ -17,6 +17,12 @@ import { Switch } from '@/components/ui/switch'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FormDialog, FormSection } from '@/components/shared/FormDialog'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDeal, updateDeal, deleteDeal } from '@/store/slices/marketingSlice'
 import {
@@ -87,6 +93,7 @@ function createEmptyForm() {
     addonMode: 'all',
     addonIds: [],
     items: [emptyItem()],
+    branchScope: 'all',
   }
 }
 
@@ -172,6 +179,7 @@ export default function DealsPage() {
   const addons = useAppSelector(selectAddons)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -194,7 +202,7 @@ export default function DealsPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(createEmptyForm())
+    setForm({ ...createEmptyForm(), branchScope: defaultBranchScope })
     setOpen(true)
   }
 
@@ -236,6 +244,7 @@ export default function DealsPage() {
               choiceIds: Array.isArray(item.choiceIds) ? item.choiceIds : [],
             }))
           : [emptyItem()],
+      branchScope: branchScopeFromRecord(deal.branchId),
     })
     setOpen(true)
   }
@@ -453,6 +462,7 @@ export default function DealsPage() {
       addonMode: form.addonMode || 'all',
       addonIds: form.addonMode === 'selected' ? form.addonIds || [] : undefined,
       items,
+      branchId: branchScopeToApi(form.branchScope),
     }
     try {
       if (editing) {
@@ -586,7 +596,7 @@ export default function DealsPage() {
     <div>
       <PageHeader
         title="Deals"
-        description="Build combo deals with products, drinks, addons, and website schedule"
+        description="Fixed-price combo bundles on the website menu. Separate from Offers (auto checkout discounts) and Coupons (codes)."
         actionLabel="Create Deal"
         onAction={openCreate}
       />
@@ -607,6 +617,10 @@ export default function DealsPage() {
         }
       >
         <FormSection title="Basics">
+          <BranchScopeField
+            value={form.branchScope}
+            onChange={(v) => setForm({ ...form, branchScope: v })}
+          />
           <div className="grid gap-2">
             <Label>Title</Label>
             <Input

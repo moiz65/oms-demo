@@ -56,6 +56,14 @@ async function migrate() {
     }
 
     console.log('Database migration completed.')
+
+    const { seedPermissionsAndRoles } = await import('../services/rbac.service.js')
+    await seedPermissionsAndRoles()
+    console.log('RBAC permissions and default roles seeded.')
+
+    const { ensureKarachiAreasSeeded } = await import('../services/deliveryArea.service.js')
+    const areaCount = await ensureKarachiAreasSeeded()
+    console.log(`Delivery areas ready (${areaCount} Karachi areas).`)
   } finally {
     connection.release()
     await pool.end()

@@ -23,7 +23,9 @@ import marketingReducer from './slices/marketingSlice'
 import settingsReducer from './slices/settingsSlice'
 import authReducer from './slices/authSlice'
 import uiReducer from './slices/uiSlice'
+import branchesReducer from './slices/branchesSlice'
 import { setCarts } from './slices/cartsSlice'
+import { resetBranchDemo } from './slices/branchesSlice'
 
 const rootReducer = combineReducers({
   auth: authReducer,
@@ -39,14 +41,15 @@ const rootReducer = combineReducers({
   marketing: marketingReducer,
   settings: settingsReducer,
   ui: uiReducer,
+  branches: branchesReducer,
 })
 
 const persistConfig = {
   key: 'restaurant-admin-store',
-  version: 2,
+  version: 3,
   storage,
-  // Persist auth only — catalog/orders/settings come from the API and must not be wiped by stale local state
-  whitelist: ['auth'],
+  // Auth + branch switcher/demo overlay are frontend-only. Catalog/orders still come from the API.
+  whitelist: ['auth', 'branches'],
   migrate: (state) => Promise.resolve({
     ...state,
     auth: state?.auth ?? { isAuthenticated: false, user: null, token: null },
@@ -70,4 +73,5 @@ export const persistor = persistStore(store)
 /** CatalogSync owns carts; reset clears local list so the next poll refills from the API. */
 export function resetDemoData(dispatch) {
   dispatch(setCarts([]))
+  dispatch(resetBranchDemo())
 }

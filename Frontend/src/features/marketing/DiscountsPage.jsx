@@ -5,6 +5,12 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormDialog, FormSection } from '@/components/shared/FormDialog'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,6 +37,7 @@ const emptyForm = {
   active: true,
   startDate: '',
   endDate: '',
+  branchScope: 'all',
 }
 
 export default function DiscountsPage() {
@@ -38,6 +45,7 @@ export default function DiscountsPage() {
   const discounts = useAppSelector(selectDiscounts)
   const categories = useAppSelector(selectCategories)
   const { token } = useAppSelector(selectAuth)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -57,7 +65,7 @@ export default function DiscountsPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, branchScope: defaultBranchScope })
     setOpen(true)
   }
 
@@ -71,6 +79,7 @@ export default function DiscountsPage() {
       active: d.active,
       startDate: d.startDate ? String(d.startDate).slice(0, 10) : '',
       endDate: d.endDate ? String(d.endDate).slice(0, 10) : '',
+      branchScope: branchScopeFromRecord(d.branchId),
     })
     setOpen(true)
   }
@@ -89,6 +98,7 @@ export default function DiscountsPage() {
       active: form.active,
       startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
       endDate: form.endDate ? new Date(`${form.endDate}T23:59:59`).toISOString() : null,
+      branchId: branchScopeToApi(form.branchScope),
     }
     try {
       if (editing) {
@@ -155,7 +165,7 @@ export default function DiscountsPage() {
     <div>
       <PageHeader
         title="Discounts"
-        description="Create discounts, then apply them on products via the Discount dropdown"
+        description="Permanent sale prices on menu items (via product form). No checkout code — different from Offers (auto promos) and Coupons (codes)."
         actionLabel="Add Discount"
         onAction={openCreate}
       />
@@ -179,6 +189,10 @@ export default function DiscountsPage() {
         }
       >
         <FormSection title="Details">
+          <BranchScopeField
+            value={form.branchScope}
+            onChange={(v) => setForm({ ...form, branchScope: v })}
+          />
           <div className="grid gap-2">
             <Label>Name</Label>
             <Input

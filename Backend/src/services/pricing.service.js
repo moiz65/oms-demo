@@ -1,5 +1,10 @@
 import * as catalog from '../models/catalog.model.js'
 import { ApiError } from '../utils/response.js'
+import {
+  applyDeliveryChargeRules,
+  getDeliveryChargeSettings,
+} from './deliveryCharge.service.js'
+import * as deliveryAreaService from './deliveryArea.service.js'
 
 function roundMoney(n) {
   return Math.round((Number(n) || 0) * 100) / 100
@@ -16,13 +21,20 @@ function computeLineTax(amount, rate, mode) {
     const tax = roundMoney(amount * (r / 100))
     return { net: amount, tax, gross: roundMoney(amount + tax) }
   }
-  // inclusive: listed amount already includes tax
   const tax = roundMoney(amount * (r / (100 + r)))
   return { net: roundMoney(amount - tax), tax, gross: amount }
 }
 
 function offerAppliesToLine(offer, line) {
   if (line.kind === 'deal') return false
+  if (offer.type === 'bogo') {
+    const buyIds = Array.isArray(offer.buyProductIds) ? offer.buyProductIds : []
+    const getIds = Array.isArray(offer.getProductIds) ? offer.getProductIds : []
+    if (buyIds.length || getIds.length) {
+      const all = new Set([...buyIds, ...getIds])
+      return all.has(line.productId)
+    }
+  }
   if (offer.applyScope === 'all') return true
   if (offer.applyScope === 'category') {
     return offer.categoryId && line.categoryId === offer.categoryId
@@ -34,8 +46,94 @@ function offerAppliesToLine(offer, line) {
   return false
 }
 
+function cartHasEligibleScope(offer, lines, subtotal) {
+  if (Number(offer.minOrder || 0) > subtotal) return false
+  if (offer.applyScope === 'all') return true
+  if (offer.applyScope === 'category' && offer.categoryId) {
+    return lines.some((l) => l.kind === 'product' && l.categoryId === offer.categoryId)
+  }
+  if (offer.applyScope === 'products') {
+    const ids = new Set(Array.isArray(offer.productIds) ? offer.productIds : [])
+    return lines.some((l) => l.kind === 'product' && ids.has(l.productId))
+  }
+  return true
+}
+
+function calcBogoDiscount(offer, lines) {
+  const buy = Math.max(1, Number(offer.buyQty) || 1)
+  const get = Math.max(1, Number(offer.getQty) || 1)
+  const buyIds = Array.isArray(offer.buyProductIds) ? offer.buyProductIds : []
+  const getIds = Array.isArray(offer.getProductIds) ? offer.getProductIds : []
+
+  let amount = 0
+
+  if (buyIds.length && getIds.length) {
+    const buyLines = lines.filter(
+      (l) => l.kind === 'product' && buyIds.includes(l.productId)
+    )
+    const getLines = [...lines]
+      .filter((l) => l.kind === 'product' && getIds.includes(l.productId))
+      .sort((a, b) => a.unitPrice - b.unitPrice)
+
+    const buyQtyTotal = buyLines.reduce((s, l) => s + l.qty, 0)
+    const freeSets = Math.floor(buyQtyTotal / buy)
+    let freeUnits = freeSets * get
+
+    let remaining = freeUnits
+    for (const line of getLines) {
+      if (remaining <= 0) break
+      const take = Math.min(line.qty, remaining)
+      amount = roundMoney(amount + take * line.unitPrice)
+      remaining -= take
+    }
+    return amount
+  }
+
+  if (buyIds.length && !getIds.length) {
+    const pool = [...lines]
+      .filter((l) => l.kind === 'product' && buyIds.includes(l.productId))
+      .sort((a, b) => a.unitPrice - b.unitPrice)
+    let freeUnits = 0
+    const totalQty = pool.reduce((s, l) => s + l.qty, 0)
+    const sets = Math.floor(totalQty / (buy + get))
+    freeUnits = sets * get
+    const rem = totalQty % (buy + get)
+    if (rem >= buy + get) freeUnits += get
+    else if (rem > buy) freeUnits += rem - buy
+
+    let remaining = freeUnits
+    for (const line of pool) {
+      if (remaining <= 0) break
+      const take = Math.min(line.qty, remaining)
+      amount = roundMoney(amount + take * line.unitPrice)
+      remaining -= take
+    }
+    return amount
+  }
+
+  const eligible = lines.filter((l) => offerAppliesToLine(offer, l))
+  const pool = [...eligible].sort((a, b) => a.unitPrice - b.unitPrice)
+  let freeUnits = 0
+  const totalQty = pool.reduce((s, l) => s + l.qty, 0)
+  const sets = Math.floor(totalQty / (buy + get))
+  freeUnits = sets * get
+  const rem = totalQty % (buy + get)
+  if (rem >= buy + get) freeUnits += get
+  else if (rem > buy) freeUnits += rem - buy
+
+  let remaining = freeUnits
+  for (const line of pool) {
+    if (remaining <= 0) break
+    const take = Math.min(line.qty, remaining)
+    amount = roundMoney(amount + take * line.unitPrice)
+    remaining -= take
+  }
+  return amount
+}
+
 function calcOfferDiscount(offer, lines, subtotal) {
   if (!offer) return { amount: 0, offer: null }
+  if (offer.type === 'free_delivery') return { amount: 0, offer: null }
   if (Number(offer.minOrder || 0) > subtotal) return { amount: 0, offer: null }
 
   const eligible = lines.filter((l) => offerAppliesToLine(offer, l))
@@ -50,30 +148,10 @@ function calcOfferDiscount(offer, lines, subtotal) {
     const base = offer.applyScope === 'all' ? subtotal : eligibleSub
     amount = Math.min(Number(offer.discountValue) || 0, base)
   } else if (offer.type === 'bogo') {
-    const buy = Math.max(1, Number(offer.buyQty) || 1)
-    const get = Math.max(1, Number(offer.getQty) || 1)
-    const pool = [...eligible].sort((a, b) => a.unitPrice - b.unitPrice)
-    let freeUnits = 0
-    let totalQty = pool.reduce((s, l) => s + l.qty, 0)
-    const sets = Math.floor(totalQty / (buy + get))
-    freeUnits = sets * get
-    // leftover: buy N get M if enough
-    const rem = totalQty % (buy + get)
-    if (rem >= buy + get) freeUnits += get
-    else if (rem > buy) freeUnits += rem - buy
-
-    let remaining = freeUnits
-    for (const line of pool) {
-      if (remaining <= 0) break
-      const take = Math.min(line.qty, remaining)
-      amount = roundMoney(amount + take * line.unitPrice)
-      remaining -= take
-    }
+    amount = calcBogoDiscount(offer, lines)
   } else if (offer.type === 'freebie') {
-    // freebie value applied as discount equal to free product price when min order met
     amount = 0
     if (offer.freeProductId) {
-      // resolved later with product price if available on offer context
       amount = roundMoney(Number(offer._freeProductPrice) || 0)
     }
   }
@@ -83,12 +161,23 @@ function calcOfferDiscount(offer, lines, subtotal) {
 }
 
 function pickBestOffer(offers, lines, subtotal) {
+  const itemOffers = offers.filter((o) => o.type !== 'free_delivery')
   let best = { amount: 0, offer: null }
-  for (const offer of offers) {
+  for (const offer of itemOffers) {
     const result = calcOfferDiscount(offer, lines, subtotal)
     if (result.amount > best.amount) best = result
   }
   return best
+}
+
+function pickFreeDeliveryOffer(offers, lines, subtotal, deliveryType) {
+  if (deliveryType !== 'delivery') return null
+  for (const offer of offers) {
+    if (offer.type !== 'free_delivery') continue
+    if (!cartHasEligibleScope(offer, lines, subtotal)) continue
+    return offer
+  }
+  return null
 }
 
 export function calcCouponDiscount(coupon, subtotalAfterOffer) {
@@ -141,29 +230,96 @@ export async function validateCouponCode(code, subtotal = 0) {
   }
 }
 
+async function resolveShippingFee({
+  deliveryType,
+  shippingMethodId,
+  shippingMethods,
+  deliverySettings,
+  subtotal = 0,
+  deliveryAreaId = null,
+}) {
+  if (deliveryType === 'pickup') {
+    return { fee: 0, method: null, breakdown: null, area: null }
+  }
+  const methods = Array.isArray(shippingMethods) ? shippingMethods : []
+  let method = shippingMethodId
+    ? methods.find((m) => m.id === shippingMethodId)
+    : methods.find((m) => !/pickup/i.test(m.name)) || methods[0]
+  if (!method) {
+    method = methods[0] || null
+  }
+
+  let area = null
+  let base = method ? Number(method.price) || 0 : 0
+  if (deliveryAreaId) {
+    try {
+      area = await deliveryAreaService.getDeliveryArea(deliveryAreaId)
+      if (area && area.enabled !== false) {
+        base = Number(area.charge) || 0
+      }
+    } catch {
+      area = null
+    }
+  }
+
+  const breakdown = applyDeliveryChargeRules(base, deliverySettings, { subtotal })
+  return {
+    fee: roundMoney(breakdown.fee),
+    method,
+    breakdown,
+    area,
+  }
+}
+
+function buildAppliedOfferSummary(offer, productMap) {
+  if (!offer) return null
+  const base = {
+    id: offer.id,
+    title: offer.title,
+    type: offer.type,
+  }
+  if (offer.type === 'bogo') {
+    const buyProducts = (offer.buyProductIds || [])
+      .map((id) => productMap.get(id))
+      .filter(Boolean)
+      .map((p) => ({ id: p.id, name: p.name }))
+    const getProducts = (offer.getProductIds || [])
+      .map((id) => productMap.get(id))
+      .filter(Boolean)
+      .map((p) => ({ id: p.id, name: p.name }))
+    return { ...base, buyQty: offer.buyQty, getQty: offer.getQty, buyProducts, getProducts }
+  }
+  return base
+}
+
 /**
  * Build priced cart from client items.
- * item shapes: { productId } | { dealId } | { productId: 'deal:xxx' } plus qty, optional name/price fallback for admin.
  */
-export async function quoteCart({ items = [], couponCode = null, trustClientPrices = false } = {}) {
+export async function quoteCart({
+  items = [],
+  couponCode = null,
+  trustClientPrices = false,
+  deliveryType = 'delivery',
+  shippingMethodId = null,
+  deliveryAreaId = null,
+} = {}) {
   const rawItems = Array.isArray(items) ? items : []
   if (!rawItems.length) throw new ApiError(400, 'At least one item is required')
 
-  const [activeOffers, products, deals] = await Promise.all([
+  const [activeOffers, products, deals, shippingMethods, deliverySettings] = await Promise.all([
     catalog.findActiveOffers(),
     catalog.findAllProducts(),
     catalog.findAllDeals(),
+    catalog.findEnabledShippingMethods(),
+    getDeliveryChargeSettings(),
   ])
   const productMap = new Map(products.map((p) => [p.id, p]))
   const dealMap = new Map(deals.map((d) => [d.id, d]))
 
-  // Enrich freebie offers with product price
   for (const offer of activeOffers) {
     if (offer.type === 'freebie' && offer.freeProductId) {
       const p = productMap.get(offer.freeProductId)
-      offer._freeProductPrice = p
-        ? Number(p.discountedPrice ?? p.price ?? 0)
-        : 0
+      offer._freeProductPrice = p ? Number(p.discountedPrice ?? p.price ?? 0) : 0
     }
   }
 
@@ -180,9 +336,7 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
     if (dealId) {
       const deal = dealMap.get(dealId)
       if (!deal && !trustClientPrices) throw new ApiError(400, `Deal not found: ${dealId}`)
-      const basePrice = deal
-        ? Number(deal.price)
-        : Number(item.price) || 0
+      const basePrice = deal ? Number(deal.price) : Number(item.price) || 0
       const addonExtra = Array.isArray(item.selectedAddons)
         ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
         : Number(item.addonTotal) || 0
@@ -237,8 +391,6 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
   let couponDiscount = 0
   const code = couponCode ? String(couponCode).trim() : ''
   if (code) {
-    // Validate & apply against the full cart subtotal so 100% means free food,
-    // not "100% of whatever remains after auto offers".
     const validation = await validateCouponCode(code, subtotal)
     if (!validation.valid) {
       throw new ApiError(400, validation.message || 'Invalid coupon')
@@ -247,7 +399,6 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
     couponDiscount = calcCouponDiscount(appliedCoupon, subtotal)
   }
 
-  // Auto offers only when no coupon — intentional coupon should not be reduced by stacking.
   let offerDiscount = 0
   let appliedOffer = null
   if (!appliedCoupon) {
@@ -260,7 +411,6 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
   const coversFullSubtotal =
     Boolean(appliedCoupon) && couponDiscount >= Math.max(0, subtotal - 0.001)
 
-  // Allocate discounts proportionally for tax base, then compute tax per line
   const discountTotal = roundMoney(offerDiscount + couponDiscount)
   let allocated = 0
   let taxAmount = 0
@@ -276,7 +426,7 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
       }
     }
     const taxableBase = Math.max(0, roundMoney(line.lineTotal - share))
-    const { tax, gross } = computeLineTax(taxableBase, line.taxRate, line.taxMode)
+    const { tax } = computeLineTax(taxableBase, line.taxRate, line.taxMode)
     taxAmount = roundMoney(taxAmount + tax)
     if (line.taxMode === 'exclusive') {
       exclusiveExtra = roundMoney(exclusiveExtra + tax)
@@ -292,13 +442,45 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
     }
   })
 
-  // 100% (full) coupons: no exclusive tax on top either
   if (coversFullSubtotal) {
     exclusiveExtra = 0
-    taxAmount = roundMoney(taxAmount) // keep inclusive breakdown if any; nothing to add
+    taxAmount = roundMoney(taxAmount)
   }
 
-  const total = roundMoney(afterCoupon + exclusiveExtra)
+  const normalizedDelivery = deliveryType === 'pickup' ? 'pickup' : 'delivery'
+  const {
+    fee: baseShippingFee,
+    method: shippingMethod,
+    breakdown,
+    area: deliveryArea,
+  } = await resolveShippingFee({
+    deliveryType: normalizedDelivery,
+    shippingMethodId,
+    shippingMethods,
+    deliverySettings,
+    subtotal,
+    deliveryAreaId,
+  })
+
+  let shippingFee = baseShippingFee
+  let freeDeliveryApplied = Boolean(breakdown?.freeDeliveryApplied)
+  let freeDeliveryMessage = breakdown?.freeDeliveryReason || null
+  let freeDeliveryOffer = null
+
+  const fdOffer = pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
+  if (fdOffer && shippingFee > 0) {
+    shippingFee = 0
+    freeDeliveryApplied = true
+    freeDeliveryOffer = fdOffer
+    freeDeliveryMessage = `Free delivery — ${fdOffer.title}`
+  }
+
+  const itemTotal = roundMoney(afterCoupon + exclusiveExtra)
+  const total = coversFullSubtotal
+    ? roundMoney(shippingFee)
+    : roundMoney(itemTotal + shippingFee)
+
+  const displayOffer = appliedOffer || freeDeliveryOffer
 
   return {
     lines: pricedLines,
@@ -307,15 +489,47 @@ export async function quoteCart({ items = [], couponCode = null, trustClientPric
     couponDiscount,
     couponCode: appliedCoupon?.code || null,
     coversFullSubtotal,
-    /** Total tax (inclusive extracted + exclusive). For reporting. */
     taxAmount: coversFullSubtotal ? 0 : taxAmount,
-    /** Tax charged on top of listed prices (exclusive mode only). */
     taxExclusive: exclusiveExtra,
-    /** Tax already inside listed prices (inclusive mode). */
     taxInclusive: coversFullSubtotal ? 0 : roundMoney(taxAmount - exclusiveExtra),
-    total: coversFullSubtotal ? 0 : total,
-    appliedOffer: appliedOffer
-      ? { id: appliedOffer.id, title: appliedOffer.title, type: appliedOffer.type }
+    shippingFee,
+    shippingMethod: shippingMethod
+      ? {
+          id: shippingMethod.id,
+          name: shippingMethod.name,
+          price: shippingMethod.price,
+          effectivePrice: shippingFee,
+        }
+      : null,
+    deliveryArea: deliveryArea
+      ? {
+          id: deliveryArea.id,
+          name: deliveryArea.name,
+          charge: deliveryArea.charge,
+        }
+      : null,
+    shippingBreakdown: breakdown
+      ? {
+          base: breakdown.base,
+          fuelFixed: breakdown.fuelFixed,
+          fuelPercent: breakdown.fuelPercent,
+          fuelAmount: breakdown.fuelAmount,
+          fee: shippingFee,
+        }
+      : null,
+    deliveryChargeSettings: deliverySettings
+      ? {
+          fuelSurchargeFixed: deliverySettings.fuelSurchargeFixed,
+          fuelSurchargePercent: deliverySettings.fuelSurchargePercent,
+          freeDeliveryMinOrder: deliverySettings.freeDeliveryMinOrder,
+          enabled: deliverySettings.enabled,
+        }
+      : null,
+    freeDeliveryApplied,
+    freeDeliveryMessage,
+    total,
+    appliedOffer: displayOffer
+      ? buildAppliedOfferSummary(displayOffer, productMap)
       : null,
     appliedCoupon: appliedCoupon
       ? {

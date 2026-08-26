@@ -18,6 +18,10 @@ export type CreateOrderPayload = {
   status?: string;
   source?: string;
   couponCode?: string;
+  branchId?: string;
+  deliveryType?: string;
+  shippingMethodId?: string;
+  deliveryAreaId?: string;
 };
 
 export type OrderResponse = {
@@ -51,7 +55,46 @@ type CartItem = {
   includedItems?: string[];
   selectedAddons?: Array<{ id: string; name: string; price: number }>;
   specialInstructions?: string;
+  offerBundle?: {
+    offerId: string;
+    offerTitle: string;
+    lines: Array<{
+      productId: string;
+      name: string;
+      price: number;
+      qty: number;
+      role: "buy" | "get";
+    }>;
+  };
 };
+
+/** Expand offer/deal bundles into product lines for pricing & order create. */
+export function expandCartItemsForApi(items: CartItem[]): OrderItemPayload[] {
+  const out: OrderItemPayload[] = [];
+  for (const item of items) {
+    if (item.offerBundle?.lines?.length) {
+      const mult = Math.max(1, item.quantity || 1);
+      for (const line of item.offerBundle.lines) {
+        out.push({
+          productId: line.productId,
+          name: line.name,
+          qty: line.qty * mult,
+          price: line.price,
+          selectedAddons: [],
+        });
+      }
+      continue;
+    }
+    out.push({
+      productId: item.productId || item.id,
+      name: item.name,
+      qty: item.quantity,
+      price: item.price,
+      selectedAddons: item.selectedAddons || [],
+    });
+  }
+  return out;
+}
 
 export type WebsiteOrderData = {
   title: string;
@@ -64,6 +107,10 @@ export type WebsiteOrderData = {
   deliveryInstructions?: string;
   deliveryType: "delivery" | "pickup";
   branch?: string;
+  branchId?: string;
+  shippingMethodId?: string;
+  deliveryAreaId?: string;
+  deliveryAreaName?: string;
   paymentMethod: string;
   items: CartItem[];
   total: number;
@@ -84,6 +131,7 @@ export function buildOrderPayload(orderData: WebsiteOrderData): CreateOrderPaylo
     orderData.deliveryType === "pickup" && orderData.branch
       ? `Branch: ${orderData.branch}`
       : `Address: ${orderData.deliveryAddress}`,
+    orderData.deliveryAreaName ? `Delivery area: ${orderData.deliveryAreaName}` : null,
     orderData.nearestLandmark ? `Landmark: ${orderData.nearestLandmark}` : null,
     `Payment: ${orderData.paymentMethod}`,
     orderData.alternateMobile ? `Alternate phone: ${orderData.alternateMobile}` : null,
@@ -107,17 +155,15 @@ export function buildOrderPayload(orderData: WebsiteOrderData): CreateOrderPaylo
     customerName: `${orderData.title} ${orderData.fullName}`.trim(),
     customerEmail: orderData.emailAddress.trim(),
     customerPhone: orderData.mobileNumber.trim(),
-    items: orderData.items.map((item) => ({
-      productId: item.productId || item.id,
-      name: item.name,
-      qty: item.quantity,
-      price: item.price,
-      selectedAddons: item.selectedAddons || [],
-    })),
+    items: expandCartItemsForApi(orderData.items),
     notes: noteLines.join("\n"),
     status: "pending",
     source: "website",
     couponCode: orderData.couponCode?.trim() || undefined,
+    branchId: orderData.branchId || undefined,
+    deliveryType: orderData.deliveryType,
+    shippingMethodId: orderData.shippingMethodId || undefined,
+    deliveryAreaId: orderData.deliveryAreaId || undefined,
   };
 }
 
@@ -128,19 +174,39 @@ export type CheckoutQuote = {
   taxAmount: number;
   taxExclusive: number;
   taxInclusive: number;
+  shippingFee: number;
+  freeDeliveryApplied?: boolean;
+  freeDeliveryMessage?: string | null;
   total: number;
   couponCode?: string | null;
   coversFullSubtotal?: boolean;
-  appliedOffer?: { id: string; title: string; type?: string } | null;
+  appliedOffer?: {
+    id: string;
+    title: string;
+    type?: string;
+    buyQty?: number;
+    getQty?: number;
+    buyProducts?: Array<{ id: string; name: string }>;
+    getProducts?: Array<{ id: string; name: string }>;
+  } | null;
+  shippingMethod?: { id: string; name: string; price: number } | null;
 };
 
-export async function fetchCheckoutQuote(items: Array<{
-  productId?: string;
-  name: string;
-  qty: number;
-  price: number;
-  selectedAddons?: Array<{ id: string; name: string; price: number }>;
-}>, couponCode?: string | null): Promise<CheckoutQuote> {
+export async function fetchCheckoutQuote(
+  items: Array<{
+    productId?: string;
+    name: string;
+    qty: number;
+    price: number;
+    selectedAddons?: Array<{ id: string; name: string; price: number }>;
+  }>,
+  couponCode?: string | null,
+  options?: {
+    deliveryType?: string;
+    shippingMethodId?: string | null;
+    deliveryAreaId?: string | null;
+  },
+): Promise<CheckoutQuote> {
   const data = await parseResponse(
     await fetch(`${API_BASE}/public/checkout/quote`, {
       method: "POST",
@@ -148,7 +214,13 @@ export async function fetchCheckoutQuote(items: Array<{
         "Content-Type": "application/json",
         ...(API_KEY ? { "x-api-key": API_KEY } : {}),
       },
-      body: JSON.stringify({ items, couponCode: couponCode || null }),
+      body: JSON.stringify({
+        items,
+        couponCode: couponCode || null,
+        deliveryType: options?.deliveryType || "delivery",
+        shippingMethodId: options?.shippingMethodId || null,
+        deliveryAreaId: options?.deliveryAreaId || null,
+      }),
     }),
   );
   const quote = data.quote;
@@ -159,10 +231,14 @@ export async function fetchCheckoutQuote(items: Array<{
     taxAmount: Number(quote.taxAmount || 0),
     taxExclusive: Number(quote.taxExclusive || 0),
     taxInclusive: Number(quote.taxInclusive || 0),
+    shippingFee: Number(quote.shippingFee || 0),
+    freeDeliveryApplied: Boolean(quote.freeDeliveryApplied),
+    freeDeliveryMessage: quote.freeDeliveryMessage || null,
     total: Number(quote.total || 0),
     couponCode: quote.couponCode || null,
     coversFullSubtotal: Boolean(quote.coversFullSubtotal),
     appliedOffer: quote.appliedOffer || null,
+    shippingMethod: quote.shippingMethod || null,
   };
 }
 
@@ -207,6 +283,7 @@ export async function upsertAbandonedCart(payload: {
   deliveryType?: string;
   items: Array<{ productId?: string; name: string; qty: number; price: number }>;
   value?: number;
+  branchId?: string;
   details?: Record<string, unknown> | null;
 }) {
   const data = await parseResponse(
@@ -363,9 +440,11 @@ export async function fetchPublicOrder(orderId: string, phone?: string): Promise
 
 export function formatOrderId(id: string) {
   if (!id) return "";
-  const parts = id.split("_");
-  const short = parts.length > 1 ? parts[parts.length - 1] : id;
-  return `#${short.slice(0, 8)}`;
+  const raw = String(id).trim().replace(/^#/, "");
+  if (!raw.includes("_") && raw.length <= 12) return raw.toUpperCase();
+  const parts = raw.split("_");
+  const short = parts.length > 1 ? parts[parts.length - 1] : raw;
+  return short.slice(0, 12).toUpperCase();
 }
 
 export type MenuAddon = {
@@ -448,28 +527,33 @@ export function resolveMediaUrl(path?: string | null) {
 
 export function toDisplayProduct(product: MenuProduct): DisplayProduct {
   const src = resolveMediaUrl(product.image);
+  const price = Number(product.price ?? 0);
+  const rawDiscount = product.discountedPrice != null ? Number(product.discountedPrice) : undefined;
+  const hasValidDiscount = rawDiscount !== undefined && rawDiscount > 0 && rawDiscount < price;
+  const discountedPrice = hasValidDiscount ? rawDiscount : undefined;
+
   return {
     id: product.id,
     name: product.name,
     desc: product.description || "",
-    price: Number(product.price ?? 0),
+    price,
     currency: "Rs ",
     rating: Number(product.rating ?? 4.5),
-    tag: product.tag || undefined,
+    tag: product.tag || (hasValidDiscount ? "OFFER" : undefined),
     src,
-    discountedPrice:
-      product.discountedPrice != null ? Number(product.discountedPrice) : undefined,
+    discountedPrice,
     addons: product.addons || [],
   };
 }
 
-export async function fetchPublicMenu(): Promise<{
+export async function fetchPublicMenu(branchId?: string | null): Promise<{
   categories: MenuCategory[];
   products: MenuProduct[];
   addons: MenuAddon[];
   drinks: MenuDrink[];
 }> {
-  const data = await parseResponse(await fetch(`${API_BASE}/public/menu`));
+  const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+  const data = await parseResponse(await fetch(`${API_BASE}/public/menu${query}`));
   return {
     categories: data.categories || [],
     products: data.products || [],
@@ -519,8 +603,9 @@ export type PublicDeal = {
   }>;
 };
 
-export async function fetchPublicDeals(): Promise<PublicDeal[]> {
-  const data = await parseResponse(await fetch(`${API_BASE}/public/deals`));
+export async function fetchPublicDeals(branchId?: string | null): Promise<PublicDeal[]> {
+  const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+  const data = await parseResponse(await fetch(`${API_BASE}/public/deals${query}`));
   return data.deals || [];
 }
 
@@ -529,6 +614,7 @@ export type PublicOffer = {
   title: string;
   description?: string;
   type?: string;
+  conditions?: string;
   discountValue?: number;
   minOrder?: number;
   buyQty?: number;
@@ -536,18 +622,97 @@ export type PublicOffer = {
   applyScope?: "all" | "category" | "products";
   categoryId?: string | null;
   productIds?: string[];
+  buyProductIds?: string[];
+  getProductIds?: string[];
   freeProductId?: string | null;
   badgeText?: string;
   active?: boolean;
   startDate?: string | null;
   endDate?: string | null;
   products?: MenuProduct[];
+  buyProducts?: MenuProduct[];
+  getProducts?: MenuProduct[];
   drinks?: MenuDrink[];
 };
 
-export async function fetchPublicOffers(): Promise<PublicOffer[]> {
-  const data = await parseResponse(await fetch(`${API_BASE}/public/offers`));
+export type PublicBranch = {
+  id: string;
+  name: string;
+  code: string;
+  city?: string;
+  address?: string;
+  phone?: string;
+  hours?: string;
+  isPrimary?: boolean;
+  status?: string;
+};
+
+export type PublicShippingMethod = {
+  id: string;
+  name: string;
+  description?: string;
+  price: number;
+  estimatedTime?: string;
+};
+
+export async function fetchPublicBranches(): Promise<PublicBranch[]> {
+  const data = await parseResponse(await fetch(`${API_BASE}/public/branches`));
+  return data.branches || [];
+}
+
+export type PublicDeliveryArea = {
+  id: string;
+  name: string;
+  charge: number;
+  sortOrder?: number;
+};
+
+export async function fetchPublicDeliveryAreas(
+  branchId?: string | null,
+): Promise<PublicDeliveryArea[]> {
+  if (!branchId) return [];
+  const query = `?branchId=${encodeURIComponent(branchId)}`;
+  const data = await parseResponse(await fetch(`${API_BASE}/public/delivery-areas${query}`));
+  return data.areas || [];
+}
+
+export async function fetchPublicShippingMethods(): Promise<PublicShippingMethod[]> {
+  const data = await parseResponse(await fetch(`${API_BASE}/public/shipping-methods`));
+  return data.shippingMethods || [];
+}
+
+export async function fetchPublicOffers(branchId?: string | null): Promise<PublicOffer[]> {
+  const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+  const data = await parseResponse(await fetch(`${API_BASE}/public/offers${query}`));
   return data.offers || [];
+}
+
+export type PublicWebsiteReview = {
+  id: string;
+  customerName: string;
+  overallRating: number;
+  comment: string;
+  createdAt?: string;
+  branchId?: string | null;
+};
+
+export type PublicReviewStats = {
+  reviewCount: number;
+  avgRating: number | null;
+};
+
+export async function fetchPublicReviews(
+  branchId?: string | null,
+  limit = 12
+): Promise<{ reviews: PublicWebsiteReview[]; stats: PublicReviewStats }> {
+  const params = new URLSearchParams();
+  if (branchId) params.set("branchId", branchId);
+  params.set("limit", String(limit));
+  const data = await parseResponse(await fetch(`${API_BASE}/public/reviews?${params}`));
+  return {
+    reviews: data.reviews || [],
+    stats: data.stats || { reviewCount: 0, avgRating: null },
+  };
 }
 
 export type PublicPaymentGateway = {

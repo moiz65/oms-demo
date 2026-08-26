@@ -14,8 +14,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useAppSelector } from '@/store/hooks'
-import { selectAuth } from '@/store/selectors'
+import { selectAuth, selectSelectedBranchId } from '@/store/selectors'
 import { formatRelative } from '@/lib/formatters'
+import { apiBranchParams } from '@/lib/branches'
 import {
   deleteOrderReviewRequest,
   fetchOrderReviews,
@@ -41,6 +42,7 @@ function Stars({ rating }) {
 
 export default function ReviewsPage() {
   const { token } = useAppSelector(selectAuth)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -51,14 +53,14 @@ export default function ReviewsPage() {
     if (!token) return
     setLoading(true)
     try {
-      const data = await fetchOrderReviews(token)
+      const data = await fetchOrderReviews(token, apiBranchParams(selectedBranchId))
       setReviews(data || [])
     } catch (err) {
       toast.error(err.message || 'Failed to load reviews')
     } finally {
       setLoading(false)
     }
-  }, [token])
+  }, [token, selectedBranchId])
 
   useEffect(() => {
     load()

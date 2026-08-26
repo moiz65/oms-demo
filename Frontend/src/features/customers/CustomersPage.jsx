@@ -29,9 +29,12 @@ import {
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCustomer, deleteCustomer, setCustomers } from '@/store/slices/customersSlice'
-import { selectAuth, selectCustomers, selectOrders } from '@/store/selectors'
+import { deleteDemoCustomer } from '@/store/slices/branchesSlice'
+import { selectAuth, selectCustomers, selectIsAllBranches, selectOrders, selectSelectedBranchId, selectWriteBranchId } from '@/store/selectors'
 import { formatCurrency, formatDate } from '@/lib/formatters'
+import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { createCustomer, deleteCustomerRequest, fetchCustomers } from '@/lib/api'
+import { BranchBadge } from '@/components/shared/BranchBadge'
 
 const emptyForm = { name: '', email: '', phone: '' }
 
@@ -56,6 +59,9 @@ export default function CustomersPage() {
   const customers = useAppSelector(selectCustomers)
   const orders = useAppSelector(selectOrders)
   const { token } = useAppSelector(selectAuth)
+  const allMode = useAppSelector(selectIsAllBranches)
+  const writeBranchId = useAppSelector(selectWriteBranchId)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const [selected, setSelected] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [open, setOpen] = useState(false)
@@ -126,7 +132,7 @@ export default function CustomersPage() {
     : []
 
   const refreshCustomers = async () => {
-    const data = await fetchCustomers(token)
+    const data = await fetchCustomers(token, apiBranchParams(selectedBranchId))
     dispatch(setCustomers(data))
   }
 
@@ -142,6 +148,7 @@ export default function CustomersPage() {
         name: form.name.trim(),
         email: form.email.trim(),
         phone: form.phone.trim(),
+        branchId: writeBranchId,
       })
       dispatch(addCustomer(customer))
       await refreshCustomers()
@@ -155,7 +162,13 @@ export default function CustomersPage() {
   }
 
   const handleDelete = async () => {
+    const target = customers.find((c) => c.id === deleteId)
     try {
+      if (target && isDemoRecord(target)) {
+        dispatch(deleteDemoCustomer(deleteId))
+        toast.success('Demo customer deleted')
+        return
+      }
       await deleteCustomerRequest(token, deleteId)
       dispatch(deleteCustomer(deleteId))
       toast.success('Customer deleted')
@@ -168,6 +181,9 @@ export default function CustomersPage() {
 
   const columns = [
     { header: 'Name', key: 'name' },
+    ...(allMode
+      ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
+      : []),
     { header: 'Email', key: 'email' },
     { header: 'Phone', key: 'phone' },
     { header: 'Orders', key: 'totalOrders' },

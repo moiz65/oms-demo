@@ -8,6 +8,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { FormDialog } from '@/components/shared/FormDialog'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addBrand, updateBrand, deleteBrand } from '@/store/slices/brandsSlice'
 import { selectAuth } from '@/store/selectors'
@@ -17,12 +23,13 @@ import {
   deleteBrandRequest,
 } from '@/lib/api'
 
-const emptyForm = { name: '', logo: '🏷️' }
+const emptyForm = { name: '', logo: '🏷️', branchScope: 'all' }
 
 export default function BrandsPage() {
   const dispatch = useAppDispatch()
   const brands = useAppSelector((s) => s.brands.items)
   const { token } = useAppSelector(selectAuth)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -42,13 +49,17 @@ export default function BrandsPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, branchScope: defaultBranchScope })
     setOpen(true)
   }
 
   const openEdit = (b) => {
     setEditing(b)
-    setForm({ name: b.name, logo: b.logo || '' })
+    setForm({
+      name: b.name,
+      logo: b.logo || '',
+      branchScope: branchScopeFromRecord(b.branchId),
+    })
     setOpen(true)
   }
 
@@ -59,7 +70,11 @@ export default function BrandsPage() {
     }
     if (!token) return
     setSaving(true)
-    const payload = { name: form.name.trim(), logo: form.logo || '' }
+    const payload = {
+      name: form.name.trim(),
+      logo: form.logo || '',
+      branchId: branchScopeToApi(form.branchScope),
+    }
     try {
       if (editing) {
         const brand = await updateBrandRequest(token, editing.id, payload)
@@ -134,6 +149,10 @@ export default function BrandsPage() {
           </>
         }
       >
+        <BranchScopeField
+          value={form.branchScope}
+          onChange={(v) => setForm({ ...form, branchScope: v })}
+        />
         <div className="grid gap-2">
           <Label>Name</Label>
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

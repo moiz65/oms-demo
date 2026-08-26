@@ -1,5 +1,6 @@
 import pool from '../config/database.js'
 import { sanitizeUser } from '../utils/response.js'
+import { findUserBranchIds } from './catalog.model.js'
 
 export async function findUserByEmail(email) {
   const [rows] = await pool.query(
@@ -24,6 +25,10 @@ export async function updateLastLogin(userId) {
   )
 }
 
-export function toPublicUser(user) {
-  return sanitizeUser(user)
+export function toPublicUser(user, rbac = null) {
+  return sanitizeUser(user, rbac, { branchIds: user?.branchIds || [] })
+}
+
+export async function loadUserBranchIds(userId) {
+  return findUserBranchIds(userId)
 }

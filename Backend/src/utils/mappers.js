@@ -12,6 +12,7 @@ export function mapCustomer(row) {
     totalOrders: row.total_orders,
     spent: toNumber(row.spent),
     joinedAt: row.joined_at,
+    branchId: row.branch_id ?? null,
   }
 }
 
@@ -40,6 +41,9 @@ export function mapOrder(row, items = []) {
     couponCode: row.coupon_code ?? null,
     taxAmount: toNumber(row.tax_amount),
     total: toNumber(row.total),
+    branchId: row.branch_id ?? null,
+    deliveryType: row.delivery_type ?? null,
+    shippingFee: toNumber(row.shipping_fee),
     status: row.status,
     notes: row.notes,
     rejectionReason: row.rejection_reason,

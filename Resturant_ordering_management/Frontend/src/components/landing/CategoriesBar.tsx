@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMenuStore } from "@/store/MenuStore";
 
-export function Categories() {
+export function Categories({ sticky = false }: { sticky?: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(true);
@@ -18,18 +18,20 @@ export function Categories() {
   }, [loadMenu]);
 
   const chips = [
-    { id: "all", name: "All", slug: null as string | null, count: products.length },
+    { id: "all", name: "All Menu", slug: null as string | null, count: products.length, target: "menu-products" },
+    { id: "deals-nav", name: "Deals", slug: "__deals__" as string | null, count: 0, target: "deals" },
     ...categories.map((c) => ({
       id: c.id,
       name: c.name,
       slug: c.slug,
       count: products.filter((p) => p.categoryId === c.id || p.categorySlug === c.slug).length,
+      target: "menu-products",
     })),
   ];
 
   const scroll = (direction: "left" | "right") => {
     if (scrollRef.current) {
-      const scrollAmount = 200;
+      const scrollAmount = 250;
       const newScrollLeft =
         scrollRef.current.scrollLeft + (direction === "left" ? -scrollAmount : scrollAmount);
       scrollRef.current.scrollTo({ left: newScrollLeft, behavior: "smooth" });
@@ -47,61 +49,74 @@ export function Categories() {
   if (chips.length <= 1) return null;
 
   return (
-    <div className="relative">
-      {showLeft && (
-        <button
-          onClick={() => scroll("left")}
-          className="absolute left-0 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-card border border-border shadow-elegant flex items-center justify-center hover:bg-primary hover:text-primary-foreground transition-all duration-300 -translate-x-3"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-      )}
+    <div
+      className={`w-full bg-gradient-primary shadow-md border-y border-primary/40 ${
+        sticky ? "sticky top-16 z-40" : ""
+      }`}
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative py-2.5 flex items-center">
+        {showLeft && (
+          <button
+            onClick={() => scroll("left")}
+            aria-label="Scroll Left"
+            className="absolute left-2 z-10 h-7 w-7 rounded-full bg-white/90 text-primary shadow-md flex items-center justify-center hover:bg-white transition-all cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        )}
 
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="flex gap-2 overflow-x-auto scrollbar-hide py-2"
-        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-      >
-        {chips.map((category) => {
-          const isActive =
-            category.slug == null
-              ? activeCategorySlug == null
-              : activeCategorySlug === category.slug;
-          return (
-            <motion.button
-              key={category.id}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setActiveCategorySlug(category.slug)}
-              className={`shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 whitespace-nowrap
-                ${
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="flex items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-6"
+          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        >
+          {chips.map((category) => {
+            const isActive =
+              category.slug === "__deals__"
+                ? false
+                : category.slug == null
+                  ? activeCategorySlug == null
+                  : activeCategorySlug === category.slug;
+            return (
+              <motion.button
+                key={category.id}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  if (category.slug === "__deals__") {
+                    const dealsEl = document.getElementById("deals");
+                    if (dealsEl) dealsEl.scrollIntoView({ behavior: "smooth" });
+                    return;
+                  }
+                  setActiveCategorySlug(category.slug);
+                  const element = document.getElementById(category.target || "menu-products");
+                  if (element) {
+                    element.scrollIntoView({ behavior: "smooth" });
+                  }
+                }}
+                className={`shrink-0 px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-200 whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? "bg-gradient-primary text-primary-foreground shadow-glow"
-                    : "bg-card border border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
-                }`}
-            >
-              {category.name}
-              <span
-                className={`ml-1.5 text-xs ${
-                  isActive ? "text-primary-foreground/70" : "text-muted-foreground/60"
+                    ? "bg-white text-primary shadow-lg ring-2 ring-white/50"
+                    : "bg-white/10 text-white hover:bg-white/20 hover:text-white"
                 }`}
               >
-                ({category.count})
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
+                {category.name}
+              </motion.button>
+            );
+          })}
+        </div>
 
-      {showRight && (
-        <button
-          onClick={() => scroll("right")}
-          className="absolute right-0 top-1/2 -translate-y-1/2 z-10 h-8 w-8 rounded-full bg-card border border-border shadow-elegant flex items-center justify-center hover:bg-primary hover:text-primary-foreground transition-all duration-300 translate-x-3"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      )}
+        {showRight && (
+          <button
+            onClick={() => scroll("right")}
+            aria-label="Scroll Right"
+            className="absolute right-2 z-10 h-7 w-7 rounded-full bg-white/90 text-primary shadow-md flex items-center justify-center hover:bg-white transition-all cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
       <style>{`
         .scrollbar-hide::-webkit-scrollbar {

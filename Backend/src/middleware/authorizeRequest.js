@@ -1,6 +1,7 @@
 import config from '../config/index.js'
 import { verifyAccessToken } from '../utils/jwt.js'
 import { findUserById } from '../models/user.model.js'
+import { resolveUserPermissions } from '../services/rbac.service.js'
 import { ApiError } from '../utils/response.js'
 
 export async function authorizeRequest(req, _res, next) {
@@ -29,7 +30,16 @@ export async function authorizeRequest(req, _res, next) {
       throw new ApiError(401, 'Invalid or inactive user')
     }
 
-    req.user = { id: user.id, email: user.email, role: user.role }
+    const rbac = await resolveUserPermissions(user)
+
+    req.user = {
+      id: user.id,
+      email: user.email,
+      role: rbac.roleSlug || user.role,
+      roleId: rbac.roleId,
+      roleName: rbac.roleName,
+      permissions: rbac.permissions,
+    }
     req.authType = 'jwt'
     next()
   } catch (err) {

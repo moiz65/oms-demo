@@ -15,24 +15,38 @@ import { addUser, updateUser, deleteUser } from '@/store/slices/settingsSlice'
 import { resetDemoData } from '@/store/index'
 import { selectAuth } from '@/store/selectors'
 import { formatDateTime } from '@/lib/formatters'
+import { usePermission } from '@/hooks/usePermission'
 import {
   createAdminUserRequest,
   updateAdminUserRequest,
   deleteAdminUserRequest,
+  fetchRoles,
 } from '@/lib/api'
+import { useEffect } from 'react'
 
-const emptyForm = { name: '', email: '', password: '', role: 'staff', status: 'active' }
+const emptyForm = { name: '', email: '', password: '', roleId: '', status: 'active' }
 
 export default function UsersPage() {
   const dispatch = useAppDispatch()
   const users = useAppSelector((s) => s.settings.users)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('users')
+
+  const [roles, setRoles] = useState([])
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [resetOpen, setResetOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!token) return
+    fetchRoles(token)
+      .then(setRoles)
+      .catch(() => setRoles([]))
+  }, [token])
 
   const resetAndClose = () => {
     setOpen(false)
@@ -47,7 +61,7 @@ export default function UsersPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, roleId: roles[0]?.id || '' })
     setOpen(true)
   }
 
@@ -57,11 +71,13 @@ export default function UsersPage() {
       name: u.name,
       email: u.email,
       password: '',
-      role: u.role,
+      roleId: u.roleId || roles.find((r) => r.slug === u.role)?.id || '',
       status: u.status,
     })
     setOpen(true)
   }
+
+  const roleName = (u) => u.roleName || roles.find((r) => r.id === u.roleId)?.name || u.role
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.email.trim()) {
@@ -72,6 +88,10 @@ export default function UsersPage() {
       toast.error('Password is required for new users')
       return
     }
+    if (!form.roleId) {
+      toast.error('Select a role')
+      return
+    }
     if (!token) return
     setSaving(true)
     try {
@@ -79,7 +99,7 @@ export default function UsersPage() {
         const payload = {
           name: form.name.trim(),
           email: form.email.trim(),
-          role: form.role,
+          roleId: form.roleId,
           status: form.status,
         }
         if (form.password.trim()) payload.password = form.password.trim()
@@ -91,7 +111,7 @@ export default function UsersPage() {
           name: form.name.trim(),
           email: form.email.trim(),
           password: form.password.trim(),
-          role: form.role,
+          roleId: form.roleId,
           status: form.status,
         })
         dispatch(addUser(user))
@@ -121,38 +141,41 @@ export default function UsersPage() {
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Email', key: 'email' },
-    { header: 'Role', render: (r) => <StatusBadge status={r.role} /> },
+    { header: 'Role', render: (r) => <span className="text-sm">{roleName(r)}</span> },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     { header: 'Last Login', render: (r) => formatDateTime(r.lastLogin) },
     {
       header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
+      render: (r) =>
+        canEdit ? (
+          <div className="flex gap-1">
+            <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(r)}>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button type="button" variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        ) : null,
     },
   ]
 
   return (
     <div>
       <PageHeader
-        title="Users & Roles"
-        description="Manage admin users and permissions"
+        title="Users"
+        description="Manage admin users. Assign a role to control which modules each user can access."
         action={
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => setResetOpen(true)}>
-              <RotateCcw className="mr-2 h-4 w-4" /> Reset Demo Data
-            </Button>
-            <Button type="button" onClick={openCreate}>
-              Add User
-            </Button>
-          </div>
+          canEdit ? (
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setResetOpen(true)}>
+                <RotateCcw className="mr-2 h-4 w-4" /> Reset Demo Data
+              </Button>
+              <Button type="button" onClick={openCreate}>
+                Add User
+              </Button>
+            </div>
+          ) : null
         }
       />
       <DataTable data={users} columns={columns} searchKey="name" />
@@ -166,7 +189,7 @@ export default function UsersPage() {
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>
+            <Button type="button" onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </>
@@ -196,14 +219,14 @@ export default function UsersPage() {
         <div className="grid grid-cols-2 gap-4">
           <div className="grid gap-2">
             <Label>Role</Label>
-            <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+            <Select value={form.roleId} onValueChange={(v) => setForm({ ...form, roleId: v })}>
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue placeholder="Select role" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="manager">Manager</SelectItem>
-                <SelectItem value="staff">Staff</SelectItem>
+                {roles.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

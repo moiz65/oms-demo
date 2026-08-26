@@ -74,8 +74,10 @@ export async function updateOrderStatusRequest(token, id, status, rejectionReaso
   return data.order
 }
 
-export async function fetchCustomers(token) {
-  const data = await apiRequest('/customers', { token })
+export async function fetchCustomers(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/customers?${query}` : '/customers'
+  const data = await apiRequest(path, { token })
   return data.customers
 }
 
@@ -110,8 +112,10 @@ export async function updateTrackingSettings(token, payload) {
 }
 
 // Catalog
-export async function fetchCatalogProducts(token) {
-  const data = await apiRequest('/catalog/products', { token })
+export async function fetchCatalogProducts(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/products?${query}` : '/catalog/products'
+  const data = await apiRequest(path, { token })
   return data.products
 }
 
@@ -129,8 +133,10 @@ export async function deleteProductRequest(token, id) {
   return apiRequest(`/catalog/products/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogCategories(token) {
-  const data = await apiRequest('/catalog/categories', { token })
+export async function fetchCatalogCategories(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/categories?${query}` : '/catalog/categories'
+  const data = await apiRequest(path, { token })
   return data.categories
 }
 
@@ -148,8 +154,10 @@ export async function deleteCategoryRequest(token, id) {
   return apiRequest(`/catalog/categories/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogBrands(token) {
-  const data = await apiRequest('/catalog/brands', { token })
+export async function fetchCatalogBrands(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/brands?${query}` : '/catalog/brands'
+  const data = await apiRequest(path, { token })
   return data.brands
 }
 
@@ -167,8 +175,10 @@ export async function deleteBrandRequest(token, id) {
   return apiRequest(`/catalog/brands/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogAddons(token) {
-  const data = await apiRequest('/catalog/addons', { token })
+export async function fetchCatalogAddons(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/addons?${query}` : '/catalog/addons'
+  const data = await apiRequest(path, { token })
   return data.addons
 }
 
@@ -186,8 +196,10 @@ export async function deleteAddonRequest(token, id) {
   return apiRequest(`/catalog/addons/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogDrinks(token) {
-  const data = await apiRequest('/catalog/drinks', { token })
+export async function fetchCatalogDrinks(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/drinks?${query}` : '/catalog/drinks'
+  const data = await apiRequest(path, { token })
   return data.drinks
 }
 
@@ -205,8 +217,10 @@ export async function deleteDrinkRequest(token, id) {
   return apiRequest(`/catalog/drinks/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogCoupons(token) {
-  const data = await apiRequest('/catalog/coupons', { token })
+export async function fetchCatalogCoupons(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/coupons?${query}` : '/catalog/coupons'
+  const data = await apiRequest(path, { token })
   return data.coupons
 }
 
@@ -224,8 +238,10 @@ export async function deleteCouponRequest(token, id) {
   return apiRequest(`/catalog/coupons/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogDiscounts(token) {
-  const data = await apiRequest('/catalog/discounts', { token })
+export async function fetchCatalogDiscounts(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/discounts?${query}` : '/catalog/discounts'
+  const data = await apiRequest(path, { token })
   return data.discounts
 }
 
@@ -243,8 +259,10 @@ export async function deleteDiscountRequest(token, id) {
   return apiRequest(`/catalog/discounts/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogOffers(token) {
-  const data = await apiRequest('/catalog/offers', { token })
+export async function fetchCatalogOffers(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/offers?${query}` : '/catalog/offers'
+  const data = await apiRequest(path, { token })
   return data.offers
 }
 
@@ -262,8 +280,10 @@ export async function deleteOfferRequest(token, id) {
   return apiRequest(`/catalog/offers/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogDeals(token) {
-  const data = await apiRequest('/catalog/deals', { token })
+export async function fetchCatalogDeals(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/deals?${query}` : '/catalog/deals'
+  const data = await apiRequest(path, { token })
   return data.deals
 }
 
@@ -281,8 +301,10 @@ export async function deleteDealRequest(token, id) {
   return apiRequest(`/catalog/deals/${id}`, { method: 'DELETE', token })
 }
 
-export async function fetchCatalogCarts(token) {
-  const data = await apiRequest('/catalog/carts', { token })
+export async function fetchCatalogCarts(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/carts?${query}` : '/catalog/carts'
+  const data = await apiRequest(path, { token })
   return data.carts
 }
 
@@ -331,8 +353,10 @@ export function resolveMediaUrl(path) {
   return path.startsWith('/') ? path : `/${path}`
 }
 
-export async function fetchOrderReviews(token) {
-  const data = await apiRequest('/reviews', { token })
+export async function fetchOrderReviews(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/reviews?${query}` : '/reviews'
+  const data = await apiRequest(path, { token })
   return data.reviews
 }
 
@@ -401,6 +425,15 @@ export async function fetchShippingMethods(token) {
   return data.shippingMethods
 }
 
+export async function createShippingMethodRequest(token, payload) {
+  const data = await apiRequest('/catalog/shipping-methods', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+  return data.shippingMethod
+}
+
 export async function updateShippingMethodRequest(token, id, payload) {
   const data = await apiRequest(`/catalog/shipping-methods/${id}`, {
     method: 'PATCH',
@@ -408,6 +441,78 @@ export async function updateShippingMethodRequest(token, id, payload) {
     body: payload,
   })
   return data.shippingMethod
+}
+
+export async function deleteShippingMethodRequest(token, id) {
+  return apiRequest(`/catalog/shipping-methods/${id}`, {
+    method: 'DELETE',
+    token,
+  })
+}
+
+export async function fetchDeliveryChargeSettings(token) {
+  const data = await apiRequest('/settings/delivery-charges', { token })
+  return data.settings
+}
+
+export async function updateDeliveryChargeSettingsRequest(token, payload) {
+  const data = await apiRequest('/settings/delivery-charges', {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.settings
+}
+
+export async function fetchDeliveryAreas(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/settings/delivery-areas?${query}` : '/settings/delivery-areas'
+  const data = await apiRequest(path, { token })
+  return data.areas || []
+}
+
+export async function createDeliveryAreaRequest(token, payload) {
+  const data = await apiRequest('/settings/delivery-areas', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+  return data.area
+}
+
+export async function updateDeliveryAreaRequest(token, id, payload) {
+  const data = await apiRequest(`/settings/delivery-areas/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.area
+}
+
+export async function deleteDeliveryAreaRequest(token, id) {
+  return apiRequest(`/settings/delivery-areas/${id}`, {
+    method: 'DELETE',
+    token,
+  })
+}
+
+export async function fetchBranches(token) {
+  const data = await apiRequest('/catalog/branches', { token })
+  return data.branches
+}
+
+export async function createBranchRequest(token, payload) {
+  const data = await apiRequest('/catalog/branches', { method: 'POST', token, body: payload })
+  return data.branch
+}
+
+export async function updateBranchRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/branches/${id}`, { method: 'PATCH', token, body: payload })
+  return data.branch
+}
+
+export async function deleteBranchRequest(token, id) {
+  return apiRequest(`/catalog/branches/${id}`, { method: 'DELETE', token })
 }
 
 export async function fetchAdminUsers(token) {
@@ -427,6 +532,30 @@ export async function updateAdminUserRequest(token, id, payload) {
 
 export async function deleteAdminUserRequest(token, id) {
   return apiRequest(`/catalog/users/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchPermissions(token) {
+  const data = await apiRequest('/catalog/permissions', { token })
+  return data.permissions
+}
+
+export async function fetchRoles(token) {
+  const data = await apiRequest('/catalog/roles', { token })
+  return data.roles
+}
+
+export async function createRoleRequest(token, payload) {
+  const data = await apiRequest('/catalog/roles', { method: 'POST', token, body: payload })
+  return data.role
+}
+
+export async function updateRoleRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/roles/${id}`, { method: 'PATCH', token, body: payload })
+  return data.role
+}
+
+export async function deleteRoleRequest(token, id) {
+  return apiRequest(`/catalog/roles/${id}`, { method: 'DELETE', token })
 }
 
 export async function fetchTaxCodes(token) {

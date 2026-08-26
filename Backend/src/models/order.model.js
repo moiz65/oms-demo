@@ -40,21 +40,33 @@ function buildStatusFilter(status, group) {
 
 export async function findAllOrders(filters = {}) {
   const { clause, params } = buildStatusFilter(filters.status, filters.group)
-  const [rows] = await pool.query(
-    `SELECT * FROM orders WHERE ${clause} ORDER BY created_at DESC`,
-    params
-  )
+  let sql = `SELECT * FROM orders WHERE ${clause}`
+  const queryParams = { ...params }
+  if (filters.branchId) {
+    sql += ' AND branch_id = :branchId'
+    queryParams.branchId = filters.branchId
+  }
+  sql += ' ORDER BY created_at DESC'
+  const [rows] = await pool.query(sql, queryParams)
   return attachItems(rows)
 }
 
 export async function findOrderById(id) {
+  const key = String(id || '')
+    .trim()
+    .replace(/^#/, '')
+  if (!key) return null
   const [rows] = await pool.query(
-    'SELECT * FROM orders WHERE id = :id LIMIT 1',
-    { id }
+    `SELECT * FROM orders
+     WHERE id = :id
+        OR UPPER(id) = UPPER(:id)
+        OR UPPER(id) LIKE CONCAT('%_', UPPER(:id))
+     LIMIT 1`,
+    { id: key }
   )
   if (!rows[0]) return null
-  const itemsMap = await findOrderItems([id])
-  return mapOrder(rows[0], itemsMap.get(id) ?? [])
+  const itemsMap = await findOrderItems([rows[0].id])
+  return mapOrder(rows[0], itemsMap.get(rows[0].id) ?? [])
 }
 
 export async function insertOrder(connection, order, items) {
@@ -62,11 +74,11 @@ export async function insertOrder(connection, order, items) {
     `INSERT INTO orders (
       id, customer_id, customer_name, customer_email, customer_phone,
       status, subtotal, offer_discount, coupon_discount, coupon_code, tax_amount, total,
-      notes, source, created_at
+      notes, source, branch_id, delivery_type, shipping_fee, created_at
     ) VALUES (
       :id, :customerId, :customerName, :customerEmail, :customerPhone,
       :status, :subtotal, :offerDiscount, :couponDiscount, :couponCode, :taxAmount, :total,
-      :notes, :source, :createdAt
+      :notes, :source, :branchId, :deliveryType, :shippingFee, :createdAt
     )`,
     order
   )

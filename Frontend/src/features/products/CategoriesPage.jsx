@@ -9,9 +9,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { FormDialog } from '@/components/shared/FormDialog'
+import {
+  BranchScopeField,
+  branchScopeFromRecord,
+  branchScopeToApi,
+  useDefaultBranchScope,
+} from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCategory, updateCategory, deleteCategory } from '@/store/slices/categoriesSlice'
-import { selectAuth } from '@/store/selectors'
+import { selectAuth, selectBranchCategories } from '@/store/selectors'
 import {
   createCategoryRequest,
   updateCategoryRequest,
@@ -20,12 +26,13 @@ import {
   resolveMediaUrl,
 } from '@/lib/api'
 
-const emptyForm = { name: '', slug: '', image: '', sortOrder: '0', isVisible: true }
+const emptyForm = { name: '', slug: '', image: '', sortOrder: '0', isVisible: true, branchScope: 'all' }
 
 export default function CategoriesPage() {
   const dispatch = useAppDispatch()
-  const categories = useAppSelector((s) => s.categories.items)
+  const categories = useAppSelector(selectBranchCategories)
   const { token } = useAppSelector(selectAuth)
+  const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -46,7 +53,7 @@ export default function CategoriesPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm, branchScope: defaultBranchScope })
     setOpen(true)
   }
 
@@ -58,6 +65,7 @@ export default function CategoriesPage() {
       image: cat.image || '',
       sortOrder: String(cat.sortOrder ?? 0),
       isVisible: cat.isVisible !== false,
+      branchScope: branchScopeFromRecord(cat.branchId),
     })
     setOpen(true)
   }
@@ -90,6 +98,7 @@ export default function CategoriesPage() {
       image: form.image,
       sortOrder: parseInt(form.sortOrder, 10) || 0,
       isVisible: form.isVisible,
+      branchId: branchScopeToApi(form.branchScope),
     }
     try {
       if (editing) {
@@ -166,6 +175,10 @@ export default function CategoriesPage() {
           </>
         }
       >
+        <BranchScopeField
+          value={form.branchScope}
+          onChange={(v) => setForm({ ...form, branchScope: v })}
+        />
         <div className="grid gap-2">
           <Label>Image</Label>
           <div className="flex items-center gap-3">

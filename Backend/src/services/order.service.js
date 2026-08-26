@@ -17,13 +17,30 @@ import {
 } from '../models/customer.model.js'
 import * as catalog from '../models/catalog.model.js'
 import { quoteCart } from './pricing.service.js'
+import { newOrderTrackId } from '../utils/ids.js'
 
 const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
+
+async function allocateOrderId(preferred) {
+  if (preferred?.trim()) {
+    const id = preferred.trim()
+    const existing = await findOrderById(id)
+    if (existing) throw new ApiError(409, 'Order id already exists')
+    return id
+  }
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const id = newOrderTrackId(6)
+    const existing = await findOrderById(id)
+    if (!existing) return id
+  }
+  return newOrderTrackId(8)
+}
 
 export async function listOrders(query = {}) {
   return findAllOrders({
     status: query.status,
     group: query.group,
+    branchId: query.branchId || null,
   })
 }
 
@@ -59,6 +76,7 @@ async function resolveCustomer(connection, payload) {
     totalOrders: 0,
     spent: 0,
     joinedAt: new Date(),
+    branchId: payload.branchId || null,
   }
 
   await insertCustomer(connection, customer)
@@ -94,6 +112,9 @@ export async function createOrder(payload) {
     items,
     couponCode: payload.couponCode || null,
     trustClientPrices,
+    deliveryType: payload.deliveryType || 'delivery',
+    shippingMethodId: payload.shippingMethodId || null,
+    deliveryAreaId: payload.deliveryAreaId || null,
   })
 
   const connection = await pool.getConnection()
@@ -101,7 +122,7 @@ export async function createOrder(payload) {
     await connection.beginTransaction()
 
     const customer = await resolveCustomer(connection, payload)
-    const orderId = payload.id || `ord_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`
+    const orderId = await allocateOrderId(payload.id)
     const normalizedItems = buildOrderItems(
       orderId,
       quote.lines.map((l) => ({
@@ -129,6 +150,9 @@ export async function createOrder(payload) {
         total: quote.total,
         notes: appendPromoNote(payload.notes, quote.couponCode),
         source,
+        branchId: payload.branchId || null,
+        deliveryType: payload.deliveryType || null,
+        shippingFee: quote.shippingFee || 0,
         createdAt: payload.createdAt || new Date(),
       },
       normalizedItems
