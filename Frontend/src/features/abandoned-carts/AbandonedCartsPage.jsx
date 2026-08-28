@@ -13,10 +13,13 @@ import { deleteCartRequest, updateCartRequest } from '@/lib/api'
 import { formatCurrency, formatRelative } from '@/lib/formatters'
 import { isDemoRecord } from '@/lib/branches'
 import { BranchBadge } from '@/components/shared/BranchBadge'
+import { usePermission } from '@/hooks/usePermission'
 
 export default function AbandonedCartsPage() {
   const dispatch = useAppDispatch()
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('abandoned_carts')
   const carts = useAppSelector(selectCarts)
   const allMode = useAppSelector(selectIsAllBranches)
   const [busyId, setBusyId] = useState(null)
@@ -109,24 +112,26 @@ export default function AbandonedCartsPage() {
       header: 'Status',
       render: () => <StatusBadge status="abandoned" />,
     },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busyId === r.id}
-          onClick={() => handleDismiss(r)}
-        >
-          {busyId === r.id ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="mr-2 h-4 w-4" />
-          )}
-          Dismiss
-        </Button>
-      ),
-    },
+    ...(canEdit
+      ? [{
+          header: 'Actions',
+          render: (r) => (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busyId === r.id}
+              onClick={() => handleDismiss(r)}
+            >
+              {busyId === r.id ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="mr-2 h-4 w-4" />
+              )}
+              Dismiss
+            </Button>
+          ),
+        }]
+      : []),
   ]
 
   return (

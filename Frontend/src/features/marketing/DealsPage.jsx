@@ -39,6 +39,7 @@ import {
   resolveMediaUrl,
   updateDealRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const WEEK_DAYS = [
   { value: 0, label: 'Sun' },
@@ -173,6 +174,9 @@ function itemsSubtotal(items) {
 
 export default function DealsPage() {
   const dispatch = useAppDispatch()
+  const { canManage } = usePermission()
+  const canEdit = canManage('marketing')
+
   const deals = useAppSelector(selectDeals)
   const products = useAppSelector(selectProducts)
   const drinks = useAppSelector(selectDrinks)
@@ -577,19 +581,23 @@ export default function DealsPage() {
       header: 'Status',
       render: (r) => <StatusBadge status={dealScheduleStatus(r)} />,
     },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            header: 'Actions',
+            render: (r) => (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -597,8 +605,8 @@ export default function DealsPage() {
       <PageHeader
         title="Deals"
         description="Fixed-price combo bundles on the website menu. Separate from Offers (auto checkout discounts) and Coupons (codes)."
-        actionLabel="Create Deal"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Create Deal' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
       <DataTable data={deals} columns={columns} searchKey="title" />
 
@@ -610,7 +618,7 @@ export default function DealsPage() {
         footer={
           <>
             <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save deal'}
             </Button>
           </>
@@ -722,7 +730,9 @@ export default function DealsPage() {
                       >
                         <SelectTrigger><SelectValue placeholder="Select addon..." /></SelectTrigger>
                         <SelectContent>
-                          {addons.map((a) => (
+                          {addons
+                            .filter((a) => a.status === 'active' || !a.status)
+                            .map((a) => (
                             <SelectItem key={a.id} value={a.id}>
                               {a.name} ({formatCurrency(a.price)})
                             </SelectItem>

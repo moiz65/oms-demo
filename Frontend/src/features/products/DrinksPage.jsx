@@ -36,6 +36,7 @@ import {
   deleteDrinkRequest,
   resolveMediaUrl,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const UNLIMITED_STOCK = -1
 
@@ -61,6 +62,9 @@ function formatStock(stock) {
 
 export default function DrinksPage() {
   const dispatch = useAppDispatch()
+  const { canManage } = usePermission()
+  const canEdit = canManage('products')
+
   const drinks = useAppSelector(selectDrinks)
   const { token } = useAppSelector(selectAuth)
   const allMode = useAppSelector(selectIsAllBranches)
@@ -180,19 +184,23 @@ export default function DrinksPage() {
       : []),
     { header: 'Stock', render: (r) => formatStock(r.stock) },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            header: 'Actions',
+            render: (r) => (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -200,8 +208,8 @@ export default function DrinksPage() {
       <PageHeader
         title="Drinks"
         description="Manage drinks, stock, and pricing for the menu and deals"
-        actionLabel="Add Drink"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Add Drink' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
       <DataTable data={drinks} columns={columns} searchKey="name" />
 
@@ -212,8 +220,10 @@ export default function DrinksPage() {
         size="md"
         footer={
           <>
-            <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button type="button" variant="outline" onClick={resetAndClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </>

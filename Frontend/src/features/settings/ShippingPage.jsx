@@ -26,6 +26,7 @@ import {
   updateDeliveryAreaRequest,
   updateShippingMethodRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', description: '', price: '', estimatedTime: '', enabled: true }
 const emptyAreaForm = { name: '', charge: '149', enabled: true }
@@ -34,6 +35,8 @@ export default function ShippingPage() {
   const dispatch = useAppDispatch()
   const methods = useAppSelector((s) => s.settings.shippingMethods)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('settings')
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const isAllBranches = useAppSelector(selectIsAllBranches)
   const currentBranch = useAppSelector(selectCurrentBranch)
@@ -276,10 +279,12 @@ export default function ShippingPage() {
         title="Delivery Charges"
         description="Delivery areas and fees are per branch. Use the branch switcher in the header — each branch has its own A–Z area list."
         action={
-          <Button type="button" onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-1" />
-            Add method
-          </Button>
+          canEdit ? (
+            <Button type="button" onClick={openCreate}>
+              <Plus className="h-4 w-4 mr-1" />
+              Add method
+            </Button>
+          ) : undefined
         }
       />
 
@@ -300,15 +305,17 @@ export default function ShippingPage() {
                 Areas for this branch only. Remove or disable an area here without affecting other branches.
               </CardDescription>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isAllBranches}
-              onClick={() => setAreaDialogOpen(true)}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              Add area
-            </Button>
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isAllBranches}
+                onClick={() => setAreaDialogOpen(true)}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Add area
+              </Button>
+            ) : null}
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -371,28 +378,33 @@ export default function ShippingPage() {
                         onChange={(e) =>
                           setAreaDrafts((prev) => ({ ...prev, [area.id]: e.target.value }))
                         }
+                        disabled={!canEdit}
                       />
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={!dirty || savingAreaId === area.id}
-                        onClick={() => handleSaveAreaCharge(area)}
-                      >
-                        {savingAreaId === area.id ? '…' : 'Save'}
-                      </Button>
-                      <Switch
-                        checked={area.enabled !== false}
-                        onCheckedChange={() => handleToggleArea(area)}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => setDeleteAreaId(area.id)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {canEdit ? (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={!dirty || savingAreaId === area.id}
+                            onClick={() => handleSaveAreaCharge(area)}
+                          >
+                            {savingAreaId === area.id ? '…' : 'Save'}
+                          </Button>
+                          <Switch
+                            checked={area.enabled !== false}
+                            onCheckedChange={() => handleToggleArea(area)}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setDeleteAreaId(area.id)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 )
@@ -427,18 +439,22 @@ export default function ShippingPage() {
                   <span className="font-semibold tabular-nums">
                     {Number(m.price) === 0 ? 'Free' : formatCurrency(m.price)}
                   </span>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(m)}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setDeleteId(m.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                  <Switch checked={m.enabled !== false} onCheckedChange={() => handleToggle(m)} />
+                  {canEdit ? (
+                    <>
+                      <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(m)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setDeleteId(m.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                      <Switch checked={m.enabled !== false} onCheckedChange={() => handleToggle(m)} />
+                    </>
+                  ) : null}
                 </div>
               </CardHeader>
             </Card>
@@ -460,7 +476,7 @@ export default function ShippingPage() {
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>
+            <Button type="button" onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </>
@@ -504,6 +520,7 @@ export default function ShippingPage() {
           <Switch
             checked={form.enabled}
             onCheckedChange={(v) => setForm({ ...form, enabled: v })}
+            disabled={!canEdit}
           />
         </div>
       </FormDialog>
@@ -530,7 +547,7 @@ export default function ShippingPage() {
             >
               Cancel
             </Button>
-            <Button type="button" onClick={handleCreateArea} disabled={areaSaving}>
+            <Button type="button" onClick={handleCreateArea} disabled={areaSaving || !canEdit}>
               {areaSaving ? 'Saving…' : 'Add area'}
             </Button>
           </>
@@ -558,6 +575,7 @@ export default function ShippingPage() {
           <Switch
             checked={areaForm.enabled}
             onCheckedChange={(v) => setAreaForm({ ...areaForm, enabled: v })}
+            disabled={!canEdit}
           />
         </div>
       </FormDialog>

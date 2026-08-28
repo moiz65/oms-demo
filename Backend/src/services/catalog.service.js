@@ -1259,16 +1259,51 @@ export async function removeCart(id) {
 }
 
 // Users
-export async function listUsers() {
-  return catalog.findAllUsers()
+export async function listUsers(actor = null) {
+  const users = await catalog.findAllUsers()
+  const actorBranches = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isActorAdmin = actor?.role === 'admin' || actorBranches.length === 0
+
+  if (!isActorAdmin && actorBranches.length > 0) {
+    return users.filter((u) => {
+      const uBranches = Array.isArray(u.branchIds) ? u.branchIds : []
+      return uBranches.some((b) => actorBranches.includes(b))
+    })
+  }
+  return users
 }
 
-export async function createUser(body) {
+export async function createUser(body, actor = null) {
   const name = requireString(body.name, 'name')
   const email = requireString(body.email, 'email').toLowerCase()
   const password = requireString(body.password, 'password')
   const passwordHash = await bcrypt.hash(password, 10)
   const { roleId, roleSlug } = await resolveRoleId(body)
+
+  const actorBranches = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isActorAdmin = actor?.role === 'admin' || actorBranches.length === 0
+
+  // Branch-scoped managers cannot create/assign Administrator accounts
+  if (!isActorAdmin && (roleSlug === 'admin' || roleId === 'role_admin')) {
+    throw new ApiError(403, 'You cannot assign the Administrator role')
+  }
+
+  let targetBranchIds = []
+  if (Array.isArray(body.branchIds) && body.branchIds.length > 0) {
+    targetBranchIds = body.branchIds.filter(Boolean)
+  }
+
+  if (!isActorAdmin && actorBranches.length > 0) {
+    if (targetBranchIds.length === 0) {
+      targetBranchIds = [...actorBranches]
+    } else {
+      const unauthorized = targetBranchIds.filter((b) => !actorBranches.includes(b))
+      if (unauthorized.length > 0) {
+        throw new ApiError(403, 'You can only allocate users to branches you have access to')
+      }
+    }
+  }
+
   const row = await catalog.insertUser({
     id: body.id || newId('user'),
     name,
@@ -1279,17 +1314,45 @@ export async function createUser(body) {
     status: body.status === 'inactive' ? 'inactive' : 'active',
   })
   const user = catalog.mapAdminUser(row, { roleSlug, roleId })
-  if (Array.isArray(body.branchIds) && body.branchIds.length) {
-    await catalog.setUserBranches(user.id, body.branchIds)
-    user.branchIds = body.branchIds
+  if (targetBranchIds.length > 0) {
+    await catalog.setUserBranches(user.id, targetBranchIds)
+    user.branchIds = targetBranchIds
+  } else {
+    user.branchIds = []
   }
   return user
 }
 
-export async function updateUser(id, body) {
+export async function updateUser(id, body, actor = null) {
   const existing = await catalog.findAdminUserById(id)
   if (!existing) throw new ApiError(404, 'User not found')
+
+  const actorBranches = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isActorAdmin = actor?.role === 'admin' || actorBranches.length === 0
+
+  if (!isActorAdmin && actorBranches.length > 0) {
+    const existingBranchIds = await catalog.findUserBranchIds(id)
+    const hasOverlap = existingBranchIds.some((b) => actorBranches.includes(b))
+    if (!hasOverlap && existingBranchIds.length > 0) {
+      throw new ApiError(403, 'You can only edit users within your assigned branch(es)')
+    }
+    if (body.branchIds !== undefined) {
+      const newBranches = Array.isArray(body.branchIds) ? body.branchIds.filter(Boolean) : []
+      if (newBranches.length === 0) {
+        throw new ApiError(403, 'You cannot set user to All Branches because you are restricted to specific branch(es)')
+      }
+      const unauthorized = newBranches.filter((b) => !actorBranches.includes(b))
+      if (unauthorized.length > 0) {
+        throw new ApiError(403, 'You can only allocate users to branches you have access to')
+      }
+    }
+  }
+
   const { roleId, roleSlug } = await resolveRoleId(body, existing)
+  if (!isActorAdmin && (roleSlug === 'admin' || roleId === 'role_admin')) {
+    throw new ApiError(403, 'You cannot assign the Administrator role')
+  }
+
   const data = {
     name: requireString(body.name ?? existing.name, 'name'),
     email: requireString(body.email ?? existing.email, 'email').toLowerCase(),
@@ -1311,7 +1374,16 @@ export async function updateUser(id, body) {
   return user
 }
 
-export async function removeUser(id) {
+export async function removeUser(id, actor = null) {
+  const actorBranches = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isActorAdmin = actor?.role === 'admin' || actorBranches.length === 0
+  if (!isActorAdmin && actorBranches.length > 0) {
+    const existingBranchIds = await catalog.findUserBranchIds(id)
+    const hasOverlap = existingBranchIds.some((b) => actorBranches.includes(b))
+    if (!hasOverlap && existingBranchIds.length > 0) {
+      throw new ApiError(403, 'You can only delete users within your assigned branch(es)')
+    }
+  }
   if (!(await catalog.deleteUserRecord(id))) throw new ApiError(404, 'User not found')
   return { id }
 }

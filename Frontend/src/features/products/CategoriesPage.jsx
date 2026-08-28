@@ -25,11 +25,15 @@ import {
   uploadCatalogImage,
   resolveMediaUrl,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', slug: '', image: '', sortOrder: '0', isVisible: true, branchScope: 'all' }
 
 export default function CategoriesPage() {
   const dispatch = useAppDispatch()
+  const { canManage } = usePermission()
+  const canEdit = canManage('products')
+
   const categories = useAppSelector(selectBranchCategories)
   const { token } = useAppSelector(selectAuth)
   const defaultBranchScope = useDefaultBranchScope()
@@ -147,22 +151,35 @@ export default function CategoriesPage() {
     { header: 'Order', key: 'sortOrder' },
     { header: 'Visible', render: (r) => (r.isVisible !== false ? 'Yes' : 'No') },
     { header: 'Products', key: 'productCount' },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            header: 'Actions',
+            render: (r) => (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ]
 
   const previewSrc = resolveMediaUrl(form.image)
 
   return (
     <div>
-      <PageHeader title="Categories" description="Organize products into categories" actionLabel="Add Category" onAction={openCreate} />
+      <PageHeader
+        title="Categories"
+        description="Organize products into categories"
+        actionLabel={canEdit ? 'Add Category' : undefined}
+        onAction={canEdit ? openCreate : undefined}
+      />
       <DataTable data={categories} columns={columns} searchKey="name" />
       <FormDialog
         open={open}
@@ -170,8 +187,12 @@ export default function CategoriesPage() {
         title={`${editing ? 'Edit' : 'Add'} Category`}
         footer={
           <>
-            <Button variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button variant="outline" onClick={resetAndClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
           </>
         }
       >

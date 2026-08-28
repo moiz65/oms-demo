@@ -22,11 +22,15 @@ import {
   updateBrandRequest,
   deleteBrandRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', logo: '🏷️', branchScope: 'all' }
 
 export default function BrandsPage() {
   const dispatch = useAppDispatch()
+  const { canManage } = usePermission()
+  const canEdit = canManage('products')
+
   const brands = useAppSelector((s) => s.brands.items)
   const { token } = useAppSelector(selectAuth)
   const defaultBranchScope = useDefaultBranchScope()
@@ -110,19 +114,23 @@ export default function BrandsPage() {
     { header: '', render: (r) => <span className="text-xl">{r.logo}</span> },
     { header: 'Name', key: 'name' },
     { header: 'Products', key: 'productCount' },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            header: 'Actions',
+            render: (r) => (
+              <div className="flex gap-1">
+                <Button type="button" variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -130,8 +138,8 @@ export default function BrandsPage() {
       <PageHeader
         title="Brands / Collections"
         description="Manage product brands and collections"
-        actionLabel="Add Brand"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Add Brand' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
       <DataTable data={brands} columns={columns} searchKey="name" />
       <FormDialog
@@ -143,7 +151,7 @@ export default function BrandsPage() {
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>
+            <Button type="button" onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </>

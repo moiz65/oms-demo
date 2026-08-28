@@ -22,6 +22,7 @@ import {
   fetchOrderReviews,
   updateOrderReviewRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 function shortOrderId(id) {
   if (!id) return '—'
@@ -43,6 +44,9 @@ function Stars({ rating }) {
 export default function ReviewsPage() {
   const { token } = useAppSelector(selectAuth)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
+  const { canManage } = usePermission()
+  const canEdit = canManage('products')
+
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -191,37 +195,39 @@ export default function ReviewsPage() {
                           </TableCell>
                           <TableCell>{formatRelative(r.createdAt)}</TableCell>
                           <TableCell>
-                            <div className="flex gap-1">
-                              {r.status === 'pending' && (
-                                <>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={busyId === r.id}
-                                    onClick={() => setStatus(r.id, 'approved')}
-                                  >
-                                    <Check className="h-4 w-4 text-green-600" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={busyId === r.id}
-                                    onClick={() => setStatus(r.id, 'rejected')}
-                                  >
-                                    <X className="h-4 w-4 text-destructive" />
-                                  </Button>
-                                </>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive"
-                                disabled={busyId === r.id}
-                                onClick={() => remove(r.id)}
-                              >
-                                Delete
-                              </Button>
-                            </div>
+                            {canEdit ? (
+                              <div className="flex gap-1">
+                                {r.status === 'pending' && (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={busyId === r.id}
+                                      onClick={() => setStatus(r.id, 'approved')}
+                                    >
+                                      <Check className="h-4 w-4 text-green-600" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      disabled={busyId === r.id}
+                                      onClick={() => setStatus(r.id, 'rejected')}
+                                    >
+                                      <X className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                  </>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive"
+                                  disabled={busyId === r.id}
+                                  onClick={() => remove(r.id)}
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            ) : null}
                           </TableCell>
                         </TableRow>
                         {open && hasItems && (

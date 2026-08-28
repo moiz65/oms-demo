@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useAppSelector } from '@/store/hooks'
 import { selectCurrentBranch, selectIsAllBranches, selectPendingOrders, selectAuth } from '@/store/selectors'
-import { NAV_CHILD_PERMISSIONS, NAV_PERMISSIONS, hasPermission, isSuperAdmin } from '@/lib/permissions'
+import { NAV_CHILD_PERMISSIONS, NAV_PERMISSIONS, hasPermission } from '@/lib/permissions'
 import {
   Sidebar,
   SidebarContent,
@@ -167,11 +167,9 @@ export function AppSidebar() {
 
   const visibleNav = navItems
     .map((item) => {
-      if (item.title === 'Settings' && !isSuperAdmin(user)) return null
       const parentPerm = NAV_PERMISSIONS[item.title]
       if (item.children) {
         const children = item.children.filter((child) => {
-          if (item.title === 'Settings' && !isSuperAdmin(user)) return false
           const perm = NAV_CHILD_PERMISSIONS[child.title]
           return !perm || hasPermission(permissions, perm)
         })

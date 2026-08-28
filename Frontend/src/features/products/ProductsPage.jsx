@@ -52,6 +52,7 @@ import {
   deleteProductRequest,
   resolveMediaUrl,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 /** Backend uses -1 for unlimited stock (shown as ∞) */
 const UNLIMITED_STOCK = -1
@@ -113,6 +114,9 @@ function effectivePrice(product) {
 
 export default function ProductsPage() {
   const dispatch = useAppDispatch()
+  const { canManage } = usePermission()
+  const canEdit = canManage('products')
+
   const products = useAppSelector(selectProducts)
   const categories = useAppSelector(selectCategories)
   const brands = useAppSelector(selectBrands)
@@ -362,29 +366,32 @@ export default function ProductsPage() {
         ),
     },
     { header: 'Stock', render: (r) => formatStock(r.stock) },
-    {
-      header: 'Featured',
-      render: (r) => (r.isFeatured ? 'Yes' : '—'),
-    },
+    { header: 'Featured', render: (r) => (r.isFeatured ? 'Yes' : '—') },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => openEdit(r)}>
-              <Pencil className="mr-2 h-4 w-4" /> Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onClick={() => setDeleteId(r.id)}>
-              <Trash2 className="mr-2 h-4 w-4" /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            header: 'Actions',
+            render: (r) => (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => openEdit(r)}>
+                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive" onClick={() => setDeleteId(r.id)}>
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -392,8 +399,8 @@ export default function ProductsPage() {
       <PageHeader
         title="All Products"
         description="Manage your menu items and products"
-        actionLabel="Add Product"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Add Product' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
 
       <div className="mb-4 rounded-md border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
@@ -510,7 +517,7 @@ export default function ProductsPage() {
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save product'}
             </Button>
           </>

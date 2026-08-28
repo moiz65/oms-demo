@@ -26,6 +26,7 @@ import {
   deleteDiscountRequest,
   updateDiscountRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const ALL = 'All'
 
@@ -45,6 +46,8 @@ export default function DiscountsPage() {
   const discounts = useAppSelector(selectDiscounts)
   const categories = useAppSelector(selectCategories)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('marketing')
   const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -146,19 +149,21 @@ export default function DiscountsPage() {
       header: 'Status',
       render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} />,
     },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [{
+          header: 'Actions',
+          render: (r) => (
+            <div className="flex gap-1">
+              <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </div>
+          ),
+        }]
+      : []),
   ]
 
   return (
@@ -166,8 +171,8 @@ export default function DiscountsPage() {
       <PageHeader
         title="Discounts"
         description="Permanent sale prices on menu items (via product form). No checkout code — different from Offers (auto promos) and Coupons (codes)."
-        actionLabel="Add Discount"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Add Discount' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
       <DataTable data={discounts} columns={columns} searchKey="name" />
 
@@ -182,7 +187,7 @@ export default function DiscountsPage() {
             <Button type="button" variant="outline" onClick={resetAndClose}>
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </>

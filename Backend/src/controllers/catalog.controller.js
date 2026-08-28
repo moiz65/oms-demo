@@ -246,17 +246,17 @@ export const removeTaxCode = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeTaxCode(req.params.id))
 })
 
-export const listUsers = wrap(async (_req, res) => {
-  sendSuccess(res, { users: await catalogService.listUsers() })
+export const listUsers = wrap(async (req, res) => {
+  sendSuccess(res, { users: await catalogService.listUsers(req.user) })
 })
 export const createUser = wrap(async (req, res) => {
-  sendSuccess(res, { user: await catalogService.createUser(req.body) }, 201)
+  sendSuccess(res, { user: await catalogService.createUser(req.body, req.user) }, 201)
 })
 export const updateUser = wrap(async (req, res) => {
-  sendSuccess(res, { user: await catalogService.updateUser(req.params.id, req.body) })
+  sendSuccess(res, { user: await catalogService.updateUser(req.params.id, req.body, req.user) })
 })
 export const removeUser = wrap(async (req, res) => {
-  sendSuccess(res, await catalogService.removeUser(req.params.id))
+  sendSuccess(res, await catalogService.removeUser(req.params.id, req.user))
 })
 
 export const listPermissions = wrap(async (_req, res) => {

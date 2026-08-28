@@ -21,6 +21,7 @@ import {
   updatePaymentGatewayRequest,
   deletePaymentGatewayRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = {
   name: '',
@@ -32,6 +33,8 @@ const emptyForm = {
 export default function PaymentPage() {
   const dispatch = useAppDispatch()
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('settings')
   const gateways = useAppSelector((s) => s.settings.paymentGateways)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -137,7 +140,7 @@ export default function PaymentPage() {
       <PageHeader
         title="Payment Gateways"
         description="Add and toggle methods shown at checkout on the ordering website."
-        action={<Button onClick={openCreate}>Add Payment Method</Button>}
+        action={canEdit ? <Button onClick={openCreate}>Add Payment Method</Button> : undefined}
       />
       <p className="text-sm text-muted-foreground mb-4">
         {enabledCount} of {gateways.length} method{gateways.length === 1 ? '' : 's'} visible on the
@@ -160,18 +163,26 @@ export default function PaymentPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <Button variant="ghost" size="icon" onClick={() => openEdit(gw)} aria-label="Edit">
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setDeleteId(gw.id)}
-                  aria-label="Delete"
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-                <Switch checked={Boolean(gw.enabled)} onCheckedChange={() => handleToggle(gw)} />
+                {canEdit ? (
+                  <>
+                    <Button variant="ghost" size="icon" onClick={() => openEdit(gw)} aria-label="Edit">
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeleteId(gw.id)}
+                      aria-label="Delete"
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </>
+                ) : null}
+                <Switch
+                  checked={Boolean(gw.enabled)}
+                  onCheckedChange={() => handleToggle(gw)}
+                  disabled={!canEdit}
+                />
               </div>
             </CardHeader>
           </Card>
@@ -193,7 +204,7 @@ export default function PaymentPage() {
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
               Cancel
             </Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>
+            <Button type="button" onClick={handleSave} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : editing ? 'Save changes' : 'Add method'}
             </Button>
           </>
@@ -236,6 +247,7 @@ export default function PaymentPage() {
             <Switch
               checked={form.enabled}
               onCheckedChange={(checked) => setForm({ ...form, enabled: checked })}
+              disabled={!canEdit}
             />
           </div>
         </div>

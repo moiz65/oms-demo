@@ -26,6 +26,7 @@ import {
   deleteCouponRequest,
   updateCouponRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyCoupon = {
   code: '',
@@ -42,6 +43,8 @@ export default function CouponsPage() {
   const dispatch = useAppDispatch()
   const coupons = useAppSelector(selectCoupons)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('marketing')
   const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -134,17 +137,27 @@ export default function CouponsPage() {
     { header: 'Usage', render: (r) => `${r.usedCount}/${r.maxUses}` },
     { header: 'Expires', render: (r) => formatDate(r.expiry) },
     { header: 'Status', render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} /> },
-    { header: 'Actions', render: (r) => (
-      <div className="flex gap-1">
-        <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-        <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-      </div>
-    )},
+    ...(canEdit
+      ? [{
+          header: 'Actions',
+          render: (r) => (
+            <div className="flex gap-1">
+              <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            </div>
+          ),
+        }]
+      : []),
   ]
 
   return (
     <div>
-      <PageHeader title="Coupons" description="Customer-entered codes at checkout. Discount food subtotal only — not delivery. Different from automatic Offers." actionLabel="Create Coupon" onAction={openCreate} />
+      <PageHeader
+        title="Coupons"
+        description="Customer-entered codes at checkout. Discount food subtotal only — not delivery. Different from automatic Offers."
+        actionLabel={canEdit ? 'Create Coupon' : undefined}
+        onAction={canEdit ? openCreate : undefined}
+      />
       <DataTable data={coupons} columns={columns} searchKey="code" />
       <FormDialog
         open={open}
@@ -153,7 +166,7 @@ export default function CouponsPage() {
         footer={
           <>
             <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving…' : 'Save'}</Button>
           </>
         }
       >

@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAppSelector } from '@/store/hooks'
 import { selectAuth } from '@/store/selectors'
 import { fetchTrackingSettings, updateTrackingSettings } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
 
@@ -37,6 +38,8 @@ const emptyForm = {
 
 export default function OrderTrackingPage() {
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('settings')
   const [form, setForm] = useState(emptyForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -190,6 +193,7 @@ export default function OrderTrackingPage() {
               <Switch
                 checked={form.showRejectionReason}
                 onCheckedChange={(checked) => setForm({ ...form, showRejectionReason: checked })}
+                disabled={!canEdit}
               />
             </div>
           </CardContent>
@@ -235,7 +239,7 @@ export default function OrderTrackingPage() {
           </CardContent>
         </Card>
 
-        <Button onClick={handleSave} disabled={saving} className="w-fit">
+        <Button onClick={handleSave} disabled={saving || !canEdit} className="w-fit">
           {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
           Save settings
         </Button>

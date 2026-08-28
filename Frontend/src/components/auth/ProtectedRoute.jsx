@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAppSelector } from '@/store/hooks'
-import { ROUTE_PERMISSIONS, hasPermission, isSuperAdmin } from '@/lib/permissions'
+import { ROUTE_PERMISSIONS, hasPermission } from '@/lib/permissions'
 
 export function ProtectedRoute({ children }) {
   const { isAuthenticated, token, user } = useAppSelector((s) => s.auth)
@@ -8,10 +8,6 @@ export function ProtectedRoute({ children }) {
 
   if (!isAuthenticated || !token) {
     return <Navigate to="/login" state={{ from: location }} replace />
-  }
-
-  if (location.pathname.startsWith('/settings') && !isSuperAdmin(user)) {
-    return <Navigate to="/" replace />
   }
 
   const required = ROUTE_PERMISSIONS[location.pathname]

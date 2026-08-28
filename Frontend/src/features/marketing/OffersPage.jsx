@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -21,13 +21,22 @@ import {
 } from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOffer, updateOffer, deleteOffer } from '@/store/slices/marketingSlice'
-import { selectAuth, selectOffers, selectCategories, selectProducts } from '@/store/selectors'
+import {
+  selectAuth,
+  selectOffers,
+  selectCategories,
+  selectProducts,
+  selectDrinks,
+  selectAddons,
+} from '@/store/selectors'
 import { formatDate } from '@/lib/formatters'
 import {
   createOfferRequest,
   deleteOfferRequest,
   updateOfferRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
+import { activeCatalogAddons } from '@/lib/orderAddons'
 
 const NONE = '__none__'
 
@@ -67,14 +76,33 @@ export default function OffersPage() {
   const offers = useAppSelector(selectOffers)
   const categories = useAppSelector(selectCategories)
   const products = useAppSelector(selectProducts)
+  const drinks = useAppSelector(selectDrinks)
+  const addons = useAppSelector(selectAddons)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('marketing')
   const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+
+  const menuItems = useMemo(() => {
+    const productItems = (products || [])
+      .filter((p) => p.status === 'active' || !p.status)
+      .map((p) => ({ id: p.id, name: p.name, kind: 'Product' }))
+    const drinkItems = (drinks || [])
+      .filter((d) => d.status === 'active' || !d.status)
+      .map((d) => ({ id: d.id, name: d.name, kind: 'Drink' }))
+    const addonItems = activeCatalogAddons(addons).map((a) => ({
+      id: a.id,
+      name: a.name,
+      kind: 'Add-on',
+    }))
+    return [...productItems, ...drinkItems, ...addonItems]
+  }, [products, drinks, addons])
 
   const resetAndClose = () => {
     setOpen(false)
@@ -147,7 +175,26 @@ export default function OffersPage() {
     }))
   }
 
-  const productName = (id) => products.find((p) => p.id === id)?.name || id
+  const productName = (id) => menuItems.find((p) => p.id === id)?.name || id
+
+  const renderMenuChecklist = (selectedIds, onToggle, emptyText = 'No menu items yet.') => {
+    if (!menuItems.length) {
+      return <p className="text-sm text-muted-foreground">{emptyText}</p>
+    }
+    return menuItems.map((item) => (
+      <label key={item.id} className="flex items-center gap-2 text-sm cursor-pointer">
+        <input
+          type="checkbox"
+          checked={selectedIds.includes(item.id)}
+          onChange={() => onToggle(item.id)}
+        />
+        <span className="flex-1 truncate">{item.name}</span>
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0">
+          {item.kind}
+        </span>
+      </label>
+    ))
+  }
 
   const handleSave = async () => {
     if (!form.title.trim() || !token) {
@@ -236,19 +283,21 @@ export default function OffersPage() {
       header: 'Status',
       render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} />,
     },
-    {
-      header: '',
-      render: (r) => (
-        <div className="flex gap-1 justify-end">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [{
+          header: '',
+          render: (r) => (
+            <div className="flex gap-1 justify-end">
+              <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </div>
+          ),
+        }]
+      : []),
   ]
 
   return (
@@ -256,7 +305,7 @@ export default function OffersPage() {
       <PageHeader
         title="Offers"
         description="Automatic promotions (no code) — shown on the website. Different from Coupons (code at checkout), Discounts (menu sale prices), and Deals (fixed combos)."
-        action={<Button onClick={openCreate}>Add Offer</Button>}
+        action={canEdit ? <Button onClick={openCreate}>Add Offer</Button> : undefined}
       />
       <DataTable data={offers} columns={columns} searchKey="title" searchPlaceholder="Search offers..." />
 
@@ -268,7 +317,7 @@ export default function OffersPage() {
         footer={
           <>
             <Button variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving…' : 'Save'}</Button>
           </>
         }
       >
@@ -350,46 +399,30 @@ export default function OffersPage() {
                 </div>
               </div>
               <div className="grid gap-2 max-h-40 overflow-y-auto rounded-md border p-2">
-                <Label>Buy products (X) — customer must purchase these</Label>
-                {products.map((p) => (
-                  <label key={`buy-${p.id}`} className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.buyProductIds.includes(p.id)}
-                      onChange={() => toggleBuyProduct(p.id)}
-                    />
-                    {p.name}
-                  </label>
-                ))}
+                <Label>Buy items (X) — products, drinks, or add-ons</Label>
+                {renderMenuChecklist(form.buyProductIds, toggleBuyProduct)}
               </div>
               <div className="grid gap-2 max-h-40 overflow-y-auto rounded-md border p-2">
-                <Label>Get products (Y) — these become free at checkout</Label>
-                {products.map((p) => (
-                  <label key={`get-${p.id}`} className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.getProductIds.includes(p.id)}
-                      onChange={() => toggleGetProduct(p.id)}
-                    />
-                    {p.name}
-                  </label>
-                ))}
+                <Label>Get items (Y) — these become free at checkout</Label>
+                {renderMenuChecklist(form.getProductIds, toggleGetProduct)}
               </div>
             </>
           )}
 
           {form.type === 'freebie' && (
             <div className="grid gap-2">
-              <Label>Free product</Label>
+              <Label>Free menu item</Label>
               <Select
                 value={form.freeProductId || NONE}
                 onValueChange={(v) => setForm({ ...form, freeProductId: v === NONE ? '' : v })}
               >
-                <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select item" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>Select…</SelectItem>
-                  {products.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  {menuItems.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} ({p.kind})
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -413,7 +446,7 @@ export default function OffersPage() {
               <SelectContent>
                 <SelectItem value="all">Entire order</SelectItem>
                 <SelectItem value="category">One category</SelectItem>
-                <SelectItem value="products">Selected products</SelectItem>
+                <SelectItem value="products">Selected products / drinks / add-ons</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -439,17 +472,8 @@ export default function OffersPage() {
 
           {form.type !== 'bogo' && form.applyScope === 'products' && (
             <div className="grid gap-2 max-h-40 overflow-y-auto rounded-md border p-2">
-              <Label>Products</Label>
-              {products.map((p) => (
-                <label key={p.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.productIds.includes(p.id)}
-                    onChange={() => toggleProduct(p.id)}
-                  />
-                  {p.name}
-                </label>
-              ))}
+              <Label>Menu items</Label>
+              {renderMenuChecklist(form.productIds, toggleProduct)}
             </div>
           )}
         </FormSection>

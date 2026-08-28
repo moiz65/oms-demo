@@ -34,11 +34,15 @@ import {
   deleteAddonRequest,
   resolveMediaUrl,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', price: '', image: '', status: 'active', branchScope: 'all' }
 
 export default function AddonsPage() {
   const dispatch = useAppDispatch()
+  const { canManage } = usePermission()
+  const canEdit = canManage('products')
+
   const addons = useAppSelector(selectAddons)
   const { token } = useAppSelector(selectAuth)
   const allMode = useAppSelector(selectIsAllBranches)
@@ -144,15 +148,23 @@ export default function AddonsPage() {
       ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
       : []),
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            header: 'Actions',
+            render: (r) => (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -160,8 +172,8 @@ export default function AddonsPage() {
       <PageHeader
         title="Addons"
         description="Extras customers can add to menu items — also shown on the ordering site"
-        actionLabel="Add Addon"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Add Addon' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
       <DataTable data={addons} columns={columns} searchKey="name" />
       <FormDialog
@@ -170,8 +182,12 @@ export default function AddonsPage() {
         title={`${editing ? 'Edit' : 'Add'} Addon`}
         footer={
           <>
-            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>Cancel</Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button type="button" variant="outline" onClick={resetAndClose} disabled={saving}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={handleSave} disabled={saving || !canEdit}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
           </>
         }
       >

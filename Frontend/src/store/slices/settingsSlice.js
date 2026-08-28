@@ -63,6 +63,9 @@ const settingsSlice = createSlice({
       const sm = state.shippingMethods.find((s) => s.id === action.payload)
       if (sm) sm.enabled = !sm.enabled
     },
+    setUsers: (state, action) => {
+      state.users = action.payload || []
+    },
     addUser: (state, action) => {
       state.users.push(action.payload)
     },
@@ -90,9 +93,10 @@ export const {
   addShippingMethod,
   updateShippingMethod,
   deleteShippingMethod,
-  toggleShippingMethod,
-  addUser,
-  updateUser,
+    toggleShippingMethod,
+    setUsers,
+    addUser,
+    updateUser,
   deleteUser,
 } = settingsSlice.actions
 export default settingsSlice.reducer

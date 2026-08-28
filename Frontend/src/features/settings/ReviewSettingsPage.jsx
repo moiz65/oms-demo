@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAppSelector } from '@/store/hooks'
 import { selectAuth } from '@/store/selectors'
 import { fetchReviewSettings, updateReviewSettings } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = {
   emailEnabled: false,
@@ -24,6 +25,8 @@ const emptyForm = {
 
 export default function ReviewSettingsPage() {
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('settings')
   const [form, setForm] = useState(emptyForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -108,6 +111,7 @@ export default function ReviewSettingsPage() {
               <Switch
                 checked={form.emailEnabled}
                 onCheckedChange={(checked) => setForm({ ...form, emailEnabled: checked })}
+                disabled={!canEdit}
               />
             </div>
             <div className="flex items-center justify-between gap-4">
@@ -118,6 +122,7 @@ export default function ReviewSettingsPage() {
               <Switch
                 checked={form.whatsappEnabled}
                 onCheckedChange={(checked) => setForm({ ...form, whatsappEnabled: checked })}
+                disabled={!canEdit}
               />
             </div>
             <div className="flex items-center justify-between gap-4">
@@ -130,6 +135,7 @@ export default function ReviewSettingsPage() {
               <Switch
                 checked={form.inviteOnDelivered}
                 onCheckedChange={(checked) => setForm({ ...form, inviteOnDelivered: checked })}
+                disabled={!canEdit}
               />
             </div>
             <div className="grid gap-2 max-w-xs">
@@ -193,7 +199,7 @@ export default function ReviewSettingsPage() {
           </CardContent>
         </Card>
 
-        <Button onClick={handleSave} disabled={saving} className="w-fit">
+        <Button onClick={handleSave} disabled={saving || !canEdit} className="w-fit">
           {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
           Save settings
         </Button>

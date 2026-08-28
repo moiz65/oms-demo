@@ -30,14 +30,12 @@ import {
   isUnauthorizedError,
 } from '@/lib/api'
 import { apiBranchParams } from '@/lib/branches'
-import { isSuperAdmin } from '@/lib/permissions'
 import { logout } from '@/store/slices/authSlice'
 
 export function CatalogSync() {
   const dispatch = useAppDispatch()
-  const { token, isAuthenticated, user } = useAppSelector(selectAuth)
+  const { token, isAuthenticated } = useAppSelector(selectAuth)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
-  const superAdmin = isSuperAdmin(user)
 
   useEffect(() => {
     if (!isAuthenticated || !token) return
@@ -47,34 +45,45 @@ export function CatalogSync() {
 
     async function load(showError = false) {
       try {
-        // Always load full category/brand catalogs so "All branches" forms can pick any branch's items.
-        const catalogPromise = Promise.all([
-          fetchCatalogProducts(token, branchParams),
-          fetchCatalogCategories(token),
-          fetchCatalogBrands(token),
-          fetchCatalogAddons(token, branchParams),
-          fetchCatalogDrinks(token, branchParams),
-          fetchCatalogCarts(token, branchParams),
-          fetchCatalogCoupons(token, branchParams),
-          fetchCatalogDiscounts(token, branchParams),
-          fetchCatalogOffers(token, branchParams),
-          fetchCatalogDeals(token, branchParams),
-          fetchBranches(token),
-          fetchTaxCodes(token),
-        ])
-
-        const settingsPromise = superAdmin
-          ? Promise.all([
-              fetchPaymentGateways(token),
-              fetchShippingMethods(token),
-              fetchAdminUsers(token),
-            ])
-          : Promise.resolve([[], [], []])
+        const safe = (p, fallback = []) =>
+          p.catch((err) => {
+            if (isUnauthorizedError(err)) throw err
+            return fallback
+          })
 
         const [
-          [products, categories, brands, addons, drinks, carts, coupons, discounts, offers, deals, branchList, taxCodes],
-          [paymentGateways, shippingMethods, users],
-        ] = await Promise.all([catalogPromise, settingsPromise])
+          products,
+          categories,
+          brands,
+          addons,
+          drinks,
+          carts,
+          coupons,
+          discounts,
+          offers,
+          deals,
+          branchList,
+          taxCodes,
+          paymentGateways,
+          shippingMethods,
+          users,
+        ] = await Promise.all([
+          safe(fetchCatalogProducts(token, branchParams)),
+          safe(fetchCatalogCategories(token)),
+          safe(fetchCatalogBrands(token)),
+          safe(fetchCatalogAddons(token, branchParams)),
+          safe(fetchCatalogDrinks(token, branchParams)),
+          safe(fetchCatalogCarts(token, branchParams)),
+          safe(fetchCatalogCoupons(token, branchParams)),
+          safe(fetchCatalogDiscounts(token, branchParams)),
+          safe(fetchCatalogOffers(token, branchParams)),
+          safe(fetchCatalogDeals(token, branchParams)),
+          safe(fetchBranches(token)),
+          safe(fetchTaxCodes(token)),
+          safe(fetchPaymentGateways(token)),
+          safe(fetchShippingMethods(token)),
+          safe(fetchAdminUsers(token)),
+        ])
 
         if (!active) return
         dispatch(setProducts(products))
@@ -86,9 +95,9 @@ export function CatalogSync() {
         dispatch(setMarketing({ coupons, discounts, offers, deals }))
         dispatch(
           setSettings({
-            paymentGateways: superAdmin ? paymentGateways : [],
-            shippingMethods: superAdmin ? shippingMethods : [],
-            users: superAdmin ? users : [],
+            paymentGateways: paymentGateways || [],
+            shippingMethods: shippingMethods || [],
+            users: users || [],
             taxCodes: taxCodes || [],
           }),
         )
@@ -111,7 +120,7 @@ export function CatalogSync() {
       active = false
       window.clearInterval(intervalId)
     }
-  }, [dispatch, isAuthenticated, token, selectedBranchId, superAdmin])
+  }, [dispatch, isAuthenticated, token, selectedBranchId])
 
   return null
 }

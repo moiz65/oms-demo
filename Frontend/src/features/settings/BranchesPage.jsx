@@ -18,6 +18,7 @@ import {
   deleteBranchRequest,
   updateBranchRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = {
   name: '',
@@ -34,6 +35,8 @@ export default function BranchesPage() {
   const dispatch = useAppDispatch()
   const branches = useAppSelector(selectBranches)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('branches')
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -129,24 +132,26 @@ export default function BranchesPage() {
       ),
     },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    {
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={r.isPrimary}
-            onClick={() => setDeleteId(r.id)}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [{
+          header: 'Actions',
+          render: (r) => (
+            <div className="flex gap-1">
+              <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={r.isPrimary}
+                onClick={() => setDeleteId(r.id)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ),
+        }]
+      : []),
   ]
 
   return (
@@ -154,8 +159,8 @@ export default function BranchesPage() {
       <PageHeader
         title="Branches"
         description="Manage restaurant locations. Branches appear on the ordering website for pickup and filter admin orders by location."
-        actionLabel="Add branch"
-        onAction={openCreate}
+        actionLabel={canEdit ? 'Add branch' : undefined}
+        onAction={canEdit ? openCreate : undefined}
       />
       <DataTable data={branches} columns={columns} searchKey="name" searchPlaceholder="Search branches..." />
 
@@ -166,7 +171,7 @@ export default function BranchesPage() {
         footer={
           <>
             <Button variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving…' : 'Save'}</Button>
           </>
         }
       >

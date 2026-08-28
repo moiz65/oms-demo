@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { MoreHorizontal, Eye, Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -32,13 +32,29 @@ import {
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOrder, setOrders, updateOrderStatus } from '@/store/slices/ordersSlice'
 import { addDemoOrder, updateDemoOrderStatus } from '@/store/slices/branchesSlice'
-import { selectAuth, selectCustomers, selectIsAllBranches, selectProducts, selectSelectedBranchId, selectUpcomingOrders, selectWriteBranchId } from '@/store/selectors'
+import {
+  selectAddons,
+  selectAuth,
+  selectCustomers,
+  selectDrinks,
+  selectIsAllBranches,
+  selectProducts,
+  selectSelectedBranchId,
+  selectUpcomingOrders,
+  selectWriteBranchId,
+} from '@/store/selectors'
 import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { BranchBadge } from '@/components/shared/BranchBadge'
 import { createOrder, fetchOrders, updateOrderStatusRequest, validateCouponRequest } from '@/lib/api'
-import { ORDER_ADDONS, calcAddonsTotal, getAddonNames } from '@/lib/orderAddons'
+import {
+  calcAddonsTotal,
+  getAddonNames,
+  menuItemsForPicker,
+  resolveOrderAddons,
+} from '@/lib/orderAddons'
 import { buildManualOrderNotes, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyItem = {
   productId: '',
@@ -91,7 +107,11 @@ export default function UpcomingOrdersPage() {
   const orders = useAppSelector(selectUpcomingOrders)
   const customers = useAppSelector(selectCustomers)
   const products = useAppSelector(selectProducts)
+  const drinks = useAppSelector(selectDrinks)
+  const catalogAddons = useAppSelector(selectAddons)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('orders')
   const allMode = useAppSelector(selectIsAllBranches)
   const writeBranchId = useAppSelector(selectWriteBranchId)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
@@ -104,6 +124,11 @@ export default function UpcomingOrdersPage() {
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectTarget, setRejectTarget] = useState(null)
+
+  const menuItems = useMemo(
+    () => menuItemsForPicker(products, drinks),
+    [products, drinks],
+  )
 
   const parsedNotes = selected ? parseOrderNotes(selected.notes) : null
 
@@ -168,7 +193,7 @@ export default function UpcomingOrdersPage() {
   const syncItemPrice = (item, next = {}) => {
     const merged = { ...item, ...next }
     const base = parseFloat(merged.basePrice) || 0
-    const addonsTotal = calcAddonsTotal(merged.addons || [])
+    const addonsTotal = calcAddonsTotal(catalogAddons, merged.addons || [])
     return {
       ...merged,
       price: String(base + addonsTotal),
@@ -184,7 +209,7 @@ export default function UpcomingOrdersPage() {
           return { ...item, price: value, basePrice: value, addons: [] }
         }
         if (field === 'name') {
-          return { ...item, name: value, productId: '' }
+          return { ...item, name: value, productId: '', itemKind: '' }
         }
         return { ...item, [field]: value }
       }),
@@ -192,6 +217,8 @@ export default function UpcomingOrdersPage() {
   }
 
   const handleProductSelect = (index, product) => {
+    const unit =
+      product.discountedPrice != null ? product.discountedPrice : product.price
     setForm((prev) => ({
       ...prev,
       items: prev.items.map((item, i) => {
@@ -199,8 +226,9 @@ export default function UpcomingOrdersPage() {
         return syncItemPrice(item, {
           productId: product.id,
           name: product.name,
-          basePrice: String(product.price),
-          addons: item.addons || [],
+          basePrice: String(unit ?? 0),
+          itemKind: product.kind || product.itemType || 'product',
+          addons: [],
         })
       }),
     }))
@@ -217,6 +245,11 @@ export default function UpcomingOrdersPage() {
         return syncItemPrice(item, { addons })
       }),
     }))
+  }
+
+  const availableAddonsForItem = (item) => {
+    const selectedMenuItem = menuItems.find((p) => p.id === item.productId) || null
+    return resolveOrderAddons(catalogAddons, selectedMenuItem)
   }
 
   const addItemRow = () => {
@@ -289,7 +322,7 @@ export default function UpcomingOrdersPage() {
         name: item.name.trim(),
         qty: parseInt(item.qty, 10) || 1,
         price: parseFloat(item.price) || 0,
-        addonNames: getAddonNames(item.addons),
+        addonNames: getAddonNames(catalogAddons, item.addons),
         itemNote: item.itemNote,
       }))
 
@@ -372,14 +405,17 @@ export default function UpcomingOrdersPage() {
     { header: 'Total', render: (r) => formatCurrency(r.total) },
     {
       header: 'Status',
-      render: (r) => (
-        <OrderStatusSelect
-          key={`${r.id}-${r.status}`}
-          value={r.status}
-          options={getUpcomingStatusOptions(r.status)}
-          onChange={(status) => handleStatusChange(r, status)}
-        />
-      ),
+      render: (r) =>
+        canEdit ? (
+          <OrderStatusSelect
+            key={`${r.id}-${r.status}`}
+            value={r.status}
+            options={getUpcomingStatusOptions(r.status)}
+            onChange={(status) => handleStatusChange(r, status)}
+          />
+        ) : (
+          <StatusBadge status={r.status} />
+        ),
     },
     { header: 'Date', render: (r) => formatDateTime(r.createdAt) },
     {
@@ -404,8 +440,8 @@ export default function UpcomingOrdersPage() {
       <PageHeader
         title="Upcoming Orders"
         description="Manage pending, confirmed, and preparing orders"
-        actionLabel="Add Manual Order"
-        onAction={() => { setForm(emptyForm); setOpen(true) }}
+        actionLabel={canEdit ? 'Add Manual Order' : undefined}
+        onAction={canEdit ? () => { setForm(emptyForm); setOpen(true) } : undefined}
       />
       <DataTable data={orders} columns={columns} searchKey="customerName" searchPlaceholder="Search customers..." />
 
@@ -417,7 +453,7 @@ export default function UpcomingOrdersPage() {
         footer={
           <>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Create Order'}</Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving...' : 'Create Order'}</Button>
           </>
         }
       >
@@ -472,14 +508,16 @@ export default function UpcomingOrdersPage() {
               <div key={index} className="rounded-lg border p-3 space-y-3">
                 <div className="grid grid-cols-[1fr_80px_120px_40px] gap-2 items-end">
                   <div className="grid gap-1">
-                    <Label className="text-xs">Product</Label>
+                    <Label className="text-xs">Menu item</Label>
                     <ProductSearchSelect
-                      products={products}
+                      products={menuItems}
                       value={item.name}
                       productId={item.productId}
                       onSelect={(product) => handleProductSelect(index, product)}
                       onNameChange={(name) => updateItem(index, 'name', name)}
-                      placeholder="Select a product..."
+                      placeholder="Select product or drink..."
+                      searchPlaceholder="Search products & drinks..."
+                      emptyLabel="No menu items found"
                     />
                   </div>
                   <div className="grid gap-1">
@@ -494,21 +532,33 @@ export default function UpcomingOrdersPage() {
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-xs">Add-ons</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ORDER_ADDONS.map((addon) => (
-                      <label key={addon.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                        <Checkbox
-                          checked={item.addons.includes(addon.id)}
-                          onCheckedChange={() => toggleAddon(index, addon.id)}
-                        />
-                        <span>{addon.name}</span>
-                        <span className="text-muted-foreground">+{formatCurrency(addon.price)}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                {(() => {
+                  const itemAddons = availableAddonsForItem(item)
+                  if (!itemAddons.length) {
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        No catalog add-ons available for this item.
+                      </p>
+                    )
+                  }
+                  return (
+                    <div className="space-y-2">
+                      <Label className="text-xs">Add-ons</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {itemAddons.map((addon) => (
+                          <label key={addon.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                            <Checkbox
+                              checked={item.addons.includes(addon.id)}
+                              onCheckedChange={() => toggleAddon(index, addon.id)}
+                            />
+                            <span>{addon.name}</span>
+                            <span className="text-muted-foreground">+{formatCurrency(addon.price)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })()}
                 <div className="grid gap-1">
                   <Label className="text-xs">Item note</Label>
                   <Input

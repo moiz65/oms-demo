@@ -55,9 +55,15 @@ export function OrdersCustomersSync() {
 
     async function load(showError = false) {
       try {
+        const safe = (p) =>
+          p.catch((err) => {
+            if (isUnauthorizedError(err)) throw err
+            return []
+          })
+
         const [orders, customers] = await Promise.all([
-          fetchOrders(token, branchParams),
-          fetchCustomers(token, branchParams),
+          safe(fetchOrders(token, branchParams)),
+          safe(fetchCustomers(token, branchParams)),
         ])
         if (!active) return
 

@@ -1,5 +1,5 @@
 import { verifyAccessToken } from '../utils/jwt.js'
-import { findUserById } from '../models/user.model.js'
+import { findUserById, loadUserBranchIds } from '../models/user.model.js'
 import { resolveUserPermissions } from '../services/rbac.service.js'
 import { ApiError } from '../utils/response.js'
 
@@ -24,6 +24,7 @@ export async function authenticate(req, _res, next) {
     }
 
     const rbac = await resolveUserPermissions(user)
+    const branchIds = await loadUserBranchIds(user.id)
 
     req.user = {
       id: user.id,
@@ -32,6 +33,7 @@ export async function authenticate(req, _res, next) {
       roleId: rbac.roleId,
       roleName: rbac.roleName,
       permissions: rbac.permissions,
+      branchIds: branchIds || [],
     }
     req.authType = 'jwt'
     next()

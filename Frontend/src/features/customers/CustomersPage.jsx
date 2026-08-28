@@ -35,6 +35,7 @@ import { formatCurrency, formatDate } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { createCustomer, deleteCustomerRequest, fetchCustomers } from '@/lib/api'
 import { BranchBadge } from '@/components/shared/BranchBadge'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', email: '', phone: '' }
 
@@ -59,6 +60,8 @@ export default function CustomersPage() {
   const customers = useAppSelector(selectCustomers)
   const orders = useAppSelector(selectOrders)
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('customers')
   const allMode = useAppSelector(selectIsAllBranches)
   const writeBranchId = useAppSelector(selectWriteBranchId)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
@@ -200,9 +203,11 @@ export default function CustomersPage() {
             <DropdownMenuItem onClick={() => setSelected(r)}>
               <Eye className="mr-2 h-4 w-4" /> View Details
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onClick={() => setDeleteId(r.id)}>
-              Delete
-            </DropdownMenuItem>
+            {canEdit ? (
+              <DropdownMenuItem className="text-destructive" onClick={() => setDeleteId(r.id)}>
+                Delete
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ),
@@ -214,8 +219,8 @@ export default function CustomersPage() {
       <PageHeader
         title="Customers"
         description="Manage your restaurant customers"
-        actionLabel="Add Customer"
-        onAction={() => { setForm(emptyForm); setOpen(true) }}
+        actionLabel={canEdit ? 'Add Customer' : undefined}
+        onAction={canEdit ? () => { setForm(emptyForm); setOpen(true) } : undefined}
       />
 
       <div className="mb-4 rounded-lg border bg-card p-4 space-y-3">
@@ -302,7 +307,7 @@ export default function CustomersPage() {
         footer={
           <>
             <Button type="button" variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save Customer'}</Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving...' : 'Save Customer'}</Button>
           </>
         }
       >

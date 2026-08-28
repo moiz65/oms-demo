@@ -28,6 +28,8 @@ export function ProductSearchSelect({
   onSelect,
   onNameChange,
   placeholder = 'Select a product...',
+  searchPlaceholder = 'Search products...',
+  emptyLabel = 'No products found',
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -37,7 +39,11 @@ export function ProductSearchSelect({
     const q = query.trim().toLowerCase()
     const list = products.filter((p) => p.status === 'active' || !p.status)
     if (!q) return list
-    return list.filter((p) => (p.name || '').toLowerCase().includes(q))
+    return list.filter((p) => {
+      const name = (p.name || '').toLowerCase()
+      const kind = (p.kind || p.itemType || '').toLowerCase()
+      return name.includes(q) || kind.includes(q)
+    })
   }, [products, query])
 
   useEffect(() => {
@@ -82,14 +88,14 @@ export function ProductSearchSelect({
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search products..."
+            placeholder={searchPlaceholder}
             className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
           />
         </div>
         <div className="max-h-60 overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <div className="space-y-2 px-3 py-4">
-              <p className="text-sm text-muted-foreground">No products found</p>
+              <p className="text-sm text-muted-foreground">{emptyLabel}</p>
               {query.trim() && onNameChange && (
                 <button
                   type="button"
@@ -104,31 +110,45 @@ export function ProductSearchSelect({
               )}
             </div>
           ) : (
-            filtered.map((product) => (
-              <button
-                key={product.id}
-                type="button"
-                className={cn(
-                  'flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent',
-                  productId === product.id && 'bg-accent',
-                )}
-                onClick={() => handlePick(product)}
-              >
-                <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <Check
-                    className={cn(
-                      'h-3.5 w-3.5 shrink-0',
-                      productId === product.id ? 'opacity-100' : 'opacity-0',
+            filtered.map((product) => {
+              const kind = product.kind || product.itemType
+              const kindLabel =
+                kind === 'drink' ? 'Drink' : kind === 'addon' ? 'Add-on' : null
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  className={cn(
+                    'flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent',
+                    productId === product.id && 'bg-accent',
+                  )}
+                  onClick={() => handlePick(product)}
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <Check
+                      className={cn(
+                        'h-3.5 w-3.5 shrink-0',
+                        productId === product.id ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+                    <ProductThumb image={product.image} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{product.name}</span>
+                      {kindLabel ? (
+                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          {kindLabel}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {formatCurrency(
+                      product.discountedPrice != null ? product.discountedPrice : product.price,
                     )}
-                  />
-                  <ProductThumb image={product.image} />
-                  <span className="truncate font-medium">{product.name}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {formatCurrency(product.price)}
-                </span>
-              </button>
-            ))
+                  </span>
+                </button>
+              )
+            })
           )}
         </div>
       </PopoverContent>

@@ -22,6 +22,7 @@ import {
   deleteTaxCodeRequest,
   updateTaxCodeRequest,
 } from '@/lib/api'
+import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', code: '', rate: '17', active: true }
 
@@ -29,6 +30,8 @@ export default function TaxCodesPage() {
   const dispatch = useAppDispatch()
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
+  const { canManage } = usePermission()
+  const canEdit = canManage('settings')
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -108,19 +111,21 @@ export default function TaxCodesPage() {
       header: 'Status',
       render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} />,
     },
-    {
-      header: '',
-      render: (r) => (
-        <div className="flex gap-1 justify-end">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ),
-    },
+    ...(canEdit
+      ? [{
+          header: '',
+          render: (r) => (
+            <div className="flex gap-1 justify-end">
+              <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => setDeleteId(r.id)}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </div>
+          ),
+        }]
+      : []),
   ]
 
   return (
@@ -128,7 +133,7 @@ export default function TaxCodesPage() {
       <PageHeader
         title="Tax Codes"
         description="Define tax rates and attach them to products, deals, and offers as included or separate"
-        action={<Button onClick={openCreate}>Add Tax Code</Button>}
+        action={canEdit ? <Button onClick={openCreate}>Add Tax Code</Button> : undefined}
       />
       <DataTable data={taxCodes} columns={columns} searchKey="name" searchPlaceholder="Search tax codes..." />
 
@@ -139,7 +144,7 @@ export default function TaxCodesPage() {
         footer={
           <>
             <Button variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving…' : 'Save'}</Button>
           </>
         }
       >
@@ -171,7 +176,7 @@ export default function TaxCodesPage() {
         </div>
         <div className="flex items-center justify-between rounded-md border px-3 py-2">
           <Label>Active</Label>
-          <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
+          <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} disabled={!canEdit} />
         </div>
       </FormDialog>
 
