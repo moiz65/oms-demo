@@ -26,7 +26,7 @@ import {
 } from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addAddon, updateAddon, deleteAddon } from '@/store/slices/addonsSlice'
-import { selectAddons, selectAuth, selectIsAllBranches } from '@/store/selectors'
+import { selectBranchAddons, selectAuth, selectIsAllBranches } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
 import {
   createAddonRequest,
@@ -43,7 +43,7 @@ export default function AddonsPage() {
   const { canManage } = usePermission()
   const canEdit = canManage('products')
 
-  const addons = useAppSelector(selectAddons)
+  const addons = useAppSelector(selectBranchAddons)
   const { token } = useAppSelector(selectAuth)
   const allMode = useAppSelector(selectIsAllBranches)
   const defaultBranchScope = useDefaultBranchScope()

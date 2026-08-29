@@ -15,20 +15,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { FormDialog, FormSection } from '@/components/shared/FormDialog'
 import {
   BranchScopeField,
+  BRANCH_SCOPE_ALL,
   branchScopeFromRecord,
   branchScopeToApi,
   useDefaultBranchScope,
 } from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOffer, updateOffer, deleteOffer } from '@/store/slices/marketingSlice'
-import {
-  selectAuth,
-  selectOffers,
-  selectCategories,
-  selectProducts,
-  selectDrinks,
-  selectAddons,
-} from '@/store/selectors'
+import { selectAuth, selectBranchCategories, selectBranchOffers, selectBranchNameById } from '@/store/selectors'
 import { formatDate } from '@/lib/formatters'
 import {
   createOfferRequest,
@@ -36,6 +30,7 @@ import {
   updateOfferRequest,
 } from '@/lib/api'
 import { usePermission } from '@/hooks/usePermission'
+import { useCatalogForBranchScope } from '@/hooks/useCatalogForBranchScope'
 import { activeCatalogAddons } from '@/lib/orderAddons'
 
 const NONE = '__none__'
@@ -73,11 +68,8 @@ const TYPE_LABELS = {
 
 export default function OffersPage() {
   const dispatch = useAppDispatch()
-  const offers = useAppSelector(selectOffers)
-  const categories = useAppSelector(selectCategories)
-  const products = useAppSelector(selectProducts)
-  const drinks = useAppSelector(selectDrinks)
-  const addons = useAppSelector(selectAddons)
+  const offers = useAppSelector(selectBranchOffers)
+  const categories = useAppSelector(selectBranchCategories)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
   const { canManage } = usePermission()
@@ -88,21 +80,29 @@ export default function OffersPage() {
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const { products, drinks, addons } = useCatalogForBranchScope(form.branchScope)
+  const branchNames = useAppSelector(selectBranchNameById)
+  const showBranchInPicker = !form.branchScope || form.branchScope === BRANCH_SCOPE_ALL
 
   const menuItems = useMemo(() => {
+    const label = (name, branchId) => {
+      if (!showBranchInPicker || !branchId) return name
+      const branch = branchNames[branchId]
+      return branch ? `${name} (${branch})` : name
+    }
     const productItems = (products || [])
       .filter((p) => p.status === 'active' || !p.status)
-      .map((p) => ({ id: p.id, name: p.name, kind: 'Product' }))
+      .map((p) => ({ id: p.id, name: label(p.name, p.branchId), kind: 'Product' }))
     const drinkItems = (drinks || [])
       .filter((d) => d.status === 'active' || !d.status)
-      .map((d) => ({ id: d.id, name: d.name, kind: 'Drink' }))
+      .map((d) => ({ id: d.id, name: label(d.name, d.branchId), kind: 'Drink' }))
     const addonItems = activeCatalogAddons(addons).map((a) => ({
       id: a.id,
-      name: a.name,
+      name: label(a.name, a.branchId),
       kind: 'Add-on',
     }))
     return [...productItems, ...drinkItems, ...addonItems]
-  }, [products, drinks, addons])
+  }, [products, drinks, addons, showBranchInPicker, branchNames])
 
   const resetAndClose = () => {
     setOpen(false)

@@ -25,8 +25,24 @@ export const selectBranches = (state) => state.branches?.items || []
 export const selectSelectedBranchId = (state) => state.branches?.selectedBranchId || ALL_BRANCHES
 export const selectIsAllBranches = (state) => isAllBranches(selectSelectedBranchId(state))
 
+/** Branches the current user is allowed to see (HQ = all, branch user = assigned only). */
+export const selectAccessibleBranches = createSelector(
+  [selectBranches, selectCurrentUser],
+  (branches, user) => {
+    const assigned = Array.isArray(user?.branchIds) ? user.branchIds.filter(Boolean) : []
+    const isHqUser = user?.role === 'admin' || assigned.length === 0
+    if (isHqUser) return branches
+    return branches.filter((b) => assigned.includes(b.id))
+  },
+)
+
 export const selectActiveBranches = createSelector([selectBranches], (branches) =>
   branches.filter((b) => b.status !== 'inactive')
+)
+
+export const selectAccessibleActiveBranches = createSelector(
+  [selectAccessibleBranches],
+  (branches) => branches.filter((b) => b.status !== 'inactive'),
 )
 
 export const selectCurrentBranch = createSelector(
@@ -161,14 +177,51 @@ export const selectRecentOrders = createSelector([selectOrders], (orders) =>
   [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10)
 )
 
+const branchCatalogOpts = { includeAllScoped: true }
+
 export const selectBranchProducts = createSelector(
   [selectProducts, selectSelectedBranchId],
-  (products, branchId) => filterByBranch(products, branchId),
+  (products, branchId) => filterByBranch(products, branchId, branchCatalogOpts),
+)
+
+export const selectBranchDrinks = createSelector(
+  [selectDrinks, selectSelectedBranchId],
+  (drinks, branchId) => filterByBranch(drinks, branchId, branchCatalogOpts),
+)
+
+export const selectBranchAddons = createSelector(
+  [selectAddons, selectSelectedBranchId],
+  (addons, branchId) => filterByBranch(addons, branchId, branchCatalogOpts),
 )
 
 export const selectBranchCategories = createSelector(
   [selectCategories, selectSelectedBranchId],
-  (categories, branchId) => filterByBranch(categories, branchId, { includeAllScoped: true }),
+  (categories, branchId) => filterByBranch(categories, branchId, branchCatalogOpts),
+)
+
+export const selectBranchBrands = createSelector(
+  [selectBrands, selectSelectedBranchId],
+  (brands, branchId) => filterByBranch(brands, branchId, branchCatalogOpts),
+)
+
+export const selectBranchCoupons = createSelector(
+  [selectCoupons, selectSelectedBranchId],
+  (coupons, branchId) => filterByBranch(coupons, branchId, branchCatalogOpts),
+)
+
+export const selectBranchDiscounts = createSelector(
+  [selectDiscounts, selectSelectedBranchId],
+  (discounts, branchId) => filterByBranch(discounts, branchId, branchCatalogOpts),
+)
+
+export const selectBranchOffers = createSelector(
+  [selectOffers, selectSelectedBranchId],
+  (offers, branchId) => filterByBranch(offers, branchId, branchCatalogOpts),
+)
+
+export const selectBranchDeals = createSelector(
+  [selectDeals, selectSelectedBranchId],
+  (deals, branchId) => filterByBranch(deals, branchId, branchCatalogOpts),
 )
 
 export const selectTopProducts = createSelector(

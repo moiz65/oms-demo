@@ -53,8 +53,6 @@ const branchesSlice = createSlice({
       state.demoCarts = state.demoCarts.filter((c) => c.id !== action.payload)
     },
     resetBranchDemo: (state) => {
-      state.items = []
-      state.selectedBranchId = ALL_BRANCHES
       state.demoOrders = []
       state.demoCustomers = []
       state.demoCarts = []

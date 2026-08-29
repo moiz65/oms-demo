@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -19,8 +19,9 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDiscount, updateDiscount, deleteDiscount } from '@/store/slices/marketingSlice'
-import { selectAuth, selectDiscounts, selectCategories } from '@/store/selectors'
+import { selectAuth, selectBranchDiscounts, selectCategories } from '@/store/selectors'
 import { formatDate, formatCurrency } from '@/lib/formatters'
+import { filterByBranch } from '@/lib/branches'
 import {
   createDiscountRequest,
   deleteDiscountRequest,
@@ -43,8 +44,8 @@ const emptyForm = {
 
 export default function DiscountsPage() {
   const dispatch = useAppDispatch()
-  const discounts = useAppSelector(selectDiscounts)
-  const categories = useAppSelector(selectCategories)
+  const discounts = useAppSelector(selectBranchDiscounts)
+  const allCategories = useAppSelector(selectCategories)
   const { token } = useAppSelector(selectAuth)
   const { canManage } = usePermission()
   const canEdit = canManage('marketing')
@@ -54,6 +55,11 @@ export default function DiscountsPage() {
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+
+  const formCategories = useMemo(
+    () => filterByBranch(allCategories, form.branchScope || 'all', { includeAllScoped: true }),
+    [allCategories, form.branchScope],
+  )
 
   const resetAndClose = () => {
     setOpen(false)
@@ -242,7 +248,7 @@ export default function DiscountsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>All categories</SelectItem>
-                {categories.map((c) => (
+                {formCategories.map((c) => (
                   <SelectItem key={c.id} value={c.name}>
                     {c.name}
                   </SelectItem>

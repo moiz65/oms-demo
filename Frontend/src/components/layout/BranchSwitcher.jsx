@@ -12,7 +12,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import {
-  selectActiveBranches,
+  selectAccessibleActiveBranches,
   selectCurrentUser,
   selectIsAllBranches,
   selectSelectedBranchId,
@@ -21,16 +21,14 @@ import { ALL_BRANCHES } from '@/lib/branches'
 
 export function BranchSwitcher() {
   const dispatch = useAppDispatch()
-  const branches = useAppSelector(selectActiveBranches)
+  const branches = useAppSelector(selectAccessibleActiveBranches)
   const user = useAppSelector(selectCurrentUser)
   const selectedId = useAppSelector(selectSelectedBranchId)
   const allMode = useAppSelector(selectIsAllBranches)
 
   const assignedIds = Array.isArray(user?.branchIds) ? user.branchIds.filter(Boolean) : []
-  const isHqUser = assignedIds.length === 0
-  const visibleBranches = isHqUser
-    ? branches
-    : branches.filter((b) => assignedIds.includes(b.id))
+  const isHqUser = user?.role === 'admin' || assignedIds.length === 0
+  const visibleBranches = branches
   const canViewAll = isHqUser || assignedIds.length > 1
   const current = visibleBranches.find((b) => b.id === selectedId)
 

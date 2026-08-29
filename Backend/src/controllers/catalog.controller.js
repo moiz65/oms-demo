@@ -207,17 +207,17 @@ export const removeShippingMethod = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeShippingMethod(req.params.id))
 })
 
-export const listBranches = wrap(async (_req, res) => {
-  sendSuccess(res, { branches: await catalogService.listBranches() })
+export const listBranches = wrap(async (req, res) => {
+  sendSuccess(res, { branches: await catalogService.listBranches(req.user) })
 })
 export const createBranch = wrap(async (req, res) => {
-  sendSuccess(res, { branch: await catalogService.createBranch(req.body) }, 201)
+  sendSuccess(res, { branch: await catalogService.createBranch(req.body, req.user) }, 201)
 })
 export const updateBranch = wrap(async (req, res) => {
-  sendSuccess(res, { branch: await catalogService.updateBranch(req.params.id, req.body) })
+  sendSuccess(res, { branch: await catalogService.updateBranch(req.params.id, req.body, req.user) })
 })
 export const removeBranch = wrap(async (req, res) => {
-  sendSuccess(res, await catalogService.removeBranch(req.params.id))
+  sendSuccess(res, await catalogService.removeBranch(req.params.id, req.user))
 })
 
 export const listCarts = wrap(async (req, res) => {

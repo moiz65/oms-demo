@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -11,11 +11,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { addBranch, deleteBranch, updateBranch } from '@/store/slices/branchesSlice'
-import { selectAuth, selectBranches } from '@/store/selectors'
+import { addBranch, deleteBranch, setBranches, updateBranch } from '@/store/slices/branchesSlice'
+import { selectAccessibleBranches, selectAuth, selectCurrentUser } from '@/store/selectors'
 import {
   createBranchRequest,
   deleteBranchRequest,
+  fetchBranches,
   updateBranchRequest,
 } from '@/lib/api'
 import { usePermission } from '@/hooks/usePermission'
@@ -33,15 +34,49 @@ const emptyForm = {
 
 export default function BranchesPage() {
   const dispatch = useAppDispatch()
-  const branches = useAppSelector(selectBranches)
+  const branches = useAppSelector(selectAccessibleBranches)
+  const user = useAppSelector(selectCurrentUser)
   const { token } = useAppSelector(selectAuth)
   const { canManage } = usePermission()
-  const canEdit = canManage('branches')
+  const canManageBranches = canManage('branches')
+
+  const assignedIds = Array.isArray(user?.branchIds) ? user.branchIds.filter(Boolean) : []
+  const isHqUser = user?.role === 'admin' || assignedIds.length === 0
+  const canCreate = isHqUser && canManageBranches
+
+  const canEditBranch = (branch) => {
+    if (!canManageBranches) return false
+    if (isHqUser) return true
+    return assignedIds.includes(branch.id)
+  }
+
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!token) return
+    let active = true
+    setLoading(true)
+    fetchBranches(token)
+      .then((list) => {
+        if (!active) return
+        if (Array.isArray(list)) dispatch(setBranches(list))
+      })
+      .catch((err) => {
+        if (!active) return
+        toast.error(err.message || 'Failed to load branches')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [dispatch, token])
 
   const resetAndClose = () => {
     setOpen(false)
@@ -116,6 +151,8 @@ export default function BranchesPage() {
     }
   }
 
+  const showActionsColumn = branches.some((b) => canEditBranch(b))
+
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Code', key: 'code' },
@@ -132,24 +169,27 @@ export default function BranchesPage() {
       ),
     },
     { header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    ...(canEdit
+    ...(showActionsColumn
       ? [{
           header: 'Actions',
-          render: (r) => (
-            <div className="flex gap-1">
-              <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={r.isPrimary}
-                onClick={() => setDeleteId(r.id)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ),
+          render: (r) =>
+            canEditBranch(r) ? (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                {isHqUser ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={r.isPrimary}
+                    onClick={() => setDeleteId(r.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null,
         }]
       : []),
   ]
@@ -158,11 +198,27 @@ export default function BranchesPage() {
     <div>
       <PageHeader
         title="Branches"
-        description="Manage restaurant locations. Branches appear on the ordering website for pickup and filter admin orders by location."
-        actionLabel={canEdit ? 'Add branch' : undefined}
-        onAction={canEdit ? openCreate : undefined}
+        description={
+          isHqUser
+            ? 'Manage restaurant locations. Branches appear on the ordering website for pickup and filter admin orders by location.'
+            : 'View and update your assigned branch location details.'
+        }
+        actionLabel={canCreate ? 'Add branch' : undefined}
+        onAction={canCreate ? openCreate : undefined}
       />
-      <DataTable data={branches} columns={columns} searchKey="name" searchPlaceholder="Search branches..." />
+      <DataTable
+        data={branches}
+        columns={columns}
+        searchKey="name"
+        searchPlaceholder="Search branches..."
+        emptyMessage={
+          loading
+            ? 'Loading branches…'
+            : isHqUser
+              ? 'No branches yet. Add your first location.'
+              : 'No branch assigned to your account. Ask an administrator to assign you to a branch.'
+        }
+      />
 
       <FormDialog
         open={open}
@@ -171,7 +227,9 @@ export default function BranchesPage() {
         footer={
           <>
             <Button variant="outline" onClick={resetAndClose}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving || !canEdit}>{saving ? 'Saving…' : 'Save'}</Button>
+            <Button onClick={handleSave} disabled={saving || !canManageBranches}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
           </>
         }
       >

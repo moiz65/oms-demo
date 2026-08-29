@@ -33,12 +33,12 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOrder, setOrders, updateOrderStatus } from '@/store/slices/ordersSlice'
 import { addDemoOrder, updateDemoOrderStatus } from '@/store/slices/branchesSlice'
 import {
-  selectAddons,
+  selectBranchAddons,
   selectAuth,
+  selectBranchDrinks,
+  selectBranchProducts,
   selectCustomers,
-  selectDrinks,
   selectIsAllBranches,
-  selectProducts,
   selectSelectedBranchId,
   selectUpcomingOrders,
   selectWriteBranchId,
@@ -106,9 +106,9 @@ export default function UpcomingOrdersPage() {
   const dispatch = useAppDispatch()
   const orders = useAppSelector(selectUpcomingOrders)
   const customers = useAppSelector(selectCustomers)
-  const products = useAppSelector(selectProducts)
-  const drinks = useAppSelector(selectDrinks)
-  const catalogAddons = useAppSelector(selectAddons)
+  const products = useAppSelector(selectBranchProducts)
+  const drinks = useAppSelector(selectBranchDrinks)
+  const catalogAddons = useAppSelector(selectBranchAddons)
   const { token } = useAppSelector(selectAuth)
   const { canManage } = usePermission()
   const canEdit = canManage('orders')

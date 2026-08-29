@@ -10,7 +10,7 @@ import { setCarts } from '@/store/slices/cartsSlice'
 import { setMarketing } from '@/store/slices/marketingSlice'
 import { setSettings } from '@/store/slices/settingsSlice'
 import { setBranches } from '@/store/slices/branchesSlice'
-import { selectAuth, selectSelectedBranchId } from '@/store/selectors'
+import { selectAuth } from '@/store/selectors'
 import {
   fetchAdminUsers,
   fetchBranches,
@@ -29,19 +29,15 @@ import {
   fetchTaxCodes,
   isUnauthorizedError,
 } from '@/lib/api'
-import { apiBranchParams } from '@/lib/branches'
 import { logout } from '@/store/slices/authSlice'
 
 export function CatalogSync() {
   const dispatch = useAppDispatch()
   const { token, isAuthenticated } = useAppSelector(selectAuth)
-  const selectedBranchId = useAppSelector(selectSelectedBranchId)
-
   useEffect(() => {
     if (!isAuthenticated || !token) return
 
     let active = true
-    const branchParams = apiBranchParams(selectedBranchId)
 
     async function load(showError = false) {
       try {
@@ -50,6 +46,13 @@ export function CatalogSync() {
             if (isUnauthorizedError(err)) throw err
             return fallback
           })
+
+        let branchList = null
+        try {
+          branchList = await fetchBranches(token)
+        } catch (err) {
+          if (isUnauthorizedError(err)) throw err
+        }
 
         const [
           products,
@@ -62,23 +65,21 @@ export function CatalogSync() {
           discounts,
           offers,
           deals,
-          branchList,
           taxCodes,
           paymentGateways,
           shippingMethods,
           users,
         ] = await Promise.all([
-          safe(fetchCatalogProducts(token, branchParams)),
+          safe(fetchCatalogProducts(token)),
           safe(fetchCatalogCategories(token)),
           safe(fetchCatalogBrands(token)),
-          safe(fetchCatalogAddons(token, branchParams)),
-          safe(fetchCatalogDrinks(token, branchParams)),
-          safe(fetchCatalogCarts(token, branchParams)),
-          safe(fetchCatalogCoupons(token, branchParams)),
-          safe(fetchCatalogDiscounts(token, branchParams)),
-          safe(fetchCatalogOffers(token, branchParams)),
-          safe(fetchCatalogDeals(token, branchParams)),
-          safe(fetchBranches(token)),
+          safe(fetchCatalogAddons(token)),
+          safe(fetchCatalogDrinks(token)),
+          safe(fetchCatalogCarts(token)),
+          safe(fetchCatalogCoupons(token)),
+          safe(fetchCatalogDiscounts(token)),
+          safe(fetchCatalogOffers(token)),
+          safe(fetchCatalogDeals(token)),
           safe(fetchTaxCodes(token)),
           safe(fetchPaymentGateways(token)),
           safe(fetchShippingMethods(token)),
@@ -101,7 +102,9 @@ export function CatalogSync() {
             taxCodes: taxCodes || [],
           }),
         )
-        dispatch(setBranches(branchList || []))
+        if (Array.isArray(branchList)) {
+          dispatch(setBranches(branchList))
+        }
       } catch (err) {
         if (!active) return
         if (isUnauthorizedError(err)) {
@@ -120,7 +123,7 @@ export function CatalogSync() {
       active = false
       window.clearInterval(intervalId)
     }
-  }, [dispatch, isAuthenticated, token, selectedBranchId])
+  }, [dispatch, isAuthenticated, token])
 
   return null
 }

@@ -1047,15 +1047,37 @@ export async function getPublicShippingMethods() {
 }
 
 // Branches
-export async function listBranches() {
-  return catalog.findAllBranches()
+export async function listBranches(actor = null) {
+  const branches = await catalog.findAllBranches()
+  const assigned = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isHqUser = actor?.role === 'admin' || assigned.length === 0
+  if (!actor || isHqUser) return branches
+  return branches.filter((b) => assigned.includes(b.id))
+}
+
+function assertBranchAccess(actor, branchId, { write = false } = {}) {
+  const assigned = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isHqUser = actor?.role === 'admin' || assigned.length === 0
+  if (!actor || isHqUser) return
+  if (!assigned.includes(branchId)) {
+    throw new ApiError(403, write ? 'You can only manage your assigned branch(es)' : 'Branch not found')
+  }
+}
+
+function assertCanCreateBranch(actor) {
+  const assigned = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isHqUser = actor?.role === 'admin' || assigned.length === 0
+  if (!isHqUser) {
+    throw new ApiError(403, 'Only headquarters users can create new branches')
+  }
 }
 
 export async function getPublicBranches() {
   return catalog.findActiveBranches()
 }
 
-export async function createBranch(body) {
+export async function createBranch(body, actor = null) {
+  assertCanCreateBranch(actor)
   const name = requireString(body.name, 'name')
   const code = (body.code || name.slice(0, 3)).trim().toUpperCase()
   return catalog.insertBranch({
@@ -1072,9 +1094,10 @@ export async function createBranch(body) {
   })
 }
 
-export async function updateBranch(id, body) {
+export async function updateBranch(id, body, actor = null) {
   const existing = await catalog.findBranchById(id)
   if (!existing) throw new ApiError(404, 'Branch not found')
+  assertBranchAccess(actor, id, { write: true })
   return catalog.updateBranchRecord(id, {
     name: requireString(body.name ?? existing.name, 'name'),
     code: (body.code ?? existing.code).trim().toUpperCase(),
@@ -1089,9 +1112,10 @@ export async function updateBranch(id, body) {
   })
 }
 
-export async function removeBranch(id) {
+export async function removeBranch(id, actor = null) {
   const existing = await catalog.findBranchById(id)
   if (!existing) throw new ApiError(404, 'Branch not found')
+  assertCanCreateBranch(actor)
   if (existing.isPrimary) {
     throw new ApiError(400, 'Cannot delete the primary branch')
   }

@@ -16,7 +16,7 @@ import {
 } from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addBrand, updateBrand, deleteBrand } from '@/store/slices/brandsSlice'
-import { selectAuth } from '@/store/selectors'
+import { selectAuth, selectBranchBrands } from '@/store/selectors'
 import {
   createBrandRequest,
   updateBrandRequest,
@@ -31,7 +31,7 @@ export default function BrandsPage() {
   const { canManage } = usePermission()
   const canEdit = canManage('products')
 
-  const brands = useAppSelector((s) => s.brands.items)
+  const brands = useAppSelector(selectBranchBrands)
   const { token } = useAppSelector(selectAuth)
   const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)

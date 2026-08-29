@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCoupon, updateCoupon, deleteCoupon } from '@/store/slices/marketingSlice'
-import { selectAuth, selectCoupons } from '@/store/selectors'
+import { selectAuth, selectBranchCoupons } from '@/store/selectors'
 import { formatDate, formatCurrency } from '@/lib/formatters'
 import {
   createCouponRequest,
@@ -41,7 +41,7 @@ const emptyCoupon = {
 
 export default function CouponsPage() {
   const dispatch = useAppDispatch()
-  const coupons = useAppSelector(selectCoupons)
+  const coupons = useAppSelector(selectBranchCoupons)
   const { token } = useAppSelector(selectAuth)
   const { canManage } = usePermission()
   const canEdit = canManage('marketing')

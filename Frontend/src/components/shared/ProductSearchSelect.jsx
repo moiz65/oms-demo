@@ -30,6 +30,8 @@ export function ProductSearchSelect({
   placeholder = 'Select a product...',
   searchPlaceholder = 'Search products...',
   emptyLabel = 'No products found',
+  showBranch = false,
+  branchNames = {},
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -42,9 +44,10 @@ export function ProductSearchSelect({
     return list.filter((p) => {
       const name = (p.name || '').toLowerCase()
       const kind = (p.kind || p.itemType || '').toLowerCase()
-      return name.includes(q) || kind.includes(q)
+      const branch = showBranch && p.branchId ? (branchNames[p.branchId] || p.branchId).toLowerCase() : ''
+      return name.includes(q) || kind.includes(q) || branch.includes(q)
     })
-  }, [products, query])
+  }, [products, query, showBranch, branchNames])
 
   useEffect(() => {
     if (open) {
@@ -114,6 +117,8 @@ export function ProductSearchSelect({
               const kind = product.kind || product.itemType
               const kindLabel =
                 kind === 'drink' ? 'Drink' : kind === 'addon' ? 'Add-on' : null
+              const branchLabel =
+                showBranch && product.branchId ? branchNames[product.branchId] || product.branchId : null
               return (
                 <button
                   key={product.id}
@@ -137,6 +142,11 @@ export function ProductSearchSelect({
                       {kindLabel ? (
                         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                           {kindLabel}
+                        </span>
+                      ) : null}
+                      {branchLabel ? (
+                        <span className="text-[10px] text-muted-foreground truncate block">
+                          {branchLabel}
                         </span>
                       ) : null}
                     </span>

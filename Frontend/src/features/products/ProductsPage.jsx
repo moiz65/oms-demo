@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addProduct, updateProduct, deleteProduct } from '@/store/slices/productsSlice'
-import { selectProducts, selectCategories, selectBrands, selectAddons, selectAuth, selectDiscounts, selectIsAllBranches } from '@/store/selectors'
+import { selectBranchProducts, selectCategories, selectBrands, selectAuth, selectDiscounts, selectIsAllBranches, selectSelectedBranchId } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
 import { filterByBranch } from '@/lib/branches'
 import {
@@ -52,6 +52,7 @@ import {
   deleteProductRequest,
   resolveMediaUrl,
 } from '@/lib/api'
+import { useCatalogForBranchScope } from '@/hooks/useCatalogForBranchScope'
 import { usePermission } from '@/hooks/usePermission'
 
 /** Backend uses -1 for unlimited stock (shown as ∞) */
@@ -117,11 +118,11 @@ export default function ProductsPage() {
   const { canManage } = usePermission()
   const canEdit = canManage('products')
 
-  const products = useAppSelector(selectProducts)
-  const categories = useAppSelector(selectCategories)
-  const brands = useAppSelector(selectBrands)
-  const addons = useAppSelector(selectAddons)
-  const discounts = useAppSelector(selectDiscounts)
+  const products = useAppSelector(selectBranchProducts)
+  const allCategories = useAppSelector(selectCategories)
+  const allBrands = useAppSelector(selectBrands)
+  const allDiscounts = useAppSelector(selectDiscounts)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
   const allMode = useAppSelector(selectIsAllBranches)
@@ -132,16 +133,32 @@ export default function ProductsPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [filters, setFilters] = useState(defaultFilters)
+  const { addons: formAddons } = useCatalogForBranchScope(form.branchScope)
 
-  const formCategories = useMemo(() => {
-    if (!form.branchScope || form.branchScope === 'all') return categories
-    return filterByBranch(categories, form.branchScope, { includeAllScoped: true })
-  }, [categories, form.branchScope])
+  const categories = useMemo(
+    () => filterByBranch(allCategories, selectedBranchId, { includeAllScoped: true }),
+    [allCategories, selectedBranchId],
+  )
 
-  const formBrands = useMemo(() => {
-    if (!form.branchScope || form.branchScope === 'all') return brands
-    return filterByBranch(brands, form.branchScope, { includeAllScoped: true })
-  }, [brands, form.branchScope])
+  const brands = useMemo(
+    () => filterByBranch(allBrands, selectedBranchId, { includeAllScoped: true }),
+    [allBrands, selectedBranchId],
+  )
+
+  const formCategories = useMemo(
+    () => filterByBranch(allCategories, form.branchScope || 'all', { includeAllScoped: true }),
+    [allCategories, form.branchScope],
+  )
+
+  const formBrands = useMemo(
+    () => filterByBranch(allBrands, form.branchScope || 'all', { includeAllScoped: true }),
+    [allBrands, form.branchScope],
+  )
+
+  const formDiscounts = useMemo(
+    () => filterByBranch(allDiscounts, form.branchScope || 'all', { includeAllScoped: true }),
+    [allDiscounts, form.branchScope],
+  )
 
   const resetAndClose = () => {
     setOpen(false)
@@ -222,7 +239,7 @@ export default function ProductsPage() {
       product.discountedPrice != null ? String(product.discountedPrice) : ''
     // Only keep a sale price when it matches an active discount rule.
     // Otherwise "No discount" must mean list price (no leftover sale).
-    const discountId = findMatchingDiscount(price, storedSale, discounts)
+    const discountId = findMatchingDiscount(price, storedSale, formDiscounts)
     const sale = discountId ? storedSale : ''
     setForm({
       name: product.name,
@@ -250,7 +267,7 @@ export default function ProductsPage() {
 
   const setPrice = (price) => {
     setForm((prev) => {
-      const discount = discounts.find((d) => d.id === prev.discountId)
+      const discount = formDiscounts.find((d) => d.id === prev.discountId)
       const sale = applyDiscountToPrice(price, discount)
       return {
         ...prev,
@@ -263,7 +280,7 @@ export default function ProductsPage() {
   const setDiscountId = (discountId) => {
     setForm((prev) => {
       const id = discountId === NONE ? '' : discountId
-      const discount = discounts.find((d) => d.id === id)
+      const discount = formDiscounts.find((d) => d.id === id)
       const sale = applyDiscountToPrice(prev.price, discount)
       return {
         ...prev,
@@ -618,7 +635,7 @@ export default function ProductsPage() {
                 <SelectTrigger><SelectValue placeholder="No discount" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>No discount</SelectItem>
-                  {discounts.filter((d) => d.active !== false).map((d) => (
+                  {formDiscounts.filter((d) => d.active !== false).map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {formatDiscountLabel(d)}
                     </SelectItem>
@@ -639,7 +656,7 @@ export default function ProductsPage() {
                   : '—'}
             </span>
           </div>
-          {discounts.filter((d) => d.active !== false).length === 0 ? (
+          {formDiscounts.filter((d) => d.active !== false).length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No active discounts yet.{' '}
               <Link to="/marketing/discounts" className="text-primary underline-offset-2 hover:underline">
@@ -740,7 +757,7 @@ export default function ProductsPage() {
 
         <FormSection title="Add-ons" description="Choose what extras appear when customers customize this product.">
           <AddonScopeFields
-            addons={addons}
+            addons={formAddons}
             addonMode={form.addonMode || 'all'}
             addonIds={form.addonIds || []}
             onChange={(patch) => setForm({ ...form, ...patch })}

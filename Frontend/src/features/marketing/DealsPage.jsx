@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { FormDialog, FormSection } from '@/components/shared/FormDialog'
 import {
   BranchScopeField,
+  BRANCH_SCOPE_ALL,
   branchScopeFromRecord,
   branchScopeToApi,
   useDefaultBranchScope,
@@ -27,10 +28,8 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDeal, updateDeal, deleteDeal } from '@/store/slices/marketingSlice'
 import {
   selectAuth,
-  selectAddons,
-  selectDeals,
-  selectDrinks,
-  selectProducts,
+  selectBranchDeals,
+  selectBranchNameById,
 } from '@/store/selectors'
 import { formatCurrency, formatDate } from '@/lib/formatters'
 import {
@@ -39,6 +38,7 @@ import {
   resolveMediaUrl,
   updateDealRequest,
 } from '@/lib/api'
+import { useCatalogForBranchScope } from '@/hooks/useCatalogForBranchScope'
 import { usePermission } from '@/hooks/usePermission'
 
 const WEEK_DAYS = [
@@ -177,10 +177,7 @@ export default function DealsPage() {
   const { canManage } = usePermission()
   const canEdit = canManage('marketing')
 
-  const deals = useAppSelector(selectDeals)
-  const products = useAppSelector(selectProducts)
-  const drinks = useAppSelector(selectDrinks)
-  const addons = useAppSelector(selectAddons)
+  const deals = useAppSelector(selectBranchDeals)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
   const defaultBranchScope = useDefaultBranchScope()
@@ -189,6 +186,9 @@ export default function DealsPage() {
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(createEmptyForm)
   const [saving, setSaving] = useState(false)
+  const { products, drinks, addons } = useCatalogForBranchScope(form.branchScope)
+  const branchNames = useAppSelector(selectBranchNameById)
+  const showBranchInPicker = !form.branchScope || form.branchScope === BRANCH_SCOPE_ALL
 
   const resetAndClose = () => {
     setOpen(false)
@@ -747,6 +747,8 @@ export default function DealsPage() {
                         onSelect={(product) => handleProductSelect(index, product)}
                         onNameChange={(name) => updateItem(index, 'name', name)}
                         placeholder="Select a product..."
+                        showBranch={showBranchInPicker}
+                        branchNames={branchNames}
                       />
                     )}
                   </div>

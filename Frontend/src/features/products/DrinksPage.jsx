@@ -28,7 +28,7 @@ import {
 } from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addDrink, updateDrink, deleteDrink } from '@/store/slices/drinksSlice'
-import { selectDrinks, selectAuth, selectIsAllBranches } from '@/store/selectors'
+import { selectBranchDrinks, selectAuth, selectIsAllBranches } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
 import {
   createDrinkRequest,
@@ -65,7 +65,7 @@ export default function DrinksPage() {
   const { canManage } = usePermission()
   const canEdit = canManage('products')
 
-  const drinks = useAppSelector(selectDrinks)
+  const drinks = useAppSelector(selectBranchDrinks)
   const { token } = useAppSelector(selectAuth)
   const allMode = useAppSelector(selectIsAllBranches)
   const defaultBranchScope = useDefaultBranchScope()
