@@ -110,6 +110,46 @@ export const selectRejectedOrders = createSelector([selectOrders], (orders) =>
   orders.filter((o) => ['rejected', 'cancelled'].includes(o.status))
 )
 
+export const selectDeliveredOrders = createSelector([selectOrders], (orders) =>
+  orders.filter((o) => o.status === 'delivered')
+)
+
+export const selectSalesOrders = selectDeliveredOrders
+
+export const selectSalesMetrics = createSelector([selectDeliveredOrders], (deliveredOrders) => {
+  const totalRevenue = deliveredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+  const deliveredCount = deliveredOrders.length
+  const avgOrderValue = deliveredCount > 0 ? totalRevenue / deliveredCount : 0
+
+  const todayOrders = deliveredOrders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
+  const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+
+  // Payment breakdown heuristics
+  let cash = 0
+  let card = 0
+  let online = 0
+  deliveredOrders.forEach((o) => {
+    const text = (o.notes || '').toLowerCase()
+    const amt = Number(o.total) || 0
+    if (text.includes('card') || text.includes('pos')) {
+      card += amt
+    } else if (text.includes('online') || text.includes('stripe') || text.includes('bank')) {
+      online += amt
+    } else {
+      cash += amt
+    }
+  })
+
+  return {
+    totalRevenue,
+    deliveredCount,
+    avgOrderValue,
+    todayRevenue,
+    todayCount: todayOrders.length,
+    paymentBreakdown: { cash, card, online },
+  }
+})
+
 function buildDashboardStats(orders, customers) {
   const todayOrders = orders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
   const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)

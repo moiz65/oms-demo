@@ -4,6 +4,7 @@ import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
 import LoginPage from '@/features/auth/LoginPage'
 import DashboardPage from '@/features/dashboard/DashboardPage'
 import UpcomingOrdersPage from '@/features/orders/UpcomingOrdersPage'
+import SalesOrdersPage from '@/features/orders/SalesOrdersPage'
 import RejectedOrdersPage from '@/features/orders/RejectedOrdersPage'
 import CustomersPage from '@/features/customers/CustomersPage'
 import ProductsPage from '@/features/products/ProductsPage'
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'orders/upcoming', element: <UpcomingOrdersPage /> },
+      { path: 'orders/sales', element: <SalesOrdersPage /> },
       { path: 'orders/rejected', element: <RejectedOrdersPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'products', element: <ProductsPage /> },

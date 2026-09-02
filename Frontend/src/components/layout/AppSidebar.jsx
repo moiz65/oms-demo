@@ -44,6 +44,7 @@ const navItems = [
     icon: ShoppingCart,
     children: [
       { title: 'Incoming Orders', href: '/orders/upcoming' },
+      { title: 'Sales & Delivered', href: '/orders/sales' },
       { title: 'Rejected Orders', href: '/orders/rejected' },
     ],
   },
