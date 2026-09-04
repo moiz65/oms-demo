@@ -2,19 +2,28 @@ import app from './app.js'
 import config from './config/index.js'
 import pool from './config/database.js'
 
-async function start() {
-  try {
-    await pool.query('SELECT 1')
-    console.log('Database connected.')
-  } catch (err) {
-    console.error('Database connection failed:', err.message)
-    console.error('Tip: use DB_HOST=127.0.0.1 (not localhost) with XAMPP MySQL.')
-    process.exit(1)
-  }
+function checkDatabaseConnection() {
+  pool.query('SELECT 1')
+    .then(() => {
+      console.log('Database connected.')
+    })
+    .catch((err) => {
+      console.error('Database connection failed:', err.message)
+      console.error('Tip: check DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, and DB_NAME.')
+    })
+}
 
-  app.listen(config.port, () => {
-    console.log(`Server running on http://localhost:${config.port}`)
+const server = app.listen(config.port, () => {
+  console.log(`Server running on port ${config.port}`)
+  checkDatabaseConnection()
+})
+
+function shutdown(signal) {
+  console.log(`${signal} received. Shutting down.`)
+  server.close(() => {
+    pool.end().finally(() => process.exit(0))
   })
 }
 
-start()
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))
