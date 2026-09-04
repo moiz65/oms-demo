@@ -2,6 +2,9 @@ import app from './app.js'
 import config from './config/index.js'
 import pool from './config/database.js'
 
+const port = Number(process.env.PORT) || config.port
+const host = process.env.HOST || '0.0.0.0'
+
 function checkDatabaseConnection() {
   pool.query('SELECT 1')
     .then(() => {
@@ -13,9 +16,14 @@ function checkDatabaseConnection() {
     })
 }
 
-const server = app.listen(config.port, () => {
-  console.log(`Server running on port ${config.port}`)
+const server = app.listen(port, host, () => {
+  console.log(`Server listening on ${host}:${port}`)
   checkDatabaseConnection()
+})
+
+server.on('error', (err) => {
+  console.error(`Unable to bind server to ${host}:${port}:`, err.message)
+  process.exitCode = 1
 })
 
 function shutdown(signal) {
