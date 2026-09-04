@@ -95,7 +95,7 @@ export function Navbar() {
         transition={{ duration: 0.4, ease: "easeOut" }}
         className="fixed top-0 inset-x-0 z-50 backdrop-blur-xl bg-background/90 border-b border-border/60"
       >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
           <div className="h-16 flex items-center justify-between gap-3 relative">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               {phone ? (
@@ -121,8 +121,8 @@ export function Navbar() {
 
             <div className="absolute left-1/2 -translate-x-1/2 shrink-0">
               <Link to="/" className="flex items-center justify-center">
-                <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-black flex items-center justify-center shadow-[0_0_18px_0_#ff0000a0] overflow-hidden">
-                  <img src={logo} alt="Studio 7teas" className="h-11 w-11 sm:h-12 sm:w-12 object-contain" />
+                <div className="h-14 w-14 sm:h-[80px] sm:w-[80px] rounded-full bg-black flex items-center justify-center shadow-[0_0_18px_0_#ff0000a0] overflow-hidden">
+                  <img src={logo} alt="Studio 7teas" className="h-11 w-11 sm:h-[150px] sm:w-[150px] object-contain" />
                 </div>
               </Link>
             </div>
@@ -171,7 +171,7 @@ export function Navbar() {
 
           <nav
             aria-label="Page sections"
-            className="hidden md:flex items-center justify-center gap-1 pb-3 -mt-1 border-t border-border/50 pt-2"
+            className="hidden md:flex items-center justify-center gap-1 pt-5 pb-3 -mt-1 border-t border-border/50 pt-2"
           >
             {links.map((l) => (
               <a key={l.href} href={l.href} className={navLinkClass(l.href)}>
