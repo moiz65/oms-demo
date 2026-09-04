@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api'
+const API_BASE = import.meta.env.VITE_API_URL || 'https://red-yak-928925.hostingersite.com/api'
 
 export class ApiError extends Error {
   constructor(message, status) {
