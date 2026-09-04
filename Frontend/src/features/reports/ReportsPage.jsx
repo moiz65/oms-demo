@@ -60,10 +60,11 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total Orders</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{stats.totalOrders}</p></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Delivered</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{stats.delivered}</p></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total Revenue</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatCurrency(stats.totalRevenue)}</p></CardContent></Card>
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium uppercase text-muted-foreground">Total Orders</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{stats.totalOrders}</p></CardContent></Card>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium uppercase text-muted-foreground">Delivered Orders</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{stats.delivered}</p></CardContent></Card>
+        <Card className="border-emerald-500/20 bg-emerald-500/5"><CardHeader className="pb-2"><CardTitle className="text-xs font-medium uppercase text-emerald-800 dark:text-emerald-300">Delivered Sales Cash</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(stats.totalRevenue)}</p></CardContent></Card>
+        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium uppercase text-muted-foreground">Average Delivered Value</CardTitle></CardHeader><CardContent><p className="text-2xl font-bold">{formatCurrency(stats.delivered ? stats.totalRevenue / stats.delivered : 0)}</p></CardContent></Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -4,6 +4,7 @@ import { mapOrder, mapOrderItem } from '../utils/mappers.js'
 
 const UPCOMING_STATUSES = ['pending', 'confirmed', 'preparing']
 const REJECTED_STATUSES = ['rejected', 'cancelled']
+const DELIVERED_STATUSES = ['delivered']
 
 export async function findOrderItems(orderIds) {
   if (!orderIds.length) return new Map()
@@ -34,6 +35,9 @@ function buildStatusFilter(status, group) {
   }
   if (group === 'rejected') {
     return { clause: 'status IN (:statuses)', params: { statuses: REJECTED_STATUSES } }
+  }
+  if (group === 'sales' || group === 'delivered') {
+    return { clause: 'status IN (:statuses)', params: { statuses: DELIVERED_STATUSES } }
   }
   return { clause: '1=1', params: {} }
 }

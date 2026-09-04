@@ -2,6 +2,7 @@
 export const ROUTE_PERMISSIONS = {
   '/': 'dashboard.view',
   '/orders/upcoming': 'orders.view',
+  '/orders/sales': 'orders.view',
   '/orders/rejected': 'orders.view',
   '/customers': 'customers.view',
   '/products': 'products.view',
@@ -41,6 +42,7 @@ export const NAV_PERMISSIONS = {
 
 export const NAV_CHILD_PERMISSIONS = {
   'Incoming Orders': 'orders.view',
+  'Sales & Delivered': 'orders.view',
   'Rejected Orders': 'orders.view',
   'All Products': 'products.view',
   Categories: 'products.view',
