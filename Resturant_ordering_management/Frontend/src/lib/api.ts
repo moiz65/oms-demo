@@ -505,12 +505,15 @@ export type DisplayProduct = {
 };
 
 function apiOrigin() {
-  const base = import.meta.env.VITE_API_URL || "/api";
+  const base = import.meta.env.VITE_API_URL || "https://red-yak-928925.hostingersite.com/api";
   if (base.startsWith("http")) {
     return base.replace(/\/api\/?$/, "");
   }
-  if (typeof window !== "undefined") return window.location.origin;
-  return "";
+  const configuredOrigin = import.meta.env.VITE_API_ORIGIN;
+  if (configuredOrigin?.startsWith("http")) {
+    return configuredOrigin.replace(/\/$/, "");
+  }
+  return "https://red-yak-928925.hostingersite.com";
 }
 
 export function resolveMediaUrl(path?: string | null) {
