@@ -318,7 +318,7 @@ export async function recoverAbandonedCart(payload: {
 
 export async function createOrder(payload: CreateOrderPayload): Promise<OrderResponse> {
   const data = await parseResponse(
-    await fetch(`${API_BASE}/orders`, {
+    await fetch(`${API_BASE}/public/orders`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
