@@ -1,4 +1,7 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api'
+const BACKEND_ORIGIN = 'https://red-yak-928925.hostingersite.com'
+const API_BASE = import.meta.env.VITE_API_URL?.startsWith('http')
+  ? import.meta.env.VITE_API_URL
+  : `${BACKEND_ORIGIN}/api`
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -343,14 +346,20 @@ export async function generateCatalogImageRequest(token, { title, description, k
   return data
 }
 
+function apiOrigin() {
+  return API_BASE.startsWith('http')
+    ? API_BASE.replace(/\/api\/?$/, '')
+    : BACKEND_ORIGIN
+}
+
 export function resolveMediaUrl(path) {
   if (!path) return ''
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
     return path
   }
-  if (path.startsWith('/uploads')) return path
+  if (path.startsWith('/uploads')) return `${apiOrigin()}${path}`
   if (path.length <= 4) return '' // emoji placeholder
-  return path.startsWith('/') ? path : `/${path}`
+  return path.startsWith('/') ? `${apiOrigin()}${path}` : `${apiOrigin()}/${path}`
 }
 
 export async function fetchOrderReviews(token, params = {}) {

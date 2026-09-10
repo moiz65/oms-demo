@@ -5,6 +5,7 @@ import * as reviewController from '../controllers/review.controller.js'
 const router = Router()
 
 router.get('/tracking-settings', publicController.getTrackingSettings)
+router.post('/orders', publicController.createPublicOrder)
 router.get('/orders/:id', publicController.getPublicOrder)
 router.get('/orders/:id/review', reviewController.getPublicReviewEligibility)
 router.post('/orders/:id/review', reviewController.submitPublicReview)

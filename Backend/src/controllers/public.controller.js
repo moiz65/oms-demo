@@ -1,6 +1,7 @@
 import * as trackingService from '../services/tracking.service.js'
 import * as catalogService from '../services/catalog.service.js'
 import * as pricingService from '../services/pricing.service.js'
+import * as orderService from '../services/order.service.js'
 import { sendSuccess } from '../utils/response.js'
 
 export async function getTrackingSettings(req, res, next) {
@@ -16,6 +17,18 @@ export async function getPublicOrder(req, res, next) {
   try {
     const order = await trackingService.getPublicOrder(req.params.id, req.query.phone)
     sendSuccess(res, { order })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function createPublicOrder(req, res, next) {
+  try {
+    const order = await orderService.createOrder({
+      ...req.body,
+      source: 'website',
+    })
+    sendSuccess(res, { order }, 201)
   } catch (err) {
     next(err)
   }

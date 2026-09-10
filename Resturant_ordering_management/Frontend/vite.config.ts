@@ -7,6 +7,7 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  nitro: { preset: "vercel" },
   tanstackStart: {
     // SSR server entry lives in ../Backend (separate from Frontend client code).
     server: { entry: "../Backend/server" },

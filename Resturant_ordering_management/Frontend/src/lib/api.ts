@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || "/api";
+const API_BASE = import.meta.env.VITE_API_URL || "https://red-yak-928925.hostingersite.com/api";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
@@ -318,7 +318,7 @@ export async function recoverAbandonedCart(payload: {
 
 export async function createOrder(payload: CreateOrderPayload): Promise<OrderResponse> {
   const data = await parseResponse(
-    await fetch(`${API_BASE}/orders`, {
+    await fetch(`${API_BASE}/public/orders`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -505,12 +505,15 @@ export type DisplayProduct = {
 };
 
 function apiOrigin() {
-  const base = import.meta.env.VITE_API_URL || "/api";
+  const base = import.meta.env.VITE_API_URL || "https://red-yak-928925.hostingersite.com/api";
   if (base.startsWith("http")) {
     return base.replace(/\/api\/?$/, "");
   }
-  if (typeof window !== "undefined") return window.location.origin;
-  return "";
+  const configuredOrigin = import.meta.env.VITE_API_ORIGIN;
+  if (configuredOrigin?.startsWith("http")) {
+    return configuredOrigin.replace(/\/$/, "");
+  }
+  return "https://red-yak-928925.hostingersite.com";
 }
 
 export function resolveMediaUrl(path?: string | null) {

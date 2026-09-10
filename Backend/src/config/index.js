@@ -17,9 +17,11 @@ const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
   corsOrigin: (() => {
-    const raw = process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:5174'
+    const raw = process.env.CORS_ORIGIN || process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:5174, https://restaurant-admin-panel-gilt.vercel.app, https://restaurant-admin-panel-1klw.vercel.app'
     if (raw === '*') return true
-    const list = raw.split(',').map((s) => s.trim()).filter(Boolean)
+    const list = raw.split(',')
+      .map((s) => s.trim().replace(/\/$/, ''))
+      .filter(Boolean)
     return list.length <= 1 ? list[0] : list
   })(),
   apiKey: process.env.API_KEY || '',
