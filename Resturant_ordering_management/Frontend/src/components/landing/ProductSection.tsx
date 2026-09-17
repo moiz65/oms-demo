@@ -5,7 +5,8 @@ import { Skeleton } from "../ui/skeleton";
 import { useState } from "react";
 import { useCartStore } from "../../store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
-import { resolveMediaUrl, type DisplayProduct, type MenuAddon, type MenuDrink } from "@/lib/api";
+import { resolveMediaUrl, type DisplayProduct, type MenuAddon, type MenuDrink, type ProductVariation } from "@/lib/api";
+import { formatAmount, formatPrice } from "@/lib/formatters";
 
 type ProductSectionProps = {
   title?: string;
@@ -33,12 +34,18 @@ export function ProductSection({
   const [quantity, setQuantity] = useState(1);
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+  const [selectedVariationId, setSelectedVariationId] = useState("");
   const [selectedDrinkId, setSelectedDrinkId] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const { addItem } = useCartStore();
   const menuDrinks = useMenuStore((s) => s.drinks);
 
   const availableAddons: MenuAddon[] = selectedProduct?.addons || [];
+  const variations: ProductVariation[] = Array.isArray(selectedProduct?.variations)
+    ? selectedProduct!.variations!
+    : [];
+  const selectedVariation =
+    variations.find((v) => v.id === selectedVariationId) || variations[0] || null;
   const drinkOptions: MenuDrink[] = enableDrinks
     ? [...menuDrinks]
         .filter((d) => d.status !== "inactive")
@@ -51,6 +58,7 @@ export function ProductSection({
     setQuantity(1);
     setSpecialInstructions("");
     setSelectedAddons([]);
+    setSelectedVariationId(product.variations?.[0]?.id || "");
     setSelectedDrinkId("");
     setShowSuccess(false);
     document.body.style.overflow = "hidden";
@@ -69,27 +77,36 @@ export function ProductSection({
 
   const getUnitPrice = () => {
     if (!selectedProduct) return 0;
+    let basePrice = selectedProduct.price;
+    let salePrice = selectedProduct.discountedPrice;
+    if (selectedVariation) {
+      basePrice = Number(selectedVariation.price || 0);
+      const varSale = selectedVariation.discountedPrice;
+      salePrice =
+        varSale != null && Number(varSale) > 0 && Number(varSale) < basePrice
+          ? Number(varSale)
+          : undefined;
+    }
     const hasDiscount =
-      selectedProduct.discountedPrice != null &&
-      selectedProduct.discountedPrice > 0 &&
-      selectedProduct.discountedPrice < selectedProduct.price;
-    const basePrice = hasDiscount
-      ? selectedProduct.discountedPrice!
+      salePrice != null && salePrice > 0 && salePrice < basePrice;
+    const unitBase = hasDiscount ? salePrice! : basePrice;
+    const addonsTotal = availableAddons
+      .filter((a) => selectedAddons.includes(a.id))
+      .reduce((sum, a) => sum + a.price, 0);
+    const drinkPrice = selectedDrink ? Number(selectedDrink.price || 0) : 0;
+    return unitBase + addonsTotal + drinkPrice;
+  };
+
+  const getOriginalTotalPrice = () => {
+    if (!selectedProduct) return 0;
+    const basePrice = selectedVariation
+      ? Number(selectedVariation.price || 0)
       : selectedProduct.price;
     const addonsTotal = availableAddons
       .filter((a) => selectedAddons.includes(a.id))
       .reduce((sum, a) => sum + a.price, 0);
     const drinkPrice = selectedDrink ? Number(selectedDrink.price || 0) : 0;
-    return basePrice + addonsTotal + drinkPrice;
-  };
-
-  const getOriginalTotalPrice = () => {
-    if (!selectedProduct) return 0;
-    const addonsTotal = availableAddons
-      .filter((a) => selectedAddons.includes(a.id))
-      .reduce((sum, a) => sum + a.price, 0);
-    const drinkPrice = selectedDrink ? Number(selectedDrink.price || 0) : 0;
-    return (selectedProduct.price + addonsTotal + drinkPrice) * quantity;
+    return (basePrice + addonsTotal + drinkPrice) * quantity;
   };
 
   const getTotalPrice = () => getUnitPrice() * quantity;
@@ -100,13 +117,16 @@ export function ProductSection({
     const chosen = availableAddons.filter((a) => selectedAddons.includes(a.id));
     const addonNames = chosen.map((a) => a.name);
     const drinkNote = selectedDrink ? `Drink: ${selectedDrink.name}` : null;
-    const notes = [specialInstructions.trim(), drinkNote].filter(Boolean).join(" · ");
+    const variationNote = selectedVariation ? `Size: ${selectedVariation.name}` : null;
+    const notes = [specialInstructions.trim(), variationNote, drinkNote].filter(Boolean).join(" · ");
+
+    const displayName = selectedVariation
+      ? `${selectedProduct.name} (${selectedVariation.name})`
+      : selectedProduct.name;
 
     addItem({
       productId: selectedProduct.id,
-      name: selectedDrink
-        ? `${selectedProduct.name} + ${selectedDrink.name}`
-        : selectedProduct.name,
+      name: selectedDrink ? `${displayName} + ${selectedDrink.name}` : displayName,
       desc: selectedProduct.desc,
       price: getUnitPrice(),
       currency: selectedProduct.currency,
@@ -186,17 +206,73 @@ export function ProductSection({
                   <div className="flex items-center gap-3">
                     <span className="text-2xl font-bold text-primary">
                       {selectedProduct.currency}
-                      {getTotalPrice().toFixed(2)}
+                      {formatAmount(getTotalPrice())}
                     </span>
-                    {selectedProduct.discountedPrice != null &&
-                      selectedProduct.discountedPrice > 0 &&
-                      selectedProduct.discountedPrice < selectedProduct.price && (
+                    {((selectedVariation
+                      ? selectedVariation.discountedPrice != null &&
+                        Number(selectedVariation.discountedPrice) > 0 &&
+                        Number(selectedVariation.discountedPrice) < Number(selectedVariation.price)
+                      : selectedProduct.discountedPrice != null &&
+                        selectedProduct.discountedPrice > 0 &&
+                        selectedProduct.discountedPrice < selectedProduct.price)) && (
                         <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
                           {selectedProduct.currency}
-                          {getOriginalTotalPrice().toFixed(2)}
+                          {formatAmount(getOriginalTotalPrice())}
                         </span>
                       )}
                   </div>
+
+                  {variations.length > 0 && (
+                    <div className="border-t border-border pt-4">
+                      <h3 className="text-sm font-semibold mb-3">Choose size</h3>
+                      <div className="space-y-2">
+                        {variations.map((v) => {
+                          const checked =
+                            (selectedVariationId || variations[0]?.id) === v.id;
+                          const sale =
+                            v.discountedPrice != null &&
+                            Number(v.discountedPrice) > 0 &&
+                            Number(v.discountedPrice) < Number(v.price)
+                              ? Number(v.discountedPrice)
+                              : null;
+                          return (
+                            <label
+                              key={v.id}
+                              className="flex items-center justify-between p-3 rounded-xl border border-border hover:border-primary/50 cursor-pointer transition-colors"
+                            >
+                              <div className="flex items-center gap-3">
+                                <input
+                                  type="radio"
+                                  name="product-variation"
+                                  checked={checked}
+                                  onChange={() => setSelectedVariationId(v.id)}
+                                  className="h-4 w-4 border-border text-primary focus:ring-primary cursor-pointer"
+                                />
+                                <span className="text-sm font-medium">{v.name}</span>
+                              </div>
+                              <span className="text-sm font-medium tabular-nums">
+                                {sale != null ? (
+                                  <>
+                                    <span className="text-muted-foreground line-through mr-1.5">
+                                      {selectedProduct.currency}
+                                      {formatAmount(v.price)}
+                                    </span>
+                                    {selectedProduct.currency}
+                                    {formatAmount(sale)}
+                                  </>
+                                ) : (
+                                  <>
+                                    {selectedProduct.currency}
+                                    {formatAmount(v.price)}
+                                  </>
+                                )}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {drinkOptions.length > 0 && (
                     <div className="border-t border-border pt-4">
@@ -213,7 +289,7 @@ export function ProductSection({
                         {drinkOptions.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name} — {selectedProduct.currency}
-                            {Number(d.price || 0).toFixed(0)}
+                            {formatAmount(d.price || 0)}
                           </option>
                         ))}
                       </select>
@@ -248,9 +324,23 @@ export function ProductSection({
                               />
                               <span className="text-sm">{addon.name}</span>
                             </div>
-                            <span className="text-sm font-medium">
-                              {selectedProduct.currency}
-                              {addon.price.toFixed(2)}
+                            <span className="text-sm font-medium tabular-nums">
+                              {addon.originalPrice != null &&
+                              Number(addon.originalPrice) > Number(addon.price) ? (
+                                <>
+                                  <span className="text-muted-foreground line-through mr-1.5">
+                                    {selectedProduct.currency}
+                                    {formatAmount(addon.originalPrice)}
+                                  </span>
+                                  {selectedProduct.currency}
+                                  {formatAmount(addon.price)}
+                                </>
+                              ) : (
+                                <>
+                                  {selectedProduct.currency}
+                                  {formatAmount(addon.price)}
+                                </>
+                              )}
                             </span>
                           </label>
                         ))}
@@ -293,7 +383,7 @@ export function ProductSection({
                       >
                         <ShoppingBag className="h-4 w-4" />
                         Add to Cart — {selectedProduct.currency}
-                        {getTotalPrice().toFixed(2)}
+                        {formatAmount(getTotalPrice())}
                       </button>
                     </div>
                   </div>
@@ -384,12 +474,12 @@ function ProductCard({
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-lg font-display font-bold text-foreground">
                 {p.currency}
-                {currentPrice.toFixed(0)}
+                {formatAmount(currentPrice)}
               </span>
               {hasDiscount ? (
                 <span className="text-xs text-muted-foreground line-through">
                   {p.currency}
-                  {p.price.toFixed(0)}
+                  {formatAmount(p.price)}
                 </span>
               ) : null}
             </div>

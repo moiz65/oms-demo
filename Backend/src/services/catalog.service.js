@@ -59,9 +59,35 @@ export async function listCategories(query = {}) {
   return catalog.findAllCategories({ branchId: parseBranchId(query) })
 }
 
+/** Normalize branchIds + keep legacy branch_id in sync. */
+function resolveCategoryBranches(body, existing = null) {
+  if (body.branchIds !== undefined) {
+    const ids = Array.isArray(body.branchIds) ? body.branchIds.filter(Boolean).map(String) : []
+    if (!ids.length) return { branchId: null, branchIds: null }
+    if (ids.length === 1) return { branchId: ids[0], branchIds: ids }
+    return { branchId: null, branchIds: ids }
+  }
+  if (body.branchId !== undefined) {
+    const branchId = resolveBranchId(body, existing)
+    return { branchId, branchIds: branchId ? [branchId] : null }
+  }
+  if (existing) {
+    return {
+      branchId: existing.branchId ?? null,
+      branchIds: Array.isArray(existing.branchIds) && existing.branchIds.length
+        ? existing.branchIds
+        : existing.branchId
+          ? [existing.branchId]
+          : null,
+    }
+  }
+  return { branchId: null, branchIds: null }
+}
+
 export async function createCategory(body) {
   const name = requireString(body.name, 'name')
   const slug = body.slug?.trim() || slugify(name)
+  const branches = resolveCategoryBranches(body)
   return catalog.insertCategory({
     id: body.id || newId('cat'),
     name,
@@ -69,7 +95,8 @@ export async function createCategory(body) {
     image: body.image ?? '',
     sortOrder: Number(body.sortOrder ?? 0),
     isVisible: body.isVisible === false ? 0 : 1,
-    branchId: resolveBranchId(body),
+    branchId: branches.branchId,
+    branchIds: branches.branchIds,
   })
 }
 
@@ -78,13 +105,15 @@ export async function updateCategory(id, body) {
   if (!existing) throw new ApiError(404, 'Category not found')
   const name = requireString(body.name ?? existing.name, 'name')
   const slug = body.slug?.trim() || slugify(name)
+  const branches = resolveCategoryBranches(body, existing)
   return catalog.updateCategoryRecord(id, {
     name,
     slug,
     image: body.image !== undefined ? body.image : existing.image,
     sortOrder: Number(body.sortOrder ?? existing.sortOrder ?? 0),
     isVisible: body.isVisible === false ? 0 : body.isVisible === true ? 1 : existing.isVisible ? 1 : 0,
-    branchId: resolveBranchId(body, existing),
+    branchId: branches.branchId,
+    branchIds: branches.branchIds,
   })
 }
 
@@ -129,10 +158,17 @@ export async function listAddons(query = {}) {
 }
 
 export async function createAddon(body) {
+  const originalPrice =
+    body.originalPrice === null || body.originalPrice === ''
+      ? null
+      : body.originalPrice !== undefined
+        ? Number(body.originalPrice)
+        : null
   return catalog.insertAddon({
     id: body.id || newId('addon'),
     name: requireString(body.name, 'name'),
     price: Number(body.price ?? 0),
+    originalPrice: Number.isFinite(originalPrice) ? originalPrice : null,
     image: body.image ?? '',
     status: body.status === 'inactive' ? 'inactive' : 'active',
     branchId: resolveBranchId(body),
@@ -142,9 +178,20 @@ export async function createAddon(body) {
 export async function updateAddon(id, body) {
   const existing = await catalog.findAddonById(id)
   if (!existing) throw new ApiError(404, 'Addon not found')
+  let originalPrice = existing.originalPrice
+  if (body.originalPrice !== undefined) {
+    originalPrice =
+      body.originalPrice === null || body.originalPrice === ''
+        ? null
+        : Number(body.originalPrice)
+  }
   return catalog.updateAddonRecord(id, {
     name: requireString(body.name ?? existing.name, 'name'),
     price: Number(body.price ?? existing.price),
+    originalPrice:
+      originalPrice != null && Number.isFinite(Number(originalPrice))
+        ? Number(originalPrice)
+        : null,
     image: body.image !== undefined ? body.image : existing.image,
     status: body.status ?? existing.status,
     branchId: resolveBranchId(body, existing),
@@ -229,6 +276,32 @@ function normalizeStock(value, fallback = 0) {
   return n < 0 ? -1 : Math.floor(n)
 }
 
+function normalizeVariations(value, existing = undefined) {
+  if (value === undefined) return existing === undefined ? null : existing
+  if (value == null || value === '') return null
+  if (!Array.isArray(value)) return null
+  const list = value
+    .map((v) => {
+      const name = String(v?.name || '').trim()
+      if (!name) return null
+      const price = Number(v?.price ?? 0)
+      const discountedRaw = v?.discountedPrice ?? v?.discounted_price
+      const discountedPrice =
+        discountedRaw == null || discountedRaw === ''
+          ? null
+          : Number(discountedRaw)
+      return {
+        id: v?.id || newId('var'),
+        name,
+        price: Number.isFinite(price) ? price : 0,
+        discountedPrice:
+          discountedPrice != null && Number.isFinite(discountedPrice) ? discountedPrice : null,
+      }
+    })
+    .filter(Boolean)
+  return list.length ? list : null
+}
+
 export async function createProduct(body) {
   const name = requireString(body.name, 'name')
   const price = Number(body.price ?? 0)
@@ -241,6 +314,7 @@ export async function createProduct(body) {
       ? null
       : Number(body.discountedPrice)
   const tax = await resolveTaxFields(body)
+  const variations = normalizeVariations(body.variations)
   return catalog.insertProduct({
     id: body.id || newId('prod'),
     name,
@@ -262,6 +336,7 @@ export async function createProduct(body) {
     addonMode: ['none', 'all', 'selected'].includes(body.addonMode)
       ? body.addonMode
       : 'selected',
+    variations,
     branchId: resolveBranchId(body),
     addonIds: normalizeAddonIds(body) ?? [],
   })
@@ -303,6 +378,7 @@ export async function updateProduct(id, body) {
           ? body.addonMode
           : existing.addonMode || 'selected'
         : existing.addonMode || 'selected',
+    variations: normalizeVariations(body.variations, existing.variations ?? null),
     branchId: resolveBranchId(body, existing),
   }
   const addonIds = normalizeAddonIds(body)

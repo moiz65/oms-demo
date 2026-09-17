@@ -23,12 +23,16 @@ type MenuStore = {
   error: string | null;
   loaded: boolean;
   activeCategorySlug: string | null;
+  selectedCategorySlugs: string[];
   selectedBranchId: string | null;
   searchQuery: string;
   onlySale: boolean;
   setSelectedBranchId: (branchId: string | null) => void;
   loadMenu: (options?: LoadMenuOptions) => Promise<void>;
   setActiveCategorySlug: (slug: string | null) => void;
+  setSelectedCategorySlugs: (slugs: string[]) => void;
+  toggleCategorySlug: (slug: string) => void;
+  clearCategoryFilter: () => void;
   setSearchQuery: (query: string) => void;
   setOnlySale: (value: boolean) => void;
 };
@@ -42,6 +46,7 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   error: null,
   loaded: false,
   activeCategorySlug: null,
+  selectedCategorySlugs: [],
   selectedBranchId: typeof window !== "undefined" ? getStoredBranchId() : null,
   searchQuery: "",
   onlySale: false,
@@ -74,7 +79,38 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
     }
   },
 
-  setActiveCategorySlug: (slug) => set({ activeCategorySlug: slug }),
-  setSearchQuery: (query) => set({ searchQuery: query }),
+  setActiveCategorySlug: (slug) =>
+    set({
+      activeCategorySlug: slug,
+      // Keep selectedCategorySlugs in sync for any legacy readers, but menu no longer filters on it
+      selectedCategorySlugs: slug ? [slug] : [],
+    }),
+  setSelectedCategorySlugs: (slugs) =>
+    set({
+      selectedCategorySlugs: slugs,
+      activeCategorySlug: slugs.length > 0 ? slugs[0] : null,
+    }),
+  toggleCategorySlug: (slug) => {
+    // Single-select highlight (replaces multi-filter behavior)
+    const current = get().activeCategorySlug;
+    const next = current === slug ? null : slug;
+    set({
+      activeCategorySlug: next,
+      selectedCategorySlugs: next ? [next] : [],
+    });
+  },
+  clearCategoryFilter: () =>
+    set({
+      activeCategorySlug: null,
+      selectedCategorySlugs: [],
+    }),
+  setSearchQuery: (query) =>
+    set({
+      searchQuery: query,
+      // Searching should not be limited by a category highlight
+      ...(query.trim()
+        ? { activeCategorySlug: null, selectedCategorySlugs: [] }
+        : {}),
+    }),
   setOnlySale: (value) => set({ onlySale: value }),
 }));

@@ -135,6 +135,8 @@ CREATE TABLE IF NOT EXISTS categories (
   image         VARCHAR(500) NULL,
   sort_order    INT          NOT NULL DEFAULT 0,
   is_visible    TINYINT(1)   NOT NULL DEFAULT 1,
+  branch_id     VARCHAR(36)  NULL,
+  branch_ids    JSON         NULL,
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_categories_name (name)
@@ -180,6 +182,7 @@ CREATE TABLE IF NOT EXISTS products (
   tax_code_id       VARCHAR(36)   NULL,
   tax_mode          ENUM('inclusive', 'exclusive') NOT NULL DEFAULT 'inclusive',
   addon_mode        ENUM('none', 'all', 'selected') NOT NULL DEFAULT 'selected',
+  variations        JSON          NULL,
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
@@ -190,13 +193,14 @@ CREATE TABLE IF NOT EXISTS products (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS addons (
-  id            VARCHAR(36)   NOT NULL PRIMARY KEY,
-  name          VARCHAR(120)  NOT NULL,
-  price         DECIMAL(12,2) NOT NULL DEFAULT 0,
-  image         VARCHAR(500)  NULL,
-  status        ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
-  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  id              VARCHAR(36)   NOT NULL PRIMARY KEY,
+  name            VARCHAR(120)  NOT NULL,
+  price           DECIMAL(12,2) NOT NULL DEFAULT 0,
+  original_price  DECIMAL(10,2) NULL,
+  image           VARCHAR(500)  NULL,
+  status          ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_addons_status (status),
   INDEX idx_addons_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

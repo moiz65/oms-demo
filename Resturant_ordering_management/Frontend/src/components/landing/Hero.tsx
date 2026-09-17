@@ -1,14 +1,14 @@
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import heroBurger from "@/assets/Banner1.jpg";
-import heroPizza from "@/assets/Banner2.png";
-import heroWings from "@/assets/banner3.png";
+import bannerSteak from "@/assets/Banner2.png";
+import bannerHandi from "@/assets/Banner4.png";
+import bannerSizzler from "@/assets/banner3.png";
 
 const slides = [
-  { id: 1, image: heroBurger, title: "Lovin' Every Single Bite" },
-  { id: 2, image: heroPizza, title: "Freshly Baked Gourmet Pizzas" },
-  { id: 3, image: heroWings, title: "Crispy Korean Spicy Wings" },
+  { id: 1, image: bannerSteak, title: "7Tea's Special Chicken Steak" },
+  { id: 2, image: bannerHandi, title: "7Tea's Special Makhni Handi" },
+  { id: 3, image: bannerSizzler, title: "7Tea's Special Chicken Sizzler" },
 ];
 
 export function Hero() {
@@ -34,9 +34,9 @@ export function Hero() {
   };
 
   return (
-    <section className="relative pt-[5rem] pb-4 md:pt-[5.5rem] lg:pb-6 overflow-hidden">
+    <section className="relative pt-28 sm:pt-32 md:pt-36 lg:pt-40 pb-4 lg:pb-6">
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative aspect-[16/9] sm:aspect-[24/9] w-full overflow-hidden rounded-3xl sm:rounded-[2.25rem] bg-card border border-border/60 shadow-xl">
+        <div className="relative aspect-[16/9] sm:aspect-[2/1] w-full overflow-hidden rounded-2xl sm:rounded-3xl bg-card border border-border/60 shadow-xl">
           <AnimatePresence initial={false} custom={direction} mode="wait">
             <motion.div
               key={currentSlide}
@@ -50,12 +50,8 @@ export function Hero() {
               <img
                 src={slides[currentSlide].image}
                 alt={slides[currentSlide].title}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-cover object-top"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-              <p className="absolute bottom-6 left-6 sm:bottom-8 sm:left-8 text-white text-xl sm:text-3xl font-extrabold drop-shadow-md font-display uppercase tracking-wide">
-                {slides[currentSlide].title}
-              </p>
             </motion.div>
           </AnimatePresence>
 

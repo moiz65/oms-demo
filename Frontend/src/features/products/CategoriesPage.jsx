@@ -10,10 +10,10 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { FormDialog } from '@/components/shared/FormDialog'
 import {
-  BranchScopeField,
-  branchScopeFromRecord,
-  branchScopeToApi,
-  useDefaultBranchScope,
+  BranchMultiScopeField,
+  branchIdsFromRecord,
+  branchIdsToApi,
+  useDefaultBranchIds,
 } from '@/components/shared/BranchScopeField'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCategory, updateCategory, deleteCategory } from '@/store/slices/categoriesSlice'
@@ -27,7 +27,7 @@ import {
 } from '@/lib/api'
 import { usePermission } from '@/hooks/usePermission'
 
-const emptyForm = { name: '', slug: '', image: '', sortOrder: '0', isVisible: true, branchScope: 'all' }
+const emptyForm = { name: '', slug: '', image: '', sortOrder: '0', isVisible: true, branchIds: [] }
 
 export default function CategoriesPage() {
   const dispatch = useAppDispatch()
@@ -36,7 +36,7 @@ export default function CategoriesPage() {
 
   const categories = useAppSelector(selectBranchCategories)
   const { token } = useAppSelector(selectAuth)
-  const defaultBranchScope = useDefaultBranchScope()
+  const defaultBranchIds = useDefaultBranchIds()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
@@ -57,7 +57,7 @@ export default function CategoriesPage() {
 
   const openCreate = () => {
     setEditing(null)
-    setForm({ ...emptyForm, branchScope: defaultBranchScope })
+    setForm({ ...emptyForm, branchIds: defaultBranchIds })
     setOpen(true)
   }
 
@@ -69,7 +69,7 @@ export default function CategoriesPage() {
       image: cat.image || '',
       sortOrder: String(cat.sortOrder ?? 0),
       isVisible: cat.isVisible !== false,
-      branchScope: branchScopeFromRecord(cat.branchId),
+      branchIds: branchIdsFromRecord(cat.branchId, cat.branchIds),
     })
     setOpen(true)
   }
@@ -96,13 +96,15 @@ export default function CategoriesPage() {
       return
     }
     setSaving(true)
+    const scope = branchIdsToApi(form.branchIds)
     const payload = {
       name: form.name.trim(),
       slug: form.slug.trim() || undefined,
       image: form.image,
       sortOrder: parseInt(form.sortOrder, 10) || 0,
       isVisible: form.isVisible,
-      branchId: branchScopeToApi(form.branchScope),
+      branchId: scope.branchId,
+      branchIds: scope.branchIds,
     }
     try {
       if (editing) {
@@ -196,9 +198,9 @@ export default function CategoriesPage() {
           </>
         }
       >
-        <BranchScopeField
-          value={form.branchScope}
-          onChange={(v) => setForm({ ...form, branchScope: v })}
+        <BranchMultiScopeField
+          value={form.branchIds}
+          onChange={(ids) => setForm({ ...form, branchIds: ids })}
         />
         <div className="grid gap-2">
           <Label>Image</Label>

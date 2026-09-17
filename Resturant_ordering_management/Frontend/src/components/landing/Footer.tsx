@@ -35,7 +35,7 @@ export function Footer() {
           <a href="#offers" className="hover:text-primary transition-colors">
             Offers
           </a>
-          <a href="#menu" className="hover:text-primary transition-colors">
+          <a href="#menu-products" className="hover:text-primary transition-colors">
             Menu
           </a>
           {telHref ? (

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Percent, ShoppingBag, Tag, Timer, Check, X, Minus, Plus } from "lucide-react";
 import { fetchPublicDeals, resolveMediaUrl, type MenuAddon, type PublicDeal } from "@/lib/api";
 import { buildDrinkChoiceSlots, drinksForDealSlot } from "@/lib/dealDrinks";
+import { formatAmount } from "@/lib/formatters";
 import { DrinkChoicePicker } from "./DrinkChoicePicker";
 import { useCartStore } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
@@ -12,10 +13,12 @@ const DEALS_POLL_MS = 20_000;
 function formatCountdown(ms: number) {
   if (ms <= 0) return "Ended";
   const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
+  if (d > 0) return `${d}d ${h}h ${pad(m)}m ${pad(s)}s`;
   if (h > 0) return `${h}h ${pad(m)}m ${pad(s)}s`;
   return `${pad(m)}m ${pad(s)}s`;
 }
@@ -153,11 +156,11 @@ function DealCard({
         {hasPrice ? (
           <div className="flex items-baseline gap-2">
             <p className="text-3xl font-display font-bold text-gradient-primary">
-              Rs {Number(deal.price).toFixed(0)}
+              Rs {formatAmount(deal.price)}
             </p>
             {hasCompare ? (
               <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
-                Rs {Number(deal.originalPrice).toFixed(0)}
+                Rs {formatAmount(deal.originalPrice)}
               </span>
             ) : null}
           </div>
@@ -212,6 +215,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
   const menuDrinks = useMenuStore((s) => s.drinks);
   const loadMenu = useMenuStore((s) => s.loadMenu);
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
+  const searchQuery = useMenuStore((s) => s.searchQuery);
 
   const loadDeals = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
@@ -382,6 +386,8 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
     (a) => !includedAddonIds.has(a.id)
   );
 
+  // While searching menu items, keep deals out of the way so results are visible
+  if (searchQuery.trim()) return null;
   if (!loading && visible.length === 0) return null;
 
   return (
@@ -491,11 +497,11 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                     ) : null}
                     <div className="flex items-baseline gap-2 mt-3">
                       <span className="text-2xl font-bold text-primary">
-                        Rs {dealTotalPrice().toFixed(0)}
+                        Rs {formatAmount(dealTotalPrice())}
                       </span>
                       {hasCompare ? (
                         <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
-                          Rs {(Number(selectedDeal.originalPrice) * quantity).toFixed(0)}
+                          Rs {formatAmount(Number(selectedDeal.originalPrice) * quantity)}
                         </span>
                       ) : null}
                     </div>
@@ -576,7 +582,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                               <span className="text-sm truncate">{addon.name}</span>
                             </div>
                             <span className="text-sm font-medium shrink-0 tabular-nums">
-                              +Rs {Number(addon.price || 0).toFixed(0)}
+                              +Rs {formatAmount(addon.price || 0)}
                             </span>
                           </label>
                         ))}
@@ -622,7 +628,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                         className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                       >
                         <ShoppingBag className="h-4 w-4" />
-                        Add to Cart — Rs {dealTotalPrice().toFixed(0)}
+                        Add to Cart — Rs {formatAmount(dealTotalPrice())}
                       </button>
                     </div>
                   </div>

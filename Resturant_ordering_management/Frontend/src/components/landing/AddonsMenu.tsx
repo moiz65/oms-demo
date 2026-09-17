@@ -6,10 +6,7 @@ import { useMenuStore } from "@/store/MenuStore";
 import { useMenuLoading } from "@/hooks/useMenuProducts";
 import { useCartStore } from "@/store/CartStore";
 import { resolveMediaUrl, type MenuAddon } from "@/lib/api";
-
-function formatPrice(price: number) {
-  return `Rs ${Number(price || 0).toFixed(0)}`;
-}
+import { formatPrice } from "@/lib/formatters";
 
 export function AddonsMenu() {
   const loadMenu = useMenuStore((s) => s.loadMenu);
@@ -86,7 +83,19 @@ export function AddonsMenu() {
                       <div>
                         <h3 className="font-semibold">{addon.name}</h3>
                         <p className="text-sm text-muted-foreground mt-1">
-                          {formatPrice(addon.price)}
+                          {addon.originalPrice != null &&
+                          Number(addon.originalPrice) > Number(addon.price) ? (
+                            <>
+                              <span className="line-through mr-1.5">
+                                {formatPrice(addon.originalPrice)}
+                              </span>
+                              <span className="text-foreground font-medium">
+                                {formatPrice(addon.price)}
+                              </span>
+                            </>
+                          ) : (
+                            formatPrice(addon.price)
+                          )}
                         </p>
                       </div>
                       <div className="grid place-items-center h-9 w-9 rounded-xl bg-primary/10 text-primary shrink-0">

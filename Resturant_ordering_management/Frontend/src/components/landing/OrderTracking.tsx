@@ -12,6 +12,7 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
+import { formatPrice } from "@/lib/formatters";
 import { fetchPublicOrder, formatOrderId, type PublicOrder } from "@/lib/api";
 import { OrderReviewForm } from "@/components/landing/OrderReviewForm";
 import logo from "@/assets/main_logo.png";
@@ -22,7 +23,7 @@ type OrderTrackingProps = {
 };
 
 function formatCurrency(amount: number) {
-  return `Rs ${Number(amount).toLocaleString("en-PK", { maximumFractionDigits: 0 })}`;
+  return formatPrice(amount);
 }
 
 function formatDateTime(date: string) {

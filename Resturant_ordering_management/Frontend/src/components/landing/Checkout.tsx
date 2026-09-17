@@ -23,6 +23,7 @@ import {
   type PublicShippingMethod,
 } from "@/lib/api";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
+import { formatAmount } from "@/lib/formatters";
 
 type CartItem = {
   id: string;
@@ -820,7 +821,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                             <div className="flex items-center gap-2 mt-0.5">
                               <span className="text-xs text-muted-foreground">×{item.quantity}</span>
                               <span className="text-sm font-bold">
-                                {item.currency}{(item.price * item.quantity).toFixed(2)}
+                                {item.currency}{formatAmount(item.price * item.quantity)}
                               </span>
                             </div>
                           </div>
@@ -855,8 +856,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           </div>
 
           {/* Order Summary Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-28 bg-card rounded-3xl border border-border p-6 shadow-elegant">
+          <div className="lg:col-span-1 mt-8 lg:mt-0">
+            <div className="sticky top-24 lg:top-28 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-elegant">
               <div className="flex items-center gap-3 mb-5">
                 <img src={logo} alt="Studio 7teas" className="h-10 w-10 rounded-full object-contain bg-black p-1" />
                 <div>
@@ -865,7 +866,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 </div>
               </div>
 
-              <div className="space-y-2 mb-4 max-h-40 overflow-y-auto">
+              <div className="space-y-2 mb-4 pr-1">
                 {items.map((item) => (
                   <div key={item.id} className="text-sm">
                     <div className="flex justify-between gap-2">
@@ -874,7 +875,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {item.currency}
-                        {(item.price * item.quantity).toFixed(2)}
+                        {formatAmount(item.price * item.quantity)}
                       </span>
                     </div>
                     {item.includedItems?.length ? (
@@ -889,7 +890,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
               <div className="space-y-3 text-sm border-t border-border pt-4">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="tabular-nums">{items[0]?.currency || "Rs "}{subtotal.toFixed(2)}</span>
+                  <span className="tabular-nums">{items[0]?.currency || "Rs "}{formatAmount(subtotal)}</span>
                 </div>
                 <div className="space-y-2 rounded-xl border border-border p-3">
                   <label className="text-xs font-semibold text-muted-foreground">Coupon code</label>
@@ -934,7 +935,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         {appliedOfferTitle || "Offer"} discount
                       </span>
                       {offerDiscount > 0 ? (
-                        <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{offerDiscount.toFixed(2)}</span>
+                        <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{formatAmount(offerDiscount)}</span>
                       ) : null}
                     </div>
                     {appliedOfferDetail ? (
@@ -945,12 +946,12 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 {couponDiscount > 0 ? (
                   <div className="flex justify-between text-green-600 dark:text-green-400">
                     <span>Coupon {appliedCoupon ? `(${appliedCoupon})` : ""}</span>
-                    <span className="tabular-nums">−{items[0]?.currency || "Rs "}{couponDiscount.toFixed(2)}</span>
+                    <span className="tabular-nums">−{items[0]?.currency || "Rs "}{formatAmount(couponDiscount)}</span>
                   </div>
                 ) : null}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Delivery</span>
-                  <span className="tabular-nums">{deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + deliveryFee.toFixed(2)}</span>
+                  <span className="tabular-nums">{deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + formatAmount(deliveryFee)}</span>
                 </div>
                 {freeDeliveryMessage ? (
                   <p className="text-xs text-green-600 dark:text-green-400">{freeDeliveryMessage}</p>
@@ -958,7 +959,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 {tax > 0 ? (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">GST (extra)</span>
-                    <span className="tabular-nums">{items[0]?.currency || "Rs "}{tax.toFixed(2)}</span>
+                    <span className="tabular-nums">{items[0]?.currency || "Rs "}{formatAmount(tax)}</span>
                   </div>
                 ) : taxInclusive > 0 ? (
                   <div className="flex justify-between text-xs">
@@ -968,7 +969,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 ) : null}
                 <div className="flex justify-between pt-3 border-t border-border font-bold text-base">
                   <span>Total</span>
-                  <span className="text-primary tabular-nums">{items[0]?.currency || "Rs "}{total.toFixed(2)}</span>
+                  <span className="text-primary tabular-nums">{items[0]?.currency || "Rs "}{formatAmount(total)}</span>
                 </div>
               </div>
 

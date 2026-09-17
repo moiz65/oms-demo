@@ -1,5 +1,5 @@
 import pool from '../config/database.js'
-import { catalogBranchClause } from '../utils/branchQuery.js'
+import { catalogBranchClause, categoryBranchClause } from '../utils/branchQuery.js'
 
 function toNumber(value) {
   return Number(value ?? 0)
@@ -17,6 +17,8 @@ function parseJson(value, fallback = []) {
 
 export function mapCategory(row, productCount = 0) {
   if (!row) return null
+  const branchIds = parseJson(row.branch_ids, null)
+  const normalizedIds = Array.isArray(branchIds) ? branchIds.filter(Boolean) : []
   return {
     id: row.id,
     name: row.name,
@@ -26,6 +28,7 @@ export function mapCategory(row, productCount = 0) {
     isVisible: row.is_visible == null ? true : Boolean(row.is_visible),
     productCount: Number(productCount ?? row.product_count ?? 0),
     branchId: row.branch_id ?? null,
+    branchIds: normalizedIds.length ? normalizedIds : null,
   }
 }
 
@@ -46,6 +49,7 @@ export function mapAddon(row) {
     id: row.id,
     name: row.name,
     price: toNumber(row.price),
+    originalPrice: row.original_price != null ? toNumber(row.original_price) : null,
     image: row.image ?? '',
     status: row.status ?? 'active',
     branchId: row.branch_id ?? null,
@@ -91,11 +95,30 @@ export function mapProduct(row, addons = undefined) {
     taxName: row.tax_name ?? null,
     taxRate: row.tax_rate != null ? toNumber(row.tax_rate) : null,
     addonMode: ['none', 'all', 'selected'].includes(row.addon_mode) ? row.addon_mode : 'selected',
+    variations: normalizeMappedVariations(row.variations),
     categorySlug: row.category_slug ?? undefined,
     branchId: row.branch_id ?? null,
   }
   if (addons !== undefined) product.addons = addons
   return product
+}
+
+function normalizeMappedVariations(raw) {
+  const list = parseJson(raw, [])
+  if (!Array.isArray(list) || !list.length) return null
+  return list
+    .map((v) => ({
+      id: v?.id || null,
+      name: String(v?.name || '').trim(),
+      price: toNumber(v?.price),
+      discountedPrice:
+        v?.discountedPrice != null && v.discountedPrice !== ''
+          ? toNumber(v.discountedPrice)
+          : v?.discounted_price != null && v.discounted_price !== ''
+            ? toNumber(v.discounted_price)
+            : null,
+    }))
+    .filter((v) => v.name)
 }
 
 export function mapReview(row) {
@@ -378,7 +401,7 @@ export async function findAllCategories({ branchId } = {}) {
   let where = ''
   let productJoinExtra = ''
   if (branchId) {
-    const cat = catalogBranchClause('c.branch_id', branchId, { leading: 'WHERE' })
+    const cat = categoryBranchClause('c', branchId, { leading: 'WHERE' })
     const prod = catalogBranchClause('p.branch_id', branchId)
     where = cat.sql
     productJoinExtra = prod.sql
@@ -401,7 +424,7 @@ export async function findVisibleCategories({ branchId } = {}) {
   let branchFilter = ''
   let productJoinExtra = ''
   if (branchId) {
-    const cat = catalogBranchClause('c.branch_id', branchId)
+    const cat = categoryBranchClause('c', branchId)
     const prod = catalogBranchClause('p.branch_id', branchId)
     branchFilter = cat.sql
     productJoinExtra = prod.sql
@@ -426,9 +449,13 @@ export async function findCategoryById(id) {
 
 export async function insertCategory(data) {
   await pool.query(
-    `INSERT INTO categories (id, name, slug, image, sort_order, is_visible, branch_id)
-     VALUES (:id, :name, :slug, :image, :sortOrder, :isVisible, :branchId)`,
-    data
+    `INSERT INTO categories (id, name, slug, image, sort_order, is_visible, branch_id, branch_ids)
+     VALUES (:id, :name, :slug, :image, :sortOrder, :isVisible, :branchId, :branchIds)`,
+    {
+      ...data,
+      branchId: data.branchId ?? null,
+      branchIds: data.branchIds == null ? null : JSON.stringify(data.branchIds),
+    }
   )
   return findCategoryById(data.id)
 }
@@ -437,9 +464,15 @@ export async function updateCategoryRecord(id, data) {
   await pool.query(
     `UPDATE categories
      SET name = :name, slug = :slug, image = :image,
-         sort_order = :sortOrder, is_visible = :isVisible, branch_id = :branchId
+         sort_order = :sortOrder, is_visible = :isVisible,
+         branch_id = :branchId, branch_ids = :branchIds
      WHERE id = :id`,
-    { id, ...data, branchId: data.branchId ?? null }
+    {
+      id,
+      ...data,
+      branchId: data.branchId ?? null,
+      branchIds: data.branchIds == null ? null : JSON.stringify(data.branchIds),
+    }
   )
   return findCategoryById(id)
 }
@@ -533,17 +566,25 @@ export async function findAddonById(id) {
 
 export async function insertAddon(data) {
   await pool.query(
-    `INSERT INTO addons (id, name, price, image, status, branch_id)
-     VALUES (:id, :name, :price, :image, :status, :branchId)`,
-    { ...data, branchId: data.branchId ?? null }
+    `INSERT INTO addons (id, name, price, original_price, image, status, branch_id)
+     VALUES (:id, :name, :price, :originalPrice, :image, :status, :branchId)`,
+    { ...data, originalPrice: data.originalPrice ?? null, branchId: data.branchId ?? null }
   )
   return findAddonById(data.id)
 }
 
 export async function updateAddonRecord(id, data) {
   await pool.query(
-    `UPDATE addons SET name = :name, price = :price, image = :image, status = :status, branch_id = :branchId WHERE id = :id`,
-    { id, ...data, branchId: data.branchId ?? null }
+    `UPDATE addons
+     SET name = :name, price = :price, original_price = :originalPrice,
+         image = :image, status = :status, branch_id = :branchId
+     WHERE id = :id`,
+    {
+      id,
+      ...data,
+      originalPrice: data.originalPrice ?? null,
+      branchId: data.branchId ?? null,
+    }
   )
   return findAddonById(id)
 }
@@ -688,13 +729,17 @@ export async function insertProduct(data) {
     `INSERT INTO products (
        id, name, category_id, brand_id, price, discounted_price, stock, status,
        image, description, tag, rating, is_featured, sort_order, sales,
-       tax_code_id, tax_mode, addon_mode, branch_id
+       tax_code_id, tax_mode, addon_mode, variations, branch_id
      ) VALUES (
        :id, :name, :categoryId, :brandId, :price, :discountedPrice, :stock, :status,
        :image, :description, :tag, :rating, :isFeatured, :sortOrder, :sales,
-       :taxCodeId, :taxMode, :addonMode, :branchId
+       :taxCodeId, :taxMode, :addonMode, :variations, :branchId
      )`,
-    { ...row, addonMode: row.addonMode || 'selected' }
+    {
+      ...row,
+      addonMode: row.addonMode || 'selected',
+      variations: row.variations == null ? null : JSON.stringify(row.variations),
+    }
   )
   if (addonIds !== undefined) {
     await setProductAddons(data.id, addonIds)
@@ -711,9 +756,15 @@ export async function updateProductRecord(id, data) {
          status = :status, image = :image, description = :description, tag = :tag,
          rating = :rating, is_featured = :isFeatured, sort_order = :sortOrder, sales = :sales,
          tax_code_id = :taxCodeId, tax_mode = :taxMode, addon_mode = :addonMode,
-         branch_id = :branchId
+         variations = :variations, branch_id = :branchId
      WHERE id = :id`,
-    { id, ...row, addonMode: row.addonMode || 'selected', branchId: row.branchId ?? null }
+    {
+      id,
+      ...row,
+      addonMode: row.addonMode || 'selected',
+      branchId: row.branchId ?? null,
+      variations: row.variations == null ? null : JSON.stringify(row.variations),
+    }
   )
   if (addonIds !== undefined) {
     await setProductAddons(id, addonIds)

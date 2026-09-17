@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   X,
 } from "lucide-react";
+import { formatAmount } from "@/lib/formatters";
 import { AnimatePresence, motion } from "motion/react";
 import {
   fetchPublicOffers,
@@ -130,7 +131,7 @@ function ProductGridCard({
             {free ? (
               <span className="text-emerald-600 dark:text-emerald-400 font-medium">Included free</span>
             ) : (
-              <span>Rs {price.toFixed(0)}</span>
+              <span>Rs {formatAmount(price)}</span>
             )}
           </p>
         </div>
@@ -394,13 +395,13 @@ function BogoOfferBuilder({
         <div className="sticky bottom-0 p-5 border-t border-border bg-card/95 backdrop-blur space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="text-muted-foreground">
-              You pay ~ <span className="font-semibold text-foreground">Rs {paidTotal.toFixed(0)}</span>
+              You pay ~ <span className="font-semibold text-foreground">Rs {formatAmount(paidTotal)}</span>
               {freeValue > 0 ? (
                 <>
                   {" "}
                   · Save ~{" "}
                   <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    Rs {freeValue.toFixed(0)}
+                    Rs {formatAmount(freeValue)}
                   </span>
                 </>
               ) : null}
@@ -567,7 +568,7 @@ function SimpleOfferCard({
           Auto-applied at checkout
         </span>
         <a
-          href="#menu"
+          href="#menu-products"
           onClick={() => onSelectOffer?.(offer)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-glow transition-colors"
         >
@@ -585,6 +586,7 @@ export function OffersMenu({ onSelectOffer }: { onSelectOffer?: (offer: PublicOf
   const [activeBogo, setActiveBogo] = useState<PublicOffer | null>(null);
   const loadMenu = useMenuStore((s) => s.loadMenu);
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
+  const searchQuery = useMenuStore((s) => s.searchQuery);
 
   const loadOffers = useCallback(
     async (showLoading = false) => {
@@ -621,6 +623,7 @@ export function OffersMenu({ onSelectOffer }: { onSelectOffer?: (offer: PublicOf
     };
   }, [activeBogo]);
 
+  if (searchQuery.trim()) return null;
   if (!loading && offers.length === 0) return null;
 
   const bogoOffers = offers.filter((o) => o.type === "bogo");

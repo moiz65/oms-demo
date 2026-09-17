@@ -27,6 +27,39 @@ export function formatDiscountLabel(discount) {
   return `${discount.name} (${value})`
 }
 
+/** Parse stored VARCHAR category into a list of names (or ['All']). */
+export function parseDiscountCategories(category) {
+  const raw = String(category ?? '').trim()
+  if (!raw || raw.toLowerCase() === 'all') return ['All']
+  const parts = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (!parts.length || parts.some((p) => p.toLowerCase() === 'all')) return ['All']
+  return parts
+}
+
+/** Serialize selected category names for the discounts.category VARCHAR field. */
+export function serializeDiscountCategories(selected = []) {
+  const list = (selected || []).map((s) => String(s).trim()).filter(Boolean)
+  if (!list.length || list.some((p) => p.toLowerCase() === 'all')) return 'All'
+  return list.join(', ')
+}
+
+/** True when discount applies to the given product category name. */
+export function discountAppliesToCategory(discount, categoryName) {
+  const cats = parseDiscountCategories(discount?.category)
+  if (cats.includes('All')) return true
+  if (!categoryName) return false
+  const target = String(categoryName).trim().toLowerCase()
+  return cats.some((c) => c.toLowerCase() === target)
+}
+
+/** Display string for table / labels. */
+export function formatDiscountCategories(discount) {
+  return parseDiscountCategories(discount?.category).join(', ')
+}
+
 /** Best-effort reverse match when editing a product that already has a sale price */
 export function findMatchingDiscount(listPrice, salePrice, discounts = []) {
   if (salePrice == null || salePrice === '') return ''

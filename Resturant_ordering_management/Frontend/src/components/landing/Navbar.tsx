@@ -13,7 +13,7 @@ import { fetchTrackingSettings } from "@/lib/api";
 const links = [
   { label: "Deals", href: "#deals" },
   { label: "Offers", href: "#offers" },
-  { label: "Menu", href: "#menu" },
+  { label: "Menu", href: "#menu-products" },
   { label: "Reviews", href: "#reviews" },
 ];
 
@@ -31,7 +31,7 @@ export function Navbar() {
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
-    const syncHash = () => setActiveHash(window.location.hash || "#menu");
+    const syncHash = () => setActiveHash(window.location.hash || "#menu-products");
     syncHash();
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);

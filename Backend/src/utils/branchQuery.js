@@ -27,3 +27,27 @@ export function catalogBranchClause(column, branchId, { leading = 'AND' } = {}) 
     params: { branchId },
   }
 }
+
+/**
+ * Categories with optional multi-branch JSON `branch_ids`.
+ * Show when: branch_ids null/empty and legacy branch_id matches/null,
+ * OR branch_ids contains the requested branchId.
+ */
+export function categoryBranchClause(tableAlias, branchId, { leading = 'AND' } = {}) {
+  if (!branchId) return { sql: '', params: {} }
+  const a = tableAlias
+  return {
+    sql: ` ${leading} (
+      (
+        ${a}.branch_ids IS NOT NULL
+        AND JSON_LENGTH(${a}.branch_ids) > 0
+        AND JSON_CONTAINS(${a}.branch_ids, JSON_QUOTE(:branchId))
+      )
+      OR (
+        (${a}.branch_ids IS NULL OR JSON_LENGTH(COALESCE(${a}.branch_ids, JSON_ARRAY())) = 0)
+        AND (${a}.branch_id = :branchId OR ${a}.branch_id IS NULL)
+      )
+    )`,
+    params: { branchId },
+  }
+}

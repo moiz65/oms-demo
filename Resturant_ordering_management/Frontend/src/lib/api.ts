@@ -451,6 +451,7 @@ export type MenuAddon = {
   id: string;
   name: string;
   price: number;
+  originalPrice?: number | null;
   image?: string;
   status?: string;
 };
@@ -475,6 +476,13 @@ export type MenuCategory = {
   productCount?: number;
 };
 
+export type ProductVariation = {
+  id: string;
+  name: string;
+  price: number;
+  discountedPrice?: number | null;
+};
+
 export type MenuProduct = {
   id: string;
   name: string;
@@ -489,6 +497,7 @@ export type MenuProduct = {
   isFeatured?: boolean;
   sortOrder?: number;
   addons?: MenuAddon[];
+  variations?: ProductVariation[] | null;
 };
 
 export type DisplayProduct = {
@@ -502,6 +511,7 @@ export type DisplayProduct = {
   src: string;
   discountedPrice?: number;
   addons: MenuAddon[];
+  variations?: ProductVariation[] | null;
 };
 
 function apiOrigin() {
@@ -546,6 +556,7 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
     src,
     discountedPrice,
     addons: product.addons || [],
+    variations: product.variations || null,
   };
 }
 

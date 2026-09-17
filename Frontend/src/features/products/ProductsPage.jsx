@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowDownUp, MoreHorizontal, Pencil, Search, Trash2, X } from 'lucide-react'
+import { ArrowDownUp, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -36,6 +36,7 @@ import { formatCurrency } from '@/lib/formatters'
 import { filterByBranch } from '@/lib/branches'
 import {
   applyDiscountToPrice,
+  discountAppliesToCategory,
   findMatchingDiscount,
   formatDiscountLabel,
 } from '@/lib/discounts'
@@ -77,6 +78,7 @@ const emptyForm = {
   sortOrder: '0',
   addonIds: [],
   addonMode: 'all',
+  variations: [],
   taxCodeId: '',
   taxMode: 'inclusive',
   branchScope: 'all',
@@ -155,10 +157,11 @@ export default function ProductsPage() {
     [allBrands, form.branchScope],
   )
 
-  const formDiscounts = useMemo(
-    () => filterByBranch(allDiscounts, form.branchScope || 'all', { includeAllScoped: true }),
-    [allDiscounts, form.branchScope],
-  )
+  const formDiscounts = useMemo(() => {
+    const scoped = filterByBranch(allDiscounts, form.branchScope || 'all', { includeAllScoped: true })
+    const categoryName = formCategories.find((c) => c.id === form.categoryId)?.name
+    return scoped.filter((d) => discountAppliesToCategory(d, categoryName || null))
+  }, [allDiscounts, form.branchScope, form.categoryId, formCategories])
 
   const resetAndClose = () => {
     setOpen(false)
@@ -258,6 +261,13 @@ export default function ProductsPage() {
       sortOrder: String(product.sortOrder ?? 0),
       addonIds: (product.addons || []).map((a) => a.id),
       addonMode: product.addonMode || (product.addons?.length ? 'selected' : 'all'),
+      variations: Array.isArray(product.variations)
+        ? product.variations.map((v) => ({
+            id: v.id || `var_${Math.random().toString(36).slice(2, 9)}`,
+            name: v.name || '',
+            price: String(v.price ?? ''),
+          }))
+        : [],
       taxCodeId: product.taxCodeId || '',
       taxMode: product.taxMode || 'inclusive',
       branchScope: branchScopeFromRecord(product.branchId),
@@ -318,6 +328,13 @@ export default function ProductsPage() {
       taxCodeId: form.taxCodeId || null,
       taxMode: form.taxMode || 'inclusive',
       branchId: branchScopeToApi(form.branchScope),
+      variations: (form.variations || [])
+        .filter((v) => String(v.name || '').trim())
+        .map((v) => ({
+          id: v.id || undefined,
+          name: String(v.name).trim(),
+          price: parseFloat(v.price) || 0,
+        })),
     }
     if (form.addonMode === 'selected') {
       payload.addonIds = form.addonIds || []
@@ -573,9 +590,23 @@ export default function ProductsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label>Category</Label>
-              <Select
+                <Select
                 value={form.categoryId || NONE}
-                onValueChange={(v) => setForm({ ...form, categoryId: v === NONE ? '' : v })}
+                onValueChange={(v) => {
+                  const categoryId = v === NONE ? '' : v
+                  setForm((prev) => {
+                    const categoryName = formCategories.find((c) => c.id === categoryId)?.name
+                    const discountStillValid =
+                      !prev.discountId ||
+                      discountAppliesToCategory(
+                        formDiscounts.find((d) => d.id === prev.discountId) ||
+                          allDiscounts.find((d) => d.id === prev.discountId),
+                        categoryName || null,
+                      )
+                    if (discountStillValid) return { ...prev, categoryId }
+                    return { ...prev, categoryId, discountId: '', discountedPrice: '' }
+                  })
+                }}
               >
                 <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                 <SelectContent>
@@ -752,6 +783,79 @@ export default function ProductsPage() {
               checked={form.isFeatured}
               onCheckedChange={(v) => setForm({ ...form, isFeatured: v })}
             />
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Variations"
+          description="Optional sizes/portions (Half, Full, Quarter…). When set, customers pick one; list price stays as default/min."
+        >
+          <div className="space-y-2">
+            {(form.variations || []).map((v, idx) => (
+              <div key={v.id || idx} className="grid grid-cols-[1fr_120px_auto] gap-2 items-end">
+                <div className="grid gap-1">
+                  <Label className="text-xs text-muted-foreground">Name</Label>
+                  <Input
+                    value={v.name}
+                    onChange={(e) => {
+                      const next = [...(form.variations || [])]
+                      next[idx] = { ...next[idx], name: e.target.value }
+                      setForm({ ...form, variations: next })
+                    }}
+                    placeholder="e.g. Full"
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <Label className="text-xs text-muted-foreground">Price</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={v.price}
+                    onChange={(e) => {
+                      const next = [...(form.variations || [])]
+                      next[idx] = { ...next[idx], price: e.target.value }
+                      setForm({ ...form, variations: next })
+                    }}
+                    placeholder="0"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      variations: (form.variations || []).filter((_, i) => i !== idx),
+                    })
+                  }
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  variations: [
+                    ...(form.variations || []),
+                    {
+                      id: `var_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                      name: '',
+                      price: '',
+                    },
+                  ],
+                })
+              }
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Add variation
+            </Button>
           </div>
         </FormSection>
 

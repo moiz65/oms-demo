@@ -36,7 +36,7 @@ import {
 } from '@/lib/api'
 import { usePermission } from '@/hooks/usePermission'
 
-const emptyForm = { name: '', price: '', image: '', status: 'active', branchScope: 'all' }
+const emptyForm = { name: '', price: '', originalPrice: '', image: '', status: 'active', branchScope: 'all' }
 
 export default function AddonsPage() {
   const dispatch = useAppDispatch()
@@ -75,6 +75,7 @@ export default function AddonsPage() {
     setForm({
       name: addon.name,
       price: String(addon.price ?? ''),
+      originalPrice: addon.originalPrice != null ? String(addon.originalPrice) : '',
       image: addon.image || '',
       status: addon.status || 'active',
       branchScope: branchScopeFromRecord(addon.branchId),
@@ -91,6 +92,10 @@ export default function AddonsPage() {
     const payload = {
       name: form.name.trim(),
       price: parseFloat(form.price) || 0,
+      originalPrice:
+        form.originalPrice !== '' && form.originalPrice != null
+          ? parseFloat(form.originalPrice)
+          : null,
       image: form.image || '',
       status: form.status,
       branchId: branchScopeToApi(form.branchScope),
@@ -143,7 +148,20 @@ export default function AddonsPage() {
         </div>
       ),
     },
-    { header: 'Price', render: (r) => formatCurrency(r.price) },
+    { header: 'Price', render: (r) => (
+      <span className="tabular-nums">
+        {r.originalPrice != null && Number(r.originalPrice) > Number(r.price ?? 0) ? (
+          <>
+            <span className="text-muted-foreground line-through mr-1">
+              {formatCurrency(r.originalPrice)}
+            </span>
+            {formatCurrency(r.price)}
+          </>
+        ) : (
+          formatCurrency(r.price)
+        )}
+      </span>
+    ) },
     ...(allMode
       ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
       : []),
@@ -199,13 +217,29 @@ export default function AddonsPage() {
           <Label>Name</Label>
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </div>
-        <div className="grid gap-2">
-          <Label>Price</Label>
-          <Input
-            type="number"
-            value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })}
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label>Price (sale)</Label>
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label>Original / compare-at price</Label>
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.originalPrice}
+              onChange={(e) => setForm({ ...form, originalPrice: e.target.value })}
+              placeholder="Optional"
+            />
+            <p className="text-xs text-muted-foreground">Add price comparison (shown struck through when higher than sale price).</p>
+          </div>
         </div>
         <AiImageField
           label="Image"

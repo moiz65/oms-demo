@@ -29,7 +29,6 @@ export function FeaturedProducts() {
   const loadMenu = useMenuStore((s) => s.loadMenu);
   const categories = useMenuStore((s) => s.categories);
   const rawProducts = useMenuStore((s) => s.products);
-  const activeCategorySlug = useMenuStore((s) => s.activeCategorySlug);
   const searchQuery = useMenuStore((s) => s.searchQuery);
   const setSearchQuery = useMenuStore((s) => s.setSearchQuery);
   const onlySale = useMenuStore((s) => s.onlySale);
@@ -74,28 +73,12 @@ export function FeaturedProducts() {
   }, [displayProducts, searchQuery, onlySale]);
 
   const categorySubsections = useMemo(() => {
-    if (activeCategorySlug) {
-      const selectedCat = categories.find((c) => c.slug === activeCategorySlug);
-      const catProducts = filteredProducts.filter((p) => {
-        const raw = rawProducts.find((r) => r.id === p.id);
-        return raw?.categorySlug === activeCategorySlug || raw?.categoryId === selectedCat?.id;
-      });
-      return [
-        {
-          category: selectedCat || {
-            id: activeCategorySlug,
-            name: activeCategorySlug.toUpperCase(),
-            slug: activeCategorySlug,
-            sortOrder: 0,
-          },
-          products: catProducts,
-        },
-      ];
-    }
-
+    // Always show every category section. Category chips only scroll/highlight —
+    // they must not hide previously visible menu items.
+    const targetCategories = [...categories];
     const map = new Map<string, { category: MenuCategory; products: DisplayProduct[] }>();
 
-    categories.forEach((cat) => {
+    targetCategories.forEach((cat) => {
       map.set(cat.id, { category: cat, products: [] });
     });
 
@@ -103,23 +86,25 @@ export function FeaturedProducts() {
 
     filteredProducts.forEach((p) => {
       const raw = rawProducts.find((r) => r.id === p.id);
+      let assigned = false;
       if (raw?.categoryId && map.has(raw.categoryId)) {
         map.get(raw.categoryId)!.products.push(p);
+        assigned = true;
       } else if (raw?.categorySlug) {
-        const match = categories.find((c) => c.slug === raw.categorySlug);
+        const match = targetCategories.find((c) => c.slug === raw.categorySlug);
         if (match && map.has(match.id)) {
           map.get(match.id)!.products.push(p);
-        } else {
-          uncategorizedProducts.push(p);
+          assigned = true;
         }
-      } else {
+      }
+      if (!assigned) {
         uncategorizedProducts.push(p);
       }
     });
 
     const result: Array<{ category: MenuCategory; products: DisplayProduct[] }> = [];
 
-    categories.forEach((cat) => {
+    targetCategories.forEach((cat) => {
       const entry = map.get(cat.id);
       if (entry && entry.products.length > 0) {
         result.push(entry);
@@ -139,7 +124,7 @@ export function FeaturedProducts() {
     }
 
     return result;
-  }, [categories, rawProducts, filteredProducts, activeCategorySlug]);
+  }, [categories, rawProducts, filteredProducts]);
 
   const scrollToSearch = () => {
     const el = document.getElementById("search-bar");
@@ -156,6 +141,8 @@ export function FeaturedProducts() {
 
   return (
     <section id="menu-products" className="py-8 lg:py-14 scroll-mt-28">
+      {/* Legacy hash target used by older Menu / Browse Menu links */}
+      <div id="menu" className="relative -top-28 h-0 w-0 overflow-hidden" aria-hidden />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

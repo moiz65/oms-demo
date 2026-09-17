@@ -11,6 +11,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   const products = useMenuStore((s) => s.products);
   const activeCategorySlug = useMenuStore((s) => s.activeCategorySlug);
   const setActiveCategorySlug = useMenuStore((s) => s.setActiveCategorySlug);
+  const clearCategoryFilter = useMenuStore((s) => s.clearCategoryFilter);
   const loadMenu = useMenuStore((s) => s.loadMenu);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
       name: c.name,
       slug: c.slug,
       count: products.filter((p) => p.categoryId === c.id || p.categorySlug === c.slug).length,
-      target: "menu-products",
+      target: `category-${c.slug || c.id}`,
     })),
   ];
 
@@ -48,10 +49,13 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
 
   if (chips.length <= 1) return null;
 
+  // Highlight only — do not filter other categories out of the menu.
+  const isAllActive = !activeCategorySlug;
+
   return (
     <div
       className={`w-full bg-gradient-primary shadow-md border-y border-primary/40 ${
-        sticky ? "sticky top-36 z-40" : ""
+        sticky ? "sticky top-[74px] sm:top-[80px] md:top-[128px] lg:top-[136px] z-40" : ""
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative py-2.5 flex items-center">
@@ -76,7 +80,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
               category.slug === "__deals__"
                 ? false
                 : category.slug == null
-                  ? activeCategorySlug == null
+                  ? isAllActive
                   : activeCategorySlug === category.slug;
             return (
               <motion.button
@@ -85,15 +89,31 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
                 whileTap={{ scale: 0.97 }}
                 onClick={() => {
                   if (category.slug === "__deals__") {
+                    clearCategoryFilter();
                     const dealsEl = document.getElementById("deals");
                     if (dealsEl) dealsEl.scrollIntoView({ behavior: "smooth" });
                     return;
                   }
-                  setActiveCategorySlug(category.slug);
-                  const element = document.getElementById(category.target || "menu-products");
-                  if (element) {
-                    element.scrollIntoView({ behavior: "smooth" });
+                  if (category.slug == null) {
+                    clearCategoryFilter();
+                    const element = document.getElementById("menu-products");
+                    if (element) {
+                      element.scrollIntoView({ behavior: "smooth" });
+                    }
+                    return;
                   }
+                  // Highlight + scroll only — keep all menu sections visible/active
+                  setActiveCategorySlug(category.slug);
+                  setTimeout(() => {
+                    const targetId = category.target || `category-${category.slug || category.id}`;
+                    const element = document.getElementById(targetId);
+                    if (element) {
+                      element.scrollIntoView({ behavior: "smooth" });
+                    } else {
+                      const menuEl = document.getElementById("menu-products");
+                      if (menuEl) menuEl.scrollIntoView({ behavior: "smooth" });
+                    }
+                  }, 60);
                 }}
                 className={`shrink-0 px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-200 whitespace-nowrap cursor-pointer ${
                   isActive

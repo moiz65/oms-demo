@@ -1,7 +1,11 @@
-const BACKEND_ORIGIN = 'https://red-yak-928925.hostingersite.com'
-const API_BASE = import.meta.env.VITE_API_URL?.startsWith('http')
-  ? import.meta.env.VITE_API_URL
-  : `${BACKEND_ORIGIN}/api`
+// Dev defaults to Vite proxy (/api → localhost:5000). Override with VITE_API_URL / VITE_API_ORIGIN.
+const PRODUCTION_ORIGIN = 'https://red-yak-928925.hostingersite.com'
+const BACKEND_ORIGIN =
+  import.meta.env.VITE_API_ORIGIN ||
+  (import.meta.env.DEV ? '' : PRODUCTION_ORIGIN)
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? '/api' : `${PRODUCTION_ORIGIN}/api`)
 
 export class ApiError extends Error {
   constructor(message, status) {

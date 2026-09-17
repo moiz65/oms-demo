@@ -6,10 +6,20 @@ export function MenuSearchBar() {
   const setSearchQuery = useMenuStore((s) => s.setSearchQuery);
   const onlySale = useMenuStore((s) => s.onlySale);
   const setOnlySale = useMenuStore((s) => s.setOnlySale);
+  const clearCategoryFilter = useMenuStore((s) => s.clearCategoryFilter);
 
   const focusMenu = () => {
     const el = document.getElementById("menu-products");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const applySearch = (value: string) => {
+    setSearchQuery(value);
+    if (value.trim()) {
+      clearCategoryFilter();
+      // Defer scroll so filtered results render first
+      requestAnimationFrame(() => focusMenu());
+    }
   };
 
   return (
@@ -21,7 +31,7 @@ export function MenuSearchBar() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => applySearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") focusMenu();
               }}

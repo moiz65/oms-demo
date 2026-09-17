@@ -30,6 +30,8 @@ export function filterByBranch(items, branchId, { includeAllScoped = false } = {
   if (!Array.isArray(items)) return []
   if (isAllBranches(branchId)) return items
   return items.filter((item) => {
+    const ids = Array.isArray(item.branchIds) ? item.branchIds.filter(Boolean) : []
+    if (ids.length > 0) return ids.includes(branchId)
     if (item.branchId === branchId) return true
     // Catalog/marketing: null branchId means available on every branch
     if (includeAllScoped && (item.branchId == null || item.branchId === '')) return true

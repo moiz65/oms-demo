@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { formatAmount } from "@/lib/formatters";
 
 type CartItem = {
   id: string;
@@ -242,7 +243,13 @@ export function Cart({
                     Add something delicious to get started.
                   </p>
                   <button
-                    onClick={onClose}
+                    onClick={() => {
+                      onClose();
+                      requestAnimationFrame(() => {
+                        const el = document.getElementById("menu-products");
+                        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      });
+                    }}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium cursor-pointer"
                   >
                     Browse menu
@@ -290,7 +297,7 @@ export function Cart({
                           <div className="flex items-center justify-between mt-2">
                             <span className="text-sm font-bold">
                               {row.currency}
-                              {row.lineTotal.toFixed(2)}
+                              {formatAmount(row.lineTotal)}
                             </span>
                           </div>
                         </div>
@@ -351,7 +358,7 @@ export function Cart({
                         <div className="flex items-center justify-between mt-2">
                           <span className="text-sm font-bold">
                             {item.currency}
-                            {(item.price * item.quantity).toFixed(2)}
+                            {formatAmount(item.price * item.quantity)}
                           </span>
                           {!isOffer ? (
                             <div className="flex items-center gap-1 bg-card rounded-full border border-border p-0.5">
@@ -388,7 +395,7 @@ export function Cart({
                   <span>Subtotal</span>
                   <span className="text-primary">
                     {currency}
-                    {subtotal.toFixed(2)}
+                    {formatAmount(subtotal)}
                   </span>
                 </div>
 
