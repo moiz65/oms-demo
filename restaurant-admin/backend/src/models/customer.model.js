@@ -1,11 +1,14 @@
 import pool from '../config/database.js'
 import { mapCustomer } from '../utils/mappers.js'
 
-export async function findAllCustomers({ branchId } = {}) {
-  let sql = 'SELECT * FROM customers'
+export async function findAllCustomers({ branchId, includeGuests = false } = {}) {
+  let sql = 'SELECT * FROM customers WHERE 1=1'
   const params = {}
+  if (!includeGuests) {
+    sql += ` AND email NOT LIKE '%@guest.local' AND email NOT LIKE '%@saved.local'`
+  }
   if (branchId) {
-    sql += ' WHERE branch_id = :branchId'
+    sql += ' AND branch_id = :branchId'
     params.branchId = branchId
   }
   sql += ' ORDER BY joined_at DESC'
@@ -57,15 +60,19 @@ export async function deleteCustomerRecord(id) {
 }
 
 export async function refreshCustomerStats(connection, customerId) {
+  if (!customerId) return
   await connection.query(
     `UPDATE customers c
      SET
        total_orders = (
-         SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id
+         SELECT COUNT(*) FROM orders o
+         WHERE o.customer_id = c.id
+           AND o.status NOT IN ('rejected', 'cancelled')
        ),
        spent = COALESCE((
          SELECT SUM(total) FROM orders o
-         WHERE o.customer_id = c.id AND o.status = 'delivered'
+         WHERE o.customer_id = c.id
+           AND o.status NOT IN ('rejected', 'cancelled')
        ), 0)
      WHERE c.id = :customerId`,
     { customerId }

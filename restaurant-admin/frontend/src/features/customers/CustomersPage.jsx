@@ -39,6 +39,13 @@ import { usePermission } from '@/hooks/usePermission'
 
 const emptyForm = { name: '', email: '', phone: '' }
 
+function displayContact(value) {
+  const v = String(value || '').trim()
+  if (!v) return '—'
+  if (/@(guest|saved|pos)\.local$/i.test(v)) return '—'
+  return v
+}
+
 const SORT_OPTIONS = [
   { value: 'name', label: 'Name' },
   { value: 'email', label: 'Email' },
@@ -187,8 +194,8 @@ export default function CustomersPage() {
     ...(allMode
       ? [{ header: 'Branch', render: (r) => <BranchBadge branchId={r.branchId} /> }]
       : []),
-    { header: 'Email', key: 'email' },
-    { header: 'Phone', key: 'phone' },
+    { header: 'Email', render: (r) => displayContact(r.email) },
+    { header: 'Phone', render: (r) => displayContact(r.phone) },
     { header: 'Orders', key: 'totalOrders' },
     { header: 'Total Spent', render: (r) => formatCurrency(r.spent) },
     { header: 'Joined', render: (r) => formatDate(r.joinedAt) },
@@ -333,8 +340,8 @@ export default function CustomersPage() {
           {selected && (
             <div className="mt-6 space-y-4">
               <div className="grid grid-cols-2 gap-4 text-sm">
-                <div><p className="text-muted-foreground">Email</p><p>{selected.email}</p></div>
-                <div><p className="text-muted-foreground">Phone</p><p>{selected.phone}</p></div>
+                <div><p className="text-muted-foreground">Email</p><p>{displayContact(selected.email)}</p></div>
+                <div><p className="text-muted-foreground">Phone</p><p>{displayContact(selected.phone)}</p></div>
                 <div><p className="text-muted-foreground">Total Orders</p><p>{selected.totalOrders}</p></div>
                 <div><p className="text-muted-foreground">Total Spent</p><p>{formatCurrency(selected.spent)}</p></div>
               </div>

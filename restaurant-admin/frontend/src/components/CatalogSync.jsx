@@ -10,7 +10,7 @@ import { setCarts } from '@/store/slices/cartsSlice'
 import { setMarketing } from '@/store/slices/marketingSlice'
 import { setSettings } from '@/store/slices/settingsSlice'
 import { setBranches } from '@/store/slices/branchesSlice'
-import { selectAuth } from '@/store/selectors'
+import { selectAuth, selectSelectedBranchId } from '@/store/selectors'
 import {
   fetchAdminUsers,
   fetchBranches,
@@ -29,15 +29,19 @@ import {
   fetchTaxCodes,
   isUnauthorizedError,
 } from '@/lib/api'
+import { apiBranchParams } from '@/lib/branches'
 import { logout } from '@/store/slices/authSlice'
 
 export function CatalogSync() {
   const dispatch = useAppDispatch()
   const { token, isAuthenticated } = useAppSelector(selectAuth)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
+
   useEffect(() => {
     if (!isAuthenticated || !token) return
 
     let active = true
+    const branchParams = apiBranchParams(selectedBranchId)
 
     async function load(showError = false) {
       try {
@@ -70,16 +74,16 @@ export function CatalogSync() {
           shippingMethods,
           users,
         ] = await Promise.all([
-          safe(fetchCatalogProducts(token)),
-          safe(fetchCatalogCategories(token)),
-          safe(fetchCatalogBrands(token)),
-          safe(fetchCatalogAddons(token)),
-          safe(fetchCatalogDrinks(token)),
-          safe(fetchCatalogCarts(token)),
-          safe(fetchCatalogCoupons(token)),
-          safe(fetchCatalogDiscounts(token)),
-          safe(fetchCatalogOffers(token)),
-          safe(fetchCatalogDeals(token)),
+          safe(fetchCatalogProducts(token, branchParams)),
+          safe(fetchCatalogCategories(token, branchParams)),
+          safe(fetchCatalogBrands(token, branchParams)),
+          safe(fetchCatalogAddons(token, branchParams)),
+          safe(fetchCatalogDrinks(token, branchParams)),
+          safe(fetchCatalogCarts(token, branchParams)),
+          safe(fetchCatalogCoupons(token, branchParams)),
+          safe(fetchCatalogDiscounts(token, branchParams)),
+          safe(fetchCatalogOffers(token, branchParams)),
+          safe(fetchCatalogDeals(token, branchParams)),
           safe(fetchTaxCodes(token)),
           safe(fetchPaymentGateways(token)),
           safe(fetchShippingMethods(token)),
@@ -123,7 +127,7 @@ export function CatalogSync() {
       active = false
       window.clearInterval(intervalId)
     }
-  }, [dispatch, isAuthenticated, token])
+  }, [dispatch, isAuthenticated, token, selectedBranchId])
 
   return null
 }

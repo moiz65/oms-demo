@@ -1,0 +1,13 @@
+{
+  "name": "restaurant-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Customer ordering website (frontend + SSR backend)",
+  "scripts": {
+    "dev": "npm run dev --prefix frontend -- --host 0.0.0.0 --port 8080",
+    "build": "npm run build --prefix frontend",
+    "preview": "npm run preview --prefix frontend",
+    "lint": "npm run lint --prefix frontend",
+    "install:all": "npm install --prefix frontend"
+  }
+}

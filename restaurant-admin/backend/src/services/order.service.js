@@ -44,6 +44,84 @@ export async function listOrders(query = {}) {
   })
 }
 
+function isSameLocalDay(dateInput) {
+  if (!dateInput) return false
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput)
+  if (Number.isNaN(d.getTime())) return false
+  const now = new Date()
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  )
+}
+
+function buildSalesMetrics(deliveredOrders) {
+  const totalRevenue = deliveredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+  const deliveredCount = deliveredOrders.length
+  const avgOrderValue = deliveredCount > 0 ? totalRevenue / deliveredCount : 0
+
+  const todayOrders = deliveredOrders.filter((o) => isSameLocalDay(o.createdAt))
+  const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+
+  let cash = 0
+  let card = 0
+  let online = 0
+  deliveredOrders.forEach((o) => {
+    const text = (o.notes || '').toLowerCase()
+    const amt = Number(o.total) || 0
+    if (text.includes('card') || text.includes('pos')) {
+      card += amt
+    } else if (text.includes('online') || text.includes('stripe') || text.includes('bank')) {
+      online += amt
+    } else {
+      cash += amt
+    }
+  })
+
+  return {
+    totalRevenue,
+    deliveredCount,
+    avgOrderValue,
+    todayRevenue,
+    todayCount: todayOrders.length,
+    paymentBreakdown: { cash, card, online },
+  }
+}
+
+function buildItemBreakdown(deliveredOrders) {
+  const map = new Map()
+  for (const order of deliveredOrders) {
+    for (const item of order.items || []) {
+      const key = item.name || 'Unknown Item'
+      const qty = Number(item.qty || 1)
+      const price = Number(item.price || 0)
+      const revenue = qty * price
+
+      if (!map.has(key)) {
+        map.set(key, { name: key, qty: 0, revenue: 0, orderCount: 0 })
+      }
+      const curr = map.get(key)
+      curr.qty += qty
+      curr.revenue += revenue
+      curr.orderCount += 1
+    }
+  }
+  return [...map.values()].sort((a, b) => b.revenue - a.revenue)
+}
+
+export async function listSales(query = {}) {
+  const orders = await listOrders({
+    group: 'sales',
+    branchId: query.branchId || null,
+  })
+  return {
+    orders,
+    metrics: buildSalesMetrics(orders),
+    itemBreakdown: buildItemBreakdown(orders),
+  }
+}
+
 export async function getOrder(id) {
   const order = await findOrderById(id)
   if (!order) throw new ApiError(404, 'Order not found')
@@ -51,6 +129,21 @@ export async function getOrder(id) {
 }
 
 async function resolveCustomer(connection, payload) {
+  // POS walk-in: track on the order only — do not create a Customers row
+  const isWalkIn =
+    payload.walkIn === true ||
+    payload.isWalkIn === true ||
+    payload.guest === true
+
+  if (isWalkIn && !payload.customerId) {
+    return {
+      id: null,
+      name: payload.customerName?.trim() || 'Walk-in Customer',
+      email: null,
+      phone: payload.customerPhone?.trim() || null,
+    }
+  }
+
   if (payload.customerId) {
     const customer = await findCustomerById(payload.customerId)
     if (!customer) throw new ApiError(404, 'Customer not found')
@@ -67,12 +160,18 @@ async function resolveCustomer(connection, payload) {
     throw new ApiError(400, 'Customer name is required')
   }
 
+  // Creating a real customer requires a usable contact (email or phone)
+  const phone = payload.customerPhone?.trim() || null
+  if (!email && !phone) {
+    throw new ApiError(400, 'Email or phone is required to save a customer')
+  }
+
   const id = crypto.randomUUID()
   const customer = {
     id,
     name: payload.customerName.trim(),
-    email: email || `${id.slice(0, 8)}@guest.local`,
-    phone: payload.customerPhone?.trim() || null,
+    email: email || `pos_${id.slice(0, 8)}@saved.local`,
+    phone,
     totalOrders: 0,
     spent: 0,
     joinedAt: new Date(),
@@ -137,10 +236,10 @@ export async function createOrder(payload) {
       connection,
       {
         id: orderId,
-        customerId: customer.id,
+        customerId: customer.id || null,
         customerName: customer.name,
-        customerEmail: customer.email,
-        customerPhone: customer.phone,
+        customerEmail: customer.email || null,
+        customerPhone: customer.phone || null,
         status,
         subtotal: quote.subtotal,
         offerDiscount: quote.offerDiscount,
@@ -163,7 +262,9 @@ export async function createOrder(payload) {
       await catalog.incrementCouponUsedCount(quote.appliedCoupon.id, connection)
     }
 
-    await refreshCustomerStats(connection, customer.id)
+    if (customer.id) {
+      await refreshCustomerStats(connection, customer.id)
+    }
     await connection.commit()
 
     return findOrderById(orderId)

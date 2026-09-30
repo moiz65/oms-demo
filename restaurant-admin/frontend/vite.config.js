@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  appType: 'spa',
+  // Read restaurant-admin/.env (single portal env)
+  envDir: path.resolve(__dirname, '..'),
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -21,5 +24,9 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+  },
+  preview: {
+    // Same SPA fallback as `vite` — refresh on nested routes works in preview too
+    port: 4173,
   },
 })

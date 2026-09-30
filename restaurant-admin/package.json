@@ -1,0 +1,15 @@
+{
+  "name": "restaurant-admin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Restaurant admin portal (frontend SPA + Express API)",
+  "scripts": {
+    "dev:api": "npm run dev --prefix backend",
+    "dev:web": "npm run dev --prefix frontend -- --host 0.0.0.0 --port 5173",
+    "dev": "npm run dev:api",
+    "build": "npm run build --prefix frontend && npm run spa:sync --prefix backend",
+    "start": "npm run start --prefix backend",
+    "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "db:setup": "npm run db:setup --prefix backend"
+  }
+}

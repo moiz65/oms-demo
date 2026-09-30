@@ -9,10 +9,12 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 export default defineConfig({
   nitro: { preset: "vercel" },
   tanstackStart: {
-    // SSR server entry lives in ../Backend (separate from Frontend client code).
-    server: { entry: "../Backend/server" },
+    // SSR server entry lives in ../backend (separate from frontend client code).
+    server: { entry: "../backend/server" },
   },
   vite: {
+    // Read restaurant-website/.env (single portal env)
+    envDir: "..",
     server: {
       proxy: {
         "/api": {

@@ -1,28 +1,12 @@
 # Ordering Website — Backend (SSR)
 
-This folder contains the **SSR server source** used by TanStack Start:
+SSR server source used by TanStack Start / Vite in `../frontend`:
 
 - `server.ts` — server fetch handler
 - `libs/` — error capture and error pages
 
-It does **not** run standalone. Dependencies live in `../Frontend/node_modules`.
+It does **not** run standalone. Dependencies live in `../frontend/node_modules`.
 
-## Run the website
+The order REST API (MySQL / Express) is **`restaurant-admin/backend`**. Connect via `restaurant-website/.env` (`VITE_API_URL`, `VITE_API_KEY`).
 
-```bash
-# From this folder
-npm run dev
-
-# Or from project root
-cd ..
-npm run dev
-```
-
-## Order API (MySQL / Express)
-
-Checkout posts orders to the **shared admin API** at `../../Backend` (port 5000):
-
-```bash
-cd ../../Backend
-npm run dev
-```
+See [`../HOSTING.md`](../HOSTING.md).

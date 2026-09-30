@@ -1,6 +1,6 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
-import { renderErrorPage } from "../../Backend/libs/error-page";
+import { renderErrorPage } from "../../backend/libs/error-page";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {

@@ -1,6 +1,6 @@
 import { useLocation, Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { LogOut } from 'lucide-react'
+import { LogOut, Monitor } from 'lucide-react'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -25,15 +25,22 @@ import { BranchSwitcher } from './BranchSwitcher'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { logout } from '@/store/slices/authSlice'
+import { usePermission } from '@/hooks/usePermission'
 
 const routeLabels = {
   '': 'Dashboard',
+  pos: 'POS',
   orders: 'Orders',
   upcoming: 'Incoming Orders',
+  sales: 'Sales & Delivered',
+  walkin: 'Walk-in / POS',
   rejected: 'Rejected Orders',
   customers: 'Customers',
+  expenses: 'Expenses',
   products: 'Products',
   categories: 'Categories',
+  drinks: 'Drinks',
+  addons: 'Addons',
   brands: 'Brands/Collections',
   reviews: 'Product Reviews',
   'abandoned-carts': 'Abandoned Carts',
@@ -41,6 +48,7 @@ const routeLabels = {
   combined: 'Combined report',
   branches: 'Branches',
   marketing: 'Marketing & Promotions',
+  deals: 'Deals',
   coupons: 'Coupons',
   discounts: 'Discounts',
   offers: 'Offers',
@@ -48,7 +56,9 @@ const routeLabels = {
   payment: 'Payment Gateways',
   shipping: 'Delivery Charges',
   'tax-codes': 'Tax Codes',
+  tracking: 'Order Tracking',
   users: 'Users & Roles',
+  roles: 'Roles',
 }
 
 export function AppHeader() {
@@ -56,7 +66,9 @@ export function AppHeader() {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const user = useAppSelector((s) => s.auth.user)
+  const { can } = usePermission()
   const segments = location.pathname.split('/').filter(Boolean)
+  const onPos = location.pathname === '/pos'
 
   const initials = user?.name
     ? user.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -97,7 +109,19 @@ export function AppHeader() {
           ))}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+        {can('pos.view') && (
+          <Button
+            type="button"
+            size="sm"
+            variant={onPos ? 'default' : 'outline'}
+            className="h-8 gap-1.5"
+            onClick={() => navigate('/pos')}
+          >
+            <Monitor className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">POS</span>
+          </Button>
+        )}
         <BranchSwitcher />
         <ThemeToggle />
         <DropdownMenu>

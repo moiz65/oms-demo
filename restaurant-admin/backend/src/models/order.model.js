@@ -39,6 +39,12 @@ function buildStatusFilter(status, group) {
   if (group === 'sales' || group === 'delivered') {
     return { clause: 'status IN (:statuses)', params: { statuses: DELIVERED_STATUSES } }
   }
+  if (group === 'walkin' || group === 'pos') {
+    return {
+      clause: `(customer_id IS NULL OR notes LIKE '%Source: POS%')`,
+      params: {},
+    }
+  }
   return { clause: '1=1', params: {} }
 }
 

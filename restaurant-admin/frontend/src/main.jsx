@@ -22,7 +22,7 @@ createRoot(document.getElementById('root')).render(
               <AuthSession>
                 <App />
               </AuthSession>
-              <Toaster richColors position="top-right" />
+              <Toaster richColors position="bottom-right" closeButton />
             </DataSeeder>
           </TooltipProvider>
         </ThemeProvider>

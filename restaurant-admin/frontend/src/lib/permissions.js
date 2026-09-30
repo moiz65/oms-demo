@@ -1,10 +1,14 @@
 /** Map admin routes to required view permission */
 export const ROUTE_PERMISSIONS = {
   '/': 'dashboard.view',
+  '/pos': 'pos.view',
   '/orders/upcoming': 'orders.view',
   '/orders/sales': 'orders.view',
+  '/orders/walkin': 'orders.view',
   '/orders/rejected': 'orders.view',
   '/customers': 'customers.view',
+  '/expenses': 'expenses.view',
+  '/expenses/categories': 'expenses.view',
   '/products': 'products.view',
   '/products/categories': 'products.view',
   '/products/drinks': 'products.view',
@@ -31,8 +35,10 @@ export const ROUTE_PERMISSIONS = {
 /** Sidebar nav item permission — parent needs any child or its own permission */
 export const NAV_PERMISSIONS = {
   Dashboard: 'dashboard.view',
+  POS: 'pos.view',
   Orders: 'orders.view',
   Customers: 'customers.view',
+  Expenses: 'expenses.view',
   Products: 'products.view',
   'Abandoned Carts': 'abandoned_carts.view',
   Reports: 'reports.view',
@@ -43,7 +49,10 @@ export const NAV_PERMISSIONS = {
 export const NAV_CHILD_PERMISSIONS = {
   'Incoming Orders': 'orders.view',
   'Sales & Delivered': 'orders.view',
+  'Walk-in / POS': 'orders.view',
   'Rejected Orders': 'orders.view',
+  'All Expenses': 'expenses.view',
+  'Expense Categories': 'expenses.view',
   'All Products': 'products.view',
   Categories: 'products.view',
   Drinks: 'products.view',
@@ -106,7 +115,9 @@ export function groupPermissionsByModule(permissions) {
 export const MODULE_LABELS = {
   dashboard: 'Dashboard',
   orders: 'Orders',
+  pos: 'POS',
   customers: 'Customers',
+  expenses: 'Expenses',
   products: 'Products & Menu',
   abandoned_carts: 'Abandoned Carts',
   reports: 'Reports',
@@ -121,7 +132,9 @@ export const MODULE_LABELS = {
 export const MODULE_TAB_ORDER = [
   'dashboard',
   'orders',
+  'pos',
   'customers',
+  'expenses',
   'products',
   'abandoned_carts',
   'reports',

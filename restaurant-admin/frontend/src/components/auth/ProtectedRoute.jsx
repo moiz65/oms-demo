@@ -10,7 +10,13 @@ export function ProtectedRoute({ children }) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 
-  const required = ROUTE_PERMISSIONS[location.pathname]
+  // Exact match first, then longest prefix (nested paths like /reports/combined)
+  const required =
+    ROUTE_PERMISSIONS[location.pathname] ||
+    Object.entries(ROUTE_PERMISSIONS)
+      .filter(([route]) => route !== '/' && location.pathname.startsWith(`${route}/`))
+      .sort((a, b) => b[0].length - a[0].length)[0]?.[1]
+
   const permissions = user?.permissions || []
   if (required && !hasPermission(permissions, required)) {
     const fallback = Object.entries(ROUTE_PERMISSIONS).find(([, perm]) =>

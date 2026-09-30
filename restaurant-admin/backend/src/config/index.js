@@ -1,6 +1,10 @@
 import dotenv from 'dotenv'
+import path from 'path'
+import { fileURLToPath } from 'url'
 
-dotenv.config()
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// Single portal env: restaurant-admin/.env (not backend/.env)
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') })
 
 const config = {
   port: Number(process.env.PORT) || 5000,
@@ -17,7 +21,7 @@ const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
   corsOrigin: (() => {
-    const raw = process.env.CORS_ORIGIN || process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:5174,https://restaurant-admin-panel-gilt.vercel.app,https://restaurant-admin-panel-1klw.vercel.app'
+    const raw = process.env.CORS_ORIGIN || process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:8080,http://localhost:5174'
     if (raw === '*') return true
     const list = raw.split(',')
       .map((s) => s.trim().replace(/\/$/, ''))

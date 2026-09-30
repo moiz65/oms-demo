@@ -6,6 +6,7 @@ import publicRoutes from './public.routes.js'
 import settingsRoutes from './settings.routes.js'
 import catalogRoutes from './catalog.routes.js'
 import reviewRoutes from './review.routes.js'
+import expenseRoutes from './expense.routes.js'
 
 const router = Router()
 
@@ -20,5 +21,6 @@ router.use('/public', publicRoutes)
 router.use('/settings', settingsRoutes)
 router.use('/catalog', catalogRoutes)
 router.use('/reviews', reviewRoutes)
+router.use('/expenses', expenseRoutes)
 
 export default router

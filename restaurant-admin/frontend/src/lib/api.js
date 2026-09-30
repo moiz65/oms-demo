@@ -1,11 +1,7 @@
-// Dev defaults to Vite proxy (/api → localhost:5000). Override with VITE_API_URL / VITE_API_ORIGIN.
-const PRODUCTION_ORIGIN = 'https://red-yak-928925.hostingersite.com'
-const BACKEND_ORIGIN =
-  import.meta.env.VITE_API_ORIGIN ||
-  (import.meta.env.DEV ? '' : PRODUCTION_ORIGIN)
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? '/api' : `${PRODUCTION_ORIGIN}/api`)
+// All hosts come from restaurant-admin/.env (VITE_API_URL / VITE_API_ORIGIN).
+// Dev default: Vite proxy (/api → localhost:5000).
+const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || ''
+const API_BASE = import.meta.env.VITE_API_URL || '/api'
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -588,6 +584,53 @@ export async function updateTaxCodeRequest(token, id, payload) {
 
 export async function deleteTaxCodeRequest(token, id) {
   return apiRequest(`/catalog/tax-codes/${id}`, { method: 'DELETE', token })
+}
+
+// Expenses
+export async function fetchExpenseCategories(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/expenses/categories?${query}` : '/expenses/categories'
+  const data = await apiRequest(path, { token })
+  return data.categories
+}
+
+export async function createExpenseCategoryRequest(token, payload) {
+  const data = await apiRequest('/expenses/categories', { method: 'POST', token, body: payload })
+  return data.category
+}
+
+export async function updateExpenseCategoryRequest(token, id, payload) {
+  const data = await apiRequest(`/expenses/categories/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.category
+}
+
+export async function deleteExpenseCategoryRequest(token, id) {
+  return apiRequest(`/expenses/categories/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchExpenses(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/expenses?${query}` : '/expenses'
+  const data = await apiRequest(path, { token })
+  return data.expenses
+}
+
+export async function createExpenseRequest(token, payload) {
+  const data = await apiRequest('/expenses', { method: 'POST', token, body: payload })
+  return data.expense
+}
+
+export async function updateExpenseRequest(token, id, payload) {
+  const data = await apiRequest(`/expenses/${id}`, { method: 'PATCH', token, body: payload })
+  return data.expense
+}
+
+export async function deleteExpenseRequest(token, id) {
+  return apiRequest(`/expenses/${id}`, { method: 'DELETE', token })
 }
 
 export async function validateCouponRequest(_token, { code, subtotal }) {

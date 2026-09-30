@@ -11,6 +11,8 @@ import {
   ChevronRight,
   UtensilsCrossed,
   Layers,
+  Monitor,
+  Wallet,
 } from 'lucide-react'
 import { useAppSelector } from '@/store/hooks'
 import { selectCurrentBranch, selectIsAllBranches, selectPendingOrders, selectAuth } from '@/store/selectors'
@@ -39,16 +41,26 @@ import {
 
 const navItems = [
   { title: 'Dashboard', icon: LayoutDashboard, href: '/' },
+  { title: 'POS', icon: Monitor, href: '/pos' },
   {
     title: 'Orders',
     icon: ShoppingCart,
     children: [
       { title: 'Incoming Orders', href: '/orders/upcoming' },
       { title: 'Sales & Delivered', href: '/orders/sales' },
+      { title: 'Walk-in / POS', href: '/orders/walkin' },
       { title: 'Rejected Orders', href: '/orders/rejected' },
     ],
   },
   { title: 'Customers', icon: Users, href: '/customers' },
+  {
+    title: 'Expenses',
+    icon: Wallet,
+    children: [
+      { title: 'All Expenses', href: '/expenses' },
+      { title: 'Expense Categories', href: '/expenses/categories' },
+    ],
+  },
   {
     title: 'Products',
     icon: Package,
@@ -120,9 +132,9 @@ function NavItem({ item, pendingCount = 0 }) {
             <SidebarMenuButton tooltip={item.title}>
               <item.icon />
               <span>{item.title}</span>
-              <span className="ml-auto flex items-center gap-1">
+              <span className="ml-auto flex items-center gap-2">
                 {isOrders ? <PendingBadge count={pendingCount} /> : null}
-                <ChevronRight className="transition-transform group-data-[state=open]/collapsible:rotate-90" />
+                <ChevronRight className="size-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-90" />
               </span>
             </SidebarMenuButton>
           </CollapsibleTrigger>
@@ -219,10 +231,12 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground px-2">
-          <Layers className="h-3 w-3" />
-          {allMode ? 'Combined network view' : currentBranch?.name || 'Branch view'}
+      <SidebarFooter className="group-data-[collapsible=icon]:hidden">
+        <p className="flex items-center gap-1.5 px-2 text-xs text-muted-foreground">
+          <Layers className="h-3 w-3 shrink-0" />
+          <span className="truncate">
+            {allMode ? 'Combined network view' : currentBranch?.name || 'Branch view'}
+          </span>
         </p>
       </SidebarFooter>
       <SidebarRail />

@@ -21,11 +21,11 @@ export function NewOrderAlerts() {
   return (
     <div
       role="alert"
-      className="sticky top-0 z-40 border-b border-amber-600/40 bg-amber-500 text-amber-950 shadow-md"
+      className="shrink-0 border-b border-amber-600/40 bg-amber-500 text-amber-950"
     >
-      <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3 min-w-0">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-950/15 animate-pulse">
+      <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-950/15">
             <BellRing className="h-4 w-4" />
           </span>
           <div className="min-w-0">
@@ -34,7 +34,7 @@ export function NewOrderAlerts() {
                 ? '1 new order waiting to be received'
                 : `${pending.length} new orders waiting to be received`}
             </p>
-            <p className="text-sm text-amber-950/80 truncate">
+            <p className="truncate text-sm text-amber-950/80">
               Latest: {formatOrderId(latest.id)} · {latest.customerName} ·{' '}
               {formatCurrency(latest.total)} — set status to Received to acknowledge.
             </p>

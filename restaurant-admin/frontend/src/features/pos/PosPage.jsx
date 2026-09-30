@@ -1,0 +1,1105 @@
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import {
+  Search,
+  Minus,
+  Plus,
+  Trash2,
+  Hand,
+  RotateCcw,
+  Banknote,
+  Package,
+  UserPlus,
+  User,
+  Check,
+  MapPin,
+} from 'lucide-react'
+import { CustomerSearchSelect } from '@/components/shared/CustomerSearchSelect'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import {
+  selectAuth,
+  selectAccessibleActiveBranches,
+  selectBranchBrands,
+  selectBranchCategories,
+  selectBranchProducts,
+  selectCustomers,
+  selectIsAllBranches,
+  selectCurrentBranch,
+  selectWriteBranchId,
+} from '@/store/selectors'
+import { setSelectedBranchId } from '@/store/slices/branchesSlice'
+import { addOrder } from '@/store/slices/ordersSlice'
+import { setCustomers } from '@/store/slices/customersSlice'
+import { createOrder, fetchCustomers } from '@/lib/api'
+import { formatCurrency, formatOrderId } from '@/lib/formatters'
+import { usePermission } from '@/hooks/usePermission'
+import { cn } from '@/lib/utils'
+import { addHold, loadHolds, removeHold } from './posHold'
+import { PosReceiptDialog } from './PosReceiptDialog'
+import { PosCheckoutDialog } from './PosCheckoutDialog'
+
+const WALK_IN = {
+  customerId: '',
+  customerName: 'Walk-in Customer',
+  customerEmail: '',
+  customerPhone: '',
+}
+
+function productUnitPrice(product) {
+  if (product.discountedPrice != null && product.discountedPrice !== '') {
+    return Number(product.discountedPrice) || 0
+  }
+  return Number(product.price ?? 0) || 0
+}
+
+function isSellable(product) {
+  if (!product) return false
+  if (product.status === 'inactive' || product.status === 'out_of_stock') return false
+  const stock = Number(product.stock)
+  if (Number.isFinite(stock) && stock === 0) return false
+  return true
+}
+
+function stockLabel(product) {
+  const stock = Number(product.stock)
+  if (!Number.isFinite(stock) || stock < 0) return '∞'
+  return `${stock} pc`
+}
+
+function applyDiscountToItems(items, discount) {
+  if (!discount || discount <= 0) return items.map((i) => ({ ...i }))
+  const copy = items.map((i) => ({ ...i }))
+  let remaining = discount
+  for (let i = copy.length - 1; i >= 0 && remaining > 0; i--) {
+    const lineTotal = Number(copy[i].price) * Number(copy[i].qty)
+    if (lineTotal <= remaining) {
+      remaining -= lineTotal
+      copy[i].price = 0
+    } else {
+      const newLine = lineTotal - remaining
+      copy[i].price = Math.round((newLine / copy[i].qty) * 100) / 100
+      remaining = 0
+    }
+  }
+  return copy
+}
+
+export default function PosPage() {
+  const dispatch = useAppDispatch()
+  const { can, canManage } = usePermission()
+  const canPunch = canManage('pos')
+  const { token } = useAppSelector(selectAuth)
+  const products = useAppSelector(selectBranchProducts)
+  const categories = useAppSelector(selectBranchCategories)
+  const brands = useAppSelector(selectBranchBrands)
+  const customers = useAppSelector(selectCustomers)
+  const writeBranchId = useAppSelector(selectWriteBranchId)
+  const allLocations = useAppSelector(selectIsAllBranches)
+  const currentBranch = useAppSelector(selectCurrentBranch)
+  const branches = useAppSelector(selectAccessibleActiveBranches)
+
+  const [search, setSearch] = useState('')
+  const [categoryId, setCategoryId] = useState('all')
+  const [brandId, setBrandId] = useState('all')
+  const [cart, setCart] = useState([])
+  const [customer, setCustomer] = useState({ ...WALK_IN })
+  const [discount, setDiscount] = useState('')
+  const [shipping, setShipping] = useState('')
+  const [payment, setPayment] = useState('Cash')
+  const [punching, setPunching] = useState(false)
+  const [holdsOpen, setHoldsOpen] = useState(false)
+  const [holds, setHolds] = useState(() => loadHolds())
+  const [saveCustomer, setSaveCustomer] = useState(false)
+  const [receipt, setReceipt] = useState(null) // { order, payment, tendered, change }
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+
+  // When location changes, show that branch menu cleanly (reset filters + cart)
+  useEffect(() => {
+    if (allLocations || !writeBranchId) return
+    setSearch('')
+    setCategoryId('all')
+    setBrandId('all')
+    setCart([])
+    setCustomer({ ...WALK_IN })
+    setSaveCustomer(false)
+    setDiscount('')
+    setShipping('')
+    setPayment('Cash')
+    setCheckoutOpen(false)
+    setReceipt(null)
+  }, [writeBranchId, allLocations])
+
+  const menuProductCount = useMemo(
+    () => (products || []).filter(isSellable).length,
+    [products],
+  )
+
+  const visibleProducts = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (products || []).filter((p) => {
+      if (!isSellable(p)) return false
+      if (categoryId !== 'all' && p.categoryId !== categoryId) return false
+      if (brandId !== 'all' && p.brandId !== brandId) return false
+      if (!q) return true
+      const hay = `${p.name || ''} ${p.id || ''} ${p.tag || ''}`.toLowerCase()
+      return hay.includes(q)
+    })
+  }, [products, search, categoryId, brandId])
+
+  const subtotal = useMemo(
+    () => cart.reduce((sum, line) => sum + Number(line.price) * Number(line.qty), 0),
+    [cart],
+  )
+  const totalQty = useMemo(() => cart.reduce((sum, line) => sum + Number(line.qty), 0), [cart])
+  const discountAmt = Math.max(0, Number(discount) || 0)
+  const shippingAmt = Math.max(0, Number(shipping) || 0)
+  const total = Math.max(0, subtotal - discountAmt) + shippingAmt
+
+  const addProduct = (product) => {
+    if (!canPunch) {
+      toast.error('You do not have permission to use POS')
+      return
+    }
+    if (allLocations) {
+      toast.error('Select a branch location before using POS')
+      return
+    }
+    if (!isSellable(product)) {
+      toast.error('Product is not available')
+      return
+    }
+    setCart((prev) => {
+      const idx = prev.findIndex((l) => l.productId === product.id)
+      if (idx === -1) {
+        return [
+          ...prev,
+          {
+            productId: product.id,
+            name: product.name,
+            qty: 1,
+            price: productUnitPrice(product),
+            image: product.image || null,
+          },
+        ]
+      }
+      const next = [...prev]
+      next[idx] = { ...next[idx], qty: next[idx].qty + 1 }
+      return next
+    })
+  }
+
+  const setQty = (productId, qty) => {
+    const n = Math.max(0, Math.floor(Number(qty) || 0))
+    setCart((prev) => {
+      if (n <= 0) return prev.filter((l) => l.productId !== productId)
+      return prev.map((l) => (l.productId === productId ? { ...l, qty: n } : l))
+    })
+  }
+
+  const removeLine = (productId) => {
+    setCart((prev) => prev.filter((l) => l.productId !== productId))
+  }
+
+  const resetCart = () => {
+    if (!canPunch) return
+    setCart([])
+    setCustomer({ ...WALK_IN })
+    setSaveCustomer(false)
+    setDiscount('')
+    setShipping('')
+    setPayment('Cash')
+    toast.success('Cart cleared')
+  }
+
+  const cartIds = useMemo(() => new Set(cart.map((l) => l.productId)), [cart])
+
+  const handleHold = () => {
+    if (!canPunch) return
+    if (allLocations) {
+      toast.error('Select a branch location before holding an order')
+      return
+    }
+    if (!cart.length) {
+      toast.error('Cart is empty — add products before holding')
+      return
+    }
+    const entry = addHold({
+      cart,
+      customer,
+      discount,
+      shipping,
+      payment,
+      saveCustomer,
+      branchId: writeBranchId,
+    })
+    setHolds(loadHolds())
+    setCart([])
+    setCustomer({ ...WALK_IN })
+    setSaveCustomer(false)
+    setDiscount('')
+    setShipping('')
+    setPayment('Cash')
+    toast.success('Order held', {
+      description: `${entry.cart?.length || 0} item(s) parked. Open Holds to resume.`,
+      action: {
+        label: 'View Holds',
+        onClick: () => {
+          setHolds(loadHolds())
+          setHoldsOpen(true)
+        },
+      },
+    })
+  }
+
+  const resumeHold = (hold) => {
+    if (!canPunch) return
+    if (cart.length > 0) {
+      toast.error('Clear or hold the current cart before resuming another')
+      return
+    }
+    setCart(hold.cart || [])
+    setCustomer(hold.customer || { ...WALK_IN })
+    setDiscount(hold.discount ?? '')
+    setShipping(hold.shipping ?? '')
+    setPayment(hold.payment || 'Cash')
+    setSaveCustomer(Boolean(hold.saveCustomer))
+    removeHold(hold.id)
+    setHolds(loadHolds())
+    setHoldsOpen(false)
+    toast.success('Held order restored to cart')
+  }
+
+  const openCheckout = () => {
+    if (!canPunch) {
+      toast.error('You do not have permission to punch orders')
+      return
+    }
+    if (allLocations || !writeBranchId) {
+      toast.error('Select a branch location before taking payment')
+      return
+    }
+    if (!cart.length) {
+      toast.error('Add at least one product')
+      return
+    }
+
+    const isExisting = Boolean(customer.customerId)
+    const wantsSave = saveCustomer && !isExisting
+
+    if (wantsSave) {
+      if (!customer.customerName?.trim() || customer.customerName === 'Walk-in Customer') {
+        toast.error('Enter the customer name')
+        return
+      }
+      if (!customer.customerPhone?.trim() && !customer.customerEmail?.trim()) {
+        toast.error('Enter phone or email to save the customer')
+        return
+      }
+    }
+
+    if (discountAmt > subtotal) {
+      toast.error('Discount cannot exceed subtotal')
+      return
+    }
+
+    setCheckoutOpen(true)
+  }
+
+  const prepareReceipt = ({ method, tendered, change }) => {
+    if (!canPunch || !cart.length) return
+
+    const isExisting = Boolean(customer.customerId)
+    const wantsSave = saveCustomer && !isExisting
+    const walkIn = !isExisting && !wantsSave
+    const payLabel = method || payment
+
+    let items = applyDiscountToItems(
+      cart.map((l) => ({
+        productId: l.productId,
+        name: l.name,
+        qty: l.qty,
+        price: l.price,
+      })),
+      discountAmt,
+    )
+    if (shippingAmt > 0) {
+      items = [...items, { name: 'Shipping', qty: 1, price: shippingAmt }]
+    }
+
+    const draftOrder = {
+      id: 'DRAFT',
+      customerId: walkIn ? null : customer.customerId || null,
+      customerName: walkIn
+        ? 'Walk-in Customer'
+        : customer.customerName.trim() || 'Walk-in Customer',
+      customerEmail: walkIn ? null : customer.customerEmail?.trim() || null,
+      customerPhone: walkIn ? null : customer.customerPhone?.trim() || null,
+      items,
+      subtotal,
+      taxAmount: 0,
+      total,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+    }
+
+    setCheckoutOpen(false)
+    setReceipt({
+      pending: true,
+      order: draftOrder,
+      payment: payLabel,
+      tendered: payLabel === 'Cash' ? tendered : undefined,
+      change: payLabel === 'Cash' ? change : undefined,
+      walkIn,
+      payLabel,
+      tenderedAmt: payLabel === 'Cash' ? tendered : undefined,
+      changeAmt: payLabel === 'Cash' ? change : undefined,
+    })
+  }
+
+  const confirmPunch = async ({ print = false } = {}) => {
+    if (!canPunch || !receipt?.pending) return
+    if (allLocations || !writeBranchId) {
+      toast.error('Select a branch location before punching')
+      return
+    }
+    if (!cart.length) {
+      toast.error('Cart is empty')
+      return
+    }
+
+    const payLabel = receipt.payLabel || receipt.payment || payment
+    const walkIn = Boolean(receipt.walkIn)
+
+    setPunching(true)
+    try {
+      let items = applyDiscountToItems(
+        cart.map((l) => ({
+          productId: l.productId,
+          name: l.name,
+          qty: l.qty,
+          price: l.price,
+        })),
+        discountAmt,
+      )
+      if (shippingAmt > 0) {
+        items = [...items, { name: 'Shipping', qty: 1, price: shippingAmt }]
+      }
+
+      const noteParts = [
+        `Payment: ${payLabel}`,
+        'Source: POS',
+        'Delivery type: pickup',
+      ]
+      if (String(payLabel).toLowerCase() === 'cash') {
+        noteParts.push(`Tendered: ${receipt.tenderedAmt ?? receipt.tendered}`)
+        noteParts.push(`Change: ${receipt.changeAmt ?? receipt.change}`)
+      }
+      if (discountAmt > 0) noteParts.push(`Discount: ${discountAmt}`)
+      if (shippingAmt > 0) noteParts.push(`Shipping: ${shippingAmt}`)
+
+      const payload = {
+        customerId: walkIn ? undefined : customer.customerId || undefined,
+        customerName: walkIn
+          ? 'Walk-in Customer'
+          : customer.customerName.trim() || 'Walk-in Customer',
+        customerEmail: walkIn ? undefined : customer.customerEmail?.trim() || undefined,
+        customerPhone: walkIn ? undefined : customer.customerPhone?.trim() || undefined,
+        walkIn,
+        status: 'pending',
+        source: 'admin',
+        branchId: writeBranchId || undefined,
+        deliveryType: 'pickup',
+        notes: noteParts.join('\n'),
+        items,
+      }
+
+      const order = await createOrder(token, payload)
+      dispatch(addOrder(order))
+
+      if (!walkIn) {
+        try {
+          const list = await fetchCustomers(token)
+          dispatch(setCustomers(list))
+        } catch {
+          /* ignore */
+        }
+      }
+
+      toast.success(`Order punched · ${formatOrderId(order.id)}`)
+      setCart([])
+      setCustomer({ ...WALK_IN })
+      setSaveCustomer(false)
+      setDiscount('')
+      setShipping('')
+      setPayment('Cash')
+
+      if (print) {
+        setReceipt({
+          pending: false,
+          order,
+          payment: payLabel,
+          tendered: receipt.tendered,
+          change: receipt.change,
+        })
+        setTimeout(() => window.print(), 150)
+      } else {
+        setReceipt(null)
+      }
+    } catch (err) {
+      toast.error(err.message || 'Failed to punch order')
+    } finally {
+      setPunching(false)
+    }
+  }
+
+  if (!can('pos.view')) {
+    return (
+      <div className="flex h-40 items-center justify-center text-muted-foreground">
+        You do not have permission to view POS.
+      </div>
+    )
+  }
+
+  if (allLocations) {
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">POS</h1>
+          <p className="text-sm text-muted-foreground">
+            Counter sales require a single branch location
+          </p>
+        </div>
+        <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-xl border bg-card p-8 text-center shadow-sm">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <MapPin className="h-6 w-6" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-lg font-semibold">Select a location</p>
+            <p className="text-sm text-muted-foreground">
+              “All locations” cannot be used for POS. Choose the branch where this counter is running.
+            </p>
+          </div>
+          <div className="w-full space-y-2">
+            {branches.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No branches available.</p>
+            ) : (
+              branches.map((branch) => (
+                <Button
+                  key={branch.id}
+                  type="button"
+                  variant="outline"
+                  className="h-auto w-full justify-start gap-3 px-3 py-3 text-left"
+                  onClick={() => {
+                    dispatch(setSelectedBranchId(branch.id))
+                    toast.success(`POS ready · ${branch.name}`)
+                  }}
+                >
+                  <MapPin className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{branch.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {[branch.city, branch.address].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                </Button>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">POS</h1>
+          <p className="text-sm text-muted-foreground">
+            {currentBranch?.name
+              ? `${currentBranch.name} menu · ${menuProductCount} item${menuProductCount === 1 ? '' : 's'}`
+              : 'Punch counter orders for the kitchen queue'}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setHolds(loadHolds())
+            setHoldsOpen(true)
+          }}
+          disabled={!canPunch}
+        >
+          <Hand className="mr-1.5 h-3.5 w-3.5" />
+          Holds
+          {holds.length > 0 ? (
+            <Badge className="ml-1.5 h-5 min-w-5 justify-center px-1">{holds.length}</Badge>
+          ) : null}
+        </Button>
+      </div>
+
+      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] lg:items-stretch">
+        {/* Cart */}
+        <aside className="flex min-h-[520px] w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm lg:h-[calc(100dvh-14rem)] lg:min-h-[560px] lg:max-h-[760px]">
+          <div className="shrink-0 border-b px-4 py-3">
+            <p className="text-sm font-semibold">Current order</p>
+            <p className="text-xs text-muted-foreground">Add items from the menu</p>
+          </div>
+
+          <div className="shrink-0 space-y-2 border-b px-4 py-3">
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={!saveCustomer && !customer.customerId ? 'default' : 'outline'}
+                className="h-8 flex-1"
+                onClick={() => {
+                  setSaveCustomer(false)
+                  setCustomer({ ...WALK_IN })
+                }}
+                disabled={!canPunch}
+              >
+                <User className="mr-1.5 h-3.5 w-3.5" />
+                Walk-in
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={saveCustomer || customer.customerId ? 'default' : 'outline'}
+                className="h-8 flex-1"
+                onClick={() => {
+                  setSaveCustomer(true)
+                  if (!customer.customerId && customer.customerName === 'Walk-in Customer') {
+                    setCustomer({
+                      customerId: '',
+                      customerName: '',
+                      customerEmail: '',
+                      customerPhone: '',
+                    })
+                  }
+                }}
+                disabled={!canPunch}
+              >
+                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                Save customer
+              </Button>
+            </div>
+
+            {saveCustomer || customer.customerId ? (
+              <div className="space-y-2 rounded-lg border bg-muted/30 p-2.5">
+                <CustomerSearchSelect
+                  customers={customers}
+                  customerId={customer.customerId}
+                  customerName={customer.customerName}
+                  onSelect={(c) => {
+                    setSaveCustomer(true)
+                    setCustomer({
+                      customerId: c.id,
+                      customerName: c.name || '',
+                      customerEmail: c.email || '',
+                      customerPhone: c.phone || '',
+                    })
+                  }}
+                  onClear={() =>
+                    setCustomer({
+                      customerId: '',
+                      customerName: '',
+                      customerEmail: '',
+                      customerPhone: '',
+                    })
+                  }
+                  placeholder="Search existing customer…"
+                />
+                {!customer.customerId ? (
+                  <div className="grid gap-2">
+                    <div>
+                      <Label className="text-[11px]">Name *</Label>
+                      <Input
+                        className="h-9"
+                        value={customer.customerName}
+                        onChange={(e) =>
+                          setCustomer((prev) => ({ ...prev, customerName: e.target.value }))
+                        }
+                        placeholder="Customer name"
+                        disabled={!canPunch}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-[11px]">Phone</Label>
+                        <Input
+                          className="h-9"
+                          value={customer.customerPhone}
+                          onChange={(e) =>
+                            setCustomer((prev) => ({ ...prev, customerPhone: e.target.value }))
+                          }
+                          placeholder="03xx…"
+                          disabled={!canPunch}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-[11px]">Email</Label>
+                        <Input
+                          className="h-9"
+                          type="email"
+                          value={customer.customerEmail}
+                          onChange={(e) =>
+                            setCustomer((prev) => ({ ...prev, customerEmail: e.target.value }))
+                          }
+                          placeholder="optional"
+                          disabled={!canPunch}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      Phone or email required to save into Customers.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
+                Walk-in sale — tracked on the order only (no Customers record). Receipt shows —
+                for email/phone.
+              </p>
+            )}
+
+            <Select value={payment} onValueChange={setPayment} disabled={!canPunch}>
+              <SelectTrigger className="h-9 w-full">
+                <SelectValue placeholder="Payment" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Cash">Cash</SelectItem>
+                <SelectItem value="Card">Card</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] gap-1 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <span>Product</span>
+            <span className="text-center">Qty</span>
+            <span className="text-right">Price</span>
+            <span className="text-right">Sub</span>
+            <span />
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {cart.length === 0 ? (
+              <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
+                <Package className="h-8 w-8 opacity-40" />
+                No items yet — tap a product to add
+              </div>
+            ) : (
+              <ul className="divide-y">
+                {cart.map((line) => (
+                  <li
+                    key={line.productId}
+                    className="grid grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] items-center gap-1 px-3 py-1.5"
+                  >
+                    <p className="truncate text-sm font-medium">{line.name}</p>
+                    <div className="flex items-center justify-center gap-0.5">
+                      <button
+                        type="button"
+                        className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-40"
+                        onClick={() => setQty(line.productId, line.qty - 1)}
+                        disabled={!canPunch}
+                        aria-label="Decrease qty"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-4 text-center text-sm tabular-nums">{line.qty}</span>
+                      <button
+                        type="button"
+                        className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-40"
+                        onClick={() => setQty(line.productId, line.qty + 1)}
+                        disabled={!canPunch}
+                        aria-label="Increase qty"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <span className="text-right text-xs tabular-nums text-muted-foreground">
+                      {formatCurrency(line.price)}
+                    </span>
+                    <span className="text-right text-sm font-medium tabular-nums">
+                      {formatCurrency(line.price * line.qty)}
+                    </span>
+                    <button
+                      type="button"
+                      className="justify-self-end rounded p-1 text-muted-foreground hover:text-destructive disabled:opacity-40"
+                      onClick={() => removeLine(line.productId)}
+                      disabled={!canPunch}
+                      aria-label="Remove item"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="shrink-0 space-y-3 border-t px-4 py-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                  Discount Rs
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={discount}
+                  onChange={(e) => setDiscount(e.target.value)}
+                  disabled={!canPunch}
+                  className="h-9"
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                  Shipping Rs
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={shipping}
+                  onChange={(e) => setShipping(e.target.value)}
+                  disabled={!canPunch}
+                  className="h-9"
+                  placeholder="0"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Total qty</span>
+                <span className="tabular-nums">{totalQty}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Sub total</span>
+                <span className="tabular-nums">{formatCurrency(subtotal)}</span>
+              </div>
+              {discountAmt > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Discount</span>
+                  <span className="tabular-nums">−{formatCurrency(discountAmt)}</span>
+                </div>
+              )}
+              {shippingAmt > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Shipping</span>
+                  <span className="tabular-nums">{formatCurrency(shippingAmt)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t pt-1 text-base font-semibold">
+                <span>Total</span>
+                <span className="tabular-nums text-primary">{formatCurrency(total)}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-10"
+                onClick={handleHold}
+                disabled={!canPunch || !cart.length}
+              >
+                <Hand className="mr-1 h-4 w-4" />
+                Hold
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10"
+                onClick={resetCart}
+                disabled={!canPunch}
+              >
+                <RotateCcw className="mr-1 h-4 w-4" />
+                Reset
+              </Button>
+              <Button
+                type="button"
+                className="h-10"
+                onClick={openCheckout}
+                disabled={!canPunch || punching || !cart.length}
+              >
+                <Banknote className="mr-1 h-4 w-4" />
+                Pay Now
+              </Button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Catalog */}
+        <section className="flex min-h-[520px] w-full min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm lg:h-[calc(100dvh-14rem)] lg:min-h-[560px] lg:max-h-[760px]">
+          <div className="relative shrink-0">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search product by name or id…"
+              className="h-10 pl-10"
+            />
+          </div>
+
+          <div className="shrink-0 overflow-x-auto pb-1">
+            <div className="flex w-max gap-2">
+              <FilterPill active={categoryId === 'all'} onClick={() => setCategoryId('all')}>
+                All Categories
+              </FilterPill>
+              {categories.map((c) => (
+                <FilterPill
+                  key={c.id}
+                  active={categoryId === c.id}
+                  onClick={() => setCategoryId(c.id)}
+                >
+                  {c.name}
+                </FilterPill>
+              ))}
+            </div>
+          </div>
+
+          {brands.length > 0 ? (
+            <div className="shrink-0 overflow-x-auto pb-1">
+              <div className="flex w-max gap-2">
+                <FilterPill active={brandId === 'all'} onClick={() => setBrandId('all')}>
+                  All Brands
+                </FilterPill>
+                {brands.map((b) => (
+                  <FilterPill
+                    key={b.id}
+                    active={brandId === b.id}
+                    onClick={() => setBrandId(b.id)}
+                  >
+                    {b.name}
+                  </FilterPill>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            {visibleProducts.length === 0 ? (
+              <div className="flex h-48 flex-col items-center justify-center gap-1 px-4 text-center text-sm text-muted-foreground">
+                <p>No menu items for this branch</p>
+                <p className="text-xs">
+                  Check products are assigned to {currentBranch?.name || 'this location'}, or clear
+                  filters.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                {visibleProducts.map((product) => {
+                  const price = productUnitPrice(product)
+                  const stock = Number(product.stock)
+                  const showStock = Number.isFinite(stock) && stock >= 0
+                  const inCart = cartIds.has(product.id)
+                  const cartQty = cart.find((l) => l.productId === product.id)?.qty || 0
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => addProduct(product)}
+                      disabled={!canPunch}
+                      className={cn(
+                        'relative flex flex-col overflow-hidden rounded-lg border bg-background text-left transition-colors',
+                        'hover:border-primary/50 hover:bg-primary/5',
+                        inCart && 'border-primary ring-1 ring-primary/40',
+                        'disabled:cursor-not-allowed disabled:opacity-60',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'absolute top-2 left-2 z-10 flex h-6 w-6 items-center justify-center rounded-md border shadow-sm',
+                          inCart
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-background/90 text-transparent',
+                        )}
+                        aria-hidden
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="relative aspect-[4/3] overflow-hidden bg-muted/40">
+                        {product.image ? (
+                          <img
+                            src={product.image}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                            No image
+                          </div>
+                        )}
+                        {showStock ? (
+                          <span className="absolute top-2 right-2 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium shadow-sm">
+                            {stockLabel(product)}
+                          </span>
+                        ) : null}
+                        {inCart ? (
+                          <span className="absolute right-2 bottom-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
+                            ×{cartQty}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="space-y-1 p-2.5">
+                        <p className="line-clamp-2 text-sm leading-snug font-medium">
+                          {product.name}
+                        </p>
+                        <p className="text-sm font-semibold text-primary tabular-nums">
+                          {formatCurrency(price)}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <Dialog open={holdsOpen} onOpenChange={setHoldsOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Held orders</DialogTitle>
+            <DialogDescription>
+              Resume a parked cart on this device. Holds are stored in this browser only.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {holds.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No held orders. Tap Hold on a cart to park it here.
+              </p>
+            ) : (
+              holds.map((hold) => {
+                const qty = (hold.cart || []).reduce((s, l) => s + Number(l.qty || 0), 0)
+                const name = hold.customer?.customerName || 'Walk-in'
+                const holdTotal = (hold.cart || []).reduce(
+                  (s, l) => s + Number(l.price || 0) * Number(l.qty || 0),
+                  0,
+                )
+                return (
+                  <div
+                    key={hold.id}
+                    className="flex items-center gap-2 rounded-lg border px-3 py-2"
+                  >
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left hover:opacity-90"
+                      onClick={() => resumeHold(hold)}
+                    >
+                      <p className="truncate text-sm font-medium">{name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {qty} items · {formatCurrency(holdTotal)} ·{' '}
+                        {new Date(hold.createdAt).toLocaleString()}
+                      </p>
+                    </button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => resumeHold(hold)}
+                      disabled={!canPunch}
+                    >
+                      Resume
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => {
+                        removeHold(hold.id)
+                        setHolds(loadHolds())
+                        toast.success('Hold discarded')
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setHoldsOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <PosCheckoutDialog
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        total={total}
+        initialMethod={payment}
+        confirming={false}
+        onConfirm={prepareReceipt}
+      />
+
+      <PosReceiptDialog
+        open={Boolean(receipt?.order)}
+        onOpenChange={(open) => {
+          if (!open) {
+            if (receipt?.pending) {
+              // Closing without Done/Print keeps the cart so staff can edit
+              setReceipt(null)
+            } else {
+              setReceipt(null)
+            }
+          }
+        }}
+        order={receipt?.order}
+        payment={receipt?.payment}
+        tendered={receipt?.tendered}
+        change={receipt?.change}
+        pending={Boolean(receipt?.pending)}
+        punching={punching}
+        onPunch={(opts) => confirmPunch(opts)}
+      />
+    </div>
+  )
+}
+
+function FilterPill({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+        active
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-border bg-background text-foreground hover:border-primary/40 hover:bg-primary/5',
+      )}
+    >
+      {children}
+    </button>
+  )
+}

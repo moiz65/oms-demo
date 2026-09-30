@@ -10,6 +10,15 @@ export async function list(req, res, next) {
   }
 }
 
+export async function listSales(req, res, next) {
+  try {
+    const data = await orderService.listSales(req.query)
+    sendSuccess(res, data)
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function getById(req, res, next) {
   try {
     const order = await orderService.getOrder(req.params.id)

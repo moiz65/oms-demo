@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || "https://red-yak-928925.hostingersite.com/api";
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
@@ -515,7 +515,7 @@ export type DisplayProduct = {
 };
 
 function apiOrigin() {
-  const base = import.meta.env.VITE_API_URL || "https://red-yak-928925.hostingersite.com/api";
+  const base = import.meta.env.VITE_API_URL || "/api";
   if (base.startsWith("http")) {
     return base.replace(/\/api\/?$/, "");
   }
@@ -523,7 +523,7 @@ function apiOrigin() {
   if (configuredOrigin?.startsWith("http")) {
     return configuredOrigin.replace(/\/$/, "");
   }
-  return "https://red-yak-928925.hostingersite.com";
+  return "";
 }
 
 export function resolveMediaUrl(path?: string | null) {

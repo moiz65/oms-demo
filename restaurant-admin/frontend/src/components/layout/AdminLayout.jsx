@@ -35,10 +35,13 @@ export function AdminLayout() {
       <CatalogSync />
       <AppSidebar />
       <SidebarInset>
-        <NewOrderAlerts />
         <AppHeader />
+        <NewOrderAlerts />
         <BranchScopeBanner />
-        <div ref={scrollRef} className="flex-1 p-4 md:p-6 overflow-auto min-h-0">
+        <div
+          ref={scrollRef}
+          className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 md:p-6"
+        >
           <Outlet />
         </div>
       </SidebarInset>

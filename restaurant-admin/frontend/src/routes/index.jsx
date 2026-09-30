@@ -6,6 +6,7 @@ import DashboardPage from '@/features/dashboard/DashboardPage'
 import UpcomingOrdersPage from '@/features/orders/UpcomingOrdersPage'
 import SalesOrdersPage from '@/features/orders/SalesOrdersPage'
 import RejectedOrdersPage from '@/features/orders/RejectedOrdersPage'
+import WalkinOrdersPage from '@/features/orders/WalkinOrdersPage'
 import CustomersPage from '@/features/customers/CustomersPage'
 import ProductsPage from '@/features/products/ProductsPage'
 import CategoriesPage from '@/features/products/CategoriesPage'
@@ -28,6 +29,9 @@ import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
 import ReviewSettingsPage from '@/features/settings/ReviewSettingsPage'
 import RolesPage from '@/features/settings/RolesPage'
 import BranchesPage from '@/features/settings/BranchesPage'
+import PosPage from '@/features/pos/PosPage'
+import ExpensesPage from '@/features/expenses/ExpensesPage'
+import ExpenseCategoriesPage from '@/features/expenses/ExpenseCategoriesPage'
 
 export const router = createBrowserRouter([
   {
@@ -47,10 +51,14 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'pos', element: <PosPage /> },
       { path: 'orders/upcoming', element: <UpcomingOrdersPage /> },
       { path: 'orders/sales', element: <SalesOrdersPage /> },
+      { path: 'orders/walkin', element: <WalkinOrdersPage /> },
       { path: 'orders/rejected', element: <RejectedOrdersPage /> },
       { path: 'customers', element: <CustomersPage /> },
+      { path: 'expenses', element: <ExpensesPage /> },
+      { path: 'expenses/categories', element: <ExpenseCategoriesPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'products/categories', element: <CategoriesPage /> },
       { path: 'products/drinks', element: <DrinksPage /> },
@@ -75,4 +83,6 @@ export const router = createBrowserRouter([
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
+  // Outside the admin shell — hard fallback for unknown top-level URLs
+  { path: '*', element: <Navigate to="/" replace /> },
 ])

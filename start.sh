@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start Backend API, Admin Frontend, and Ordering Website with one command.
+# Start restaurant-admin API + admin UI + restaurant-website with one command.
 # Usage: ./start.sh
 
 set -uo pipefail
@@ -15,7 +15,6 @@ cleanup() {
   echo "Stopping all services..."
   for pid in "${PIDS[@]:-}"; do
     if kill -0 "$pid" 2>/dev/null; then
-      # Kill process group so npm child processes stop too
       kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
     fi
   done
@@ -33,9 +32,19 @@ need_dir() {
   fi
 }
 
-need_dir "Backend"
-need_dir "Frontend"
-need_dir "Resturant_ordering_management/Frontend"
+need_file() {
+  if [[ ! -f "$1" ]]; then
+    echo "Missing env file: $1"
+    echo "Copy the matching .env.example to .env and fill values."
+    exit 1
+  fi
+}
+
+need_dir "restaurant-admin/backend"
+need_dir "restaurant-admin/frontend"
+need_dir "restaurant-website/frontend"
+need_file "restaurant-admin/.env"
+need_file "restaurant-website/.env"
 
 ensure_deps() {
   if [[ ! -d "$1/node_modules" ]]; then
@@ -44,32 +53,31 @@ ensure_deps() {
   fi
 }
 
-ensure_deps "Backend"
-ensure_deps "Frontend"
-ensure_deps "Resturant_ordering_management/Frontend"
+ensure_deps "restaurant-admin/backend"
+ensure_deps "restaurant-admin/frontend"
+ensure_deps "restaurant-website/frontend"
 
 echo "========================================"
 echo "  Restaurant project — starting all"
 echo "========================================"
-echo "  Backend API        → http://localhost:5000"
+echo "  Admin API          → http://localhost:5000"
 echo "  Admin Frontend     → http://localhost:5173"
 echo "  Ordering Website   → http://localhost:8080"
+echo "  Env: restaurant-admin/.env + restaurant-website/.env"
 echo "========================================"
 echo "Press Ctrl+C to stop everything."
 echo ""
 
-# Start each app in its own process group (setsid) so cleanup can stop children.
-setsid bash -c "cd \"$ROOT/Backend\" && npm run dev" \
-  > >(sed -u 's/^/[backend] /') 2>&1 &
+setsid bash -c "cd \"$ROOT/restaurant-admin/backend\" && npm run dev" \
+  > >(sed -u 's/^/[admin-api] /') 2>&1 &
 PIDS+=($!)
 
-setsid bash -c "cd \"$ROOT/Frontend\" && npm run dev -- --host 0.0.0.0 --port 5173" \
-  > >(sed -u 's/^/[admin] /') 2>&1 &
+setsid bash -c "cd \"$ROOT/restaurant-admin/frontend\" && npm run dev -- --host 0.0.0.0 --port 5173" \
+  > >(sed -u 's/^/[admin-ui] /') 2>&1 &
 PIDS+=($!)
 
-setsid bash -c "cd \"$ROOT/Resturant_ordering_management/Frontend\" && npm run dev -- --host 0.0.0.0 --port 8080" \
-  > >(sed -u 's/^/[ordering] /') 2>&1 &
+setsid bash -c "cd \"$ROOT/restaurant-website/frontend\" && npm run dev -- --host 0.0.0.0 --port 8080" \
+  > >(sed -u 's/^/[website] /') 2>&1 &
 PIDS+=($!)
 
-# Keep script alive while children run
 wait

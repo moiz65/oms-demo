@@ -83,7 +83,7 @@ export function OrdersCustomersSync() {
             id: NEW_ORDER_TOAST_ID,
             description:
               'Not received yet — open Incoming Orders and set status to Received.',
-            duration: Infinity,
+            duration: 6000,
             action: {
               label: 'View',
               onClick: () => {

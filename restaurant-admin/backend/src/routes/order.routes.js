@@ -6,6 +6,7 @@ import { requirePermission } from '../middleware/requirePermission.js'
 const router = Router()
 
 router.get('/', authorizeRequest, requirePermission('orders.view'), orderController.list)
+router.get('/sales', authorizeRequest, requirePermission('orders.view'), orderController.listSales)
 router.get('/:id', authorizeRequest, requirePermission('orders.view'), orderController.getById)
 router.post('/', authorizeRequest, requirePermission('orders.manage'), orderController.create)
 router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage'), orderController.updateStatus)

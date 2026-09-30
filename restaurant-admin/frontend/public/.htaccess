@@ -1,0 +1,16 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase /
+
+# Keep real files (assets, favicon, etc.)
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Never rewrite API / uploads — those belong to the Node backend
+RewriteRule ^api(/|$) - [L]
+RewriteRule ^uploads(/|$) - [L]
+
+# SPA fallback — every admin client route on refresh
+# /pos, /orders/*, /products/*, /reports/*, /marketing/*, /settings/*, /login, …
+RewriteRule ^ index.html [L]
