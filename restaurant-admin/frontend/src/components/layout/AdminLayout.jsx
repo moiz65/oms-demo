@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Layers, MapPin } from 'lucide-react'
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar'
 import { AppSidebar } from './AppSidebar'
@@ -28,6 +28,21 @@ function BranchScopeBanner() {
 
 export function AdminLayout() {
   const scrollRef = useScrollRestoration()
+  const location = useLocation()
+  const isPos = location.pathname === '/pos'
+
+  // Full-screen POS: no sidebar, header, or chrome
+  if (isPos) {
+    return (
+      <>
+        <OrdersCustomersSync />
+        <CatalogSync />
+        <div className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-background">
+          <Outlet />
+        </div>
+      </>
+    )
+  }
 
   return (
     <SidebarProvider>

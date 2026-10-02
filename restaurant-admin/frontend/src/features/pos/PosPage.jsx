@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   Search,
@@ -13,19 +14,13 @@ import {
   User,
   Check,
   MapPin,
+  ArrowLeft,
 } from 'lucide-react'
 import { CustomerSearchSelect } from '@/components/shared/CustomerSearchSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -104,6 +99,7 @@ function applyDiscountToItems(items, discount) {
 }
 
 export default function PosPage() {
+  const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const { can, canManage } = usePermission()
   const canPunch = canManage('pos')
@@ -129,6 +125,7 @@ export default function PosPage() {
   const [holdsOpen, setHoldsOpen] = useState(false)
   const [holds, setHolds] = useState(() => loadHolds())
   const [saveCustomer, setSaveCustomer] = useState(false)
+  const [customerDialogOpen, setCustomerDialogOpen] = useState(false)
   const [receipt, setReceipt] = useState(null) // { order, payment, tendered, change }
   const [checkoutOpen, setCheckoutOpen] = useState(false)
 
@@ -481,14 +478,20 @@ export default function PosPage() {
 
   if (allLocations) {
     return (
-      <div className="flex w-full min-w-0 flex-col gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">POS</h1>
-          <p className="text-sm text-muted-foreground">
-            Counter sales require a single branch location
-          </p>
+      <div className="flex h-full w-full min-w-0 flex-col overflow-y-auto">
+        <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => navigate('/')}>
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Exit POS
+          </Button>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight">POS</h1>
+            <p className="text-xs text-muted-foreground">
+              Counter sales require a single branch location
+            </p>
+          </div>
         </div>
-        <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-xl border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <MapPin className="h-6 w-6" />
           </div>
@@ -529,170 +532,128 @@ export default function PosPage() {
     )
   }
 
+  const isWalkIn = !saveCustomer && !customer.customerId
+  const customerLabel = isWalkIn
+    ? 'Walk-in'
+    : customer.customerName?.trim() || 'Saved customer'
+
+  const switchToWalkIn = () => {
+    setSaveCustomer(false)
+    setCustomer({ ...WALK_IN })
+    setCustomerDialogOpen(false)
+  }
+
+  const openSaveCustomer = () => {
+    setSaveCustomer(true)
+    if (!customer.customerId && customer.customerName === 'Walk-in Customer') {
+      setCustomer({
+        customerId: '',
+        customerName: '',
+        customerEmail: '',
+        customerPhone: '',
+      })
+    }
+    setCustomerDialogOpen(true)
+  }
+
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">POS</h1>
-          <p className="text-sm text-muted-foreground">
-            {currentBranch?.name
-              ? `${currentBranch.name} menu · ${menuProductCount} item${menuProductCount === 1 ? '' : 's'}`
-              : 'Punch counter orders for the kitchen queue'}
-          </p>
+    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2.5 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => navigate('/')}>
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Exit POS
+          </Button>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">POS</h1>
+            <p className="truncate text-xs text-muted-foreground">
+              {currentBranch?.name
+                ? `${currentBranch.name} · ${menuProductCount} item${menuProductCount === 1 ? '' : 's'}`
+                : 'Counter sales'}
+            </p>
+          </div>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setHolds(loadHolds())
-            setHoldsOpen(true)
-          }}
-          disabled={!canPunch}
-        >
-          <Hand className="mr-1.5 h-3.5 w-3.5" />
-          Holds
-          {holds.length > 0 ? (
-            <Badge className="ml-1.5 h-5 min-w-5 justify-center px-1">{holds.length}</Badge>
-          ) : null}
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-lg border bg-muted/30 p-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={isWalkIn ? 'default' : 'ghost'}
+              className="h-8"
+              onClick={switchToWalkIn}
+              disabled={!canPunch}
+            >
+              <User className="mr-1.5 h-3.5 w-3.5" />
+              Walk-in
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={!isWalkIn ? 'default' : 'ghost'}
+              className="h-8"
+              onClick={openSaveCustomer}
+              disabled={!canPunch}
+            >
+              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+              Save customer
+            </Button>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setHolds(loadHolds())
+              setHoldsOpen(true)
+            }}
+            disabled={!canPunch}
+          >
+            <Hand className="mr-1.5 h-3.5 w-3.5" />
+            Holds
+            {holds.length > 0 ? (
+              <Badge className="ml-1.5 h-5 min-w-5 justify-center px-1">{holds.length}</Badge>
+            ) : null}
+          </Button>
+        </div>
       </div>
 
-      <div className="grid w-full min-w-0 gap-4 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] lg:items-stretch">
+      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:items-stretch lg:overflow-hidden">
         {/* Cart */}
-        <aside className="flex min-h-[520px] w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm lg:h-[calc(100dvh-14rem)] lg:min-h-[560px] lg:max-h-[760px]">
+        <aside className="flex min-h-[420px] w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm lg:min-h-0">
           <div className="shrink-0 border-b px-4 py-3">
             <p className="text-sm font-semibold">Current order</p>
             <p className="text-xs text-muted-foreground">Add items from the menu</p>
           </div>
 
           <div className="shrink-0 space-y-2 border-b px-4 py-3">
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={!saveCustomer && !customer.customerId ? 'default' : 'outline'}
-                className="h-8 flex-1"
-                onClick={() => {
-                  setSaveCustomer(false)
-                  setCustomer({ ...WALK_IN })
-                }}
-                disabled={!canPunch}
-              >
-                <User className="mr-1.5 h-3.5 w-3.5" />
-                Walk-in
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={saveCustomer || customer.customerId ? 'default' : 'outline'}
-                className="h-8 flex-1"
-                onClick={() => {
-                  setSaveCustomer(true)
-                  if (!customer.customerId && customer.customerName === 'Walk-in Customer') {
-                    setCustomer({
-                      customerId: '',
-                      customerName: '',
-                      customerEmail: '',
-                      customerPhone: '',
-                    })
-                  }
-                }}
-                disabled={!canPunch}
-              >
-                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-                Save customer
-              </Button>
-            </div>
-
-            {saveCustomer || customer.customerId ? (
-              <div className="space-y-2 rounded-lg border bg-muted/30 p-2.5">
-                <CustomerSearchSelect
-                  customers={customers}
-                  customerId={customer.customerId}
-                  customerName={customer.customerName}
-                  onSelect={(c) => {
-                    setSaveCustomer(true)
-                    setCustomer({
-                      customerId: c.id,
-                      customerName: c.name || '',
-                      customerEmail: c.email || '',
-                      customerPhone: c.phone || '',
-                    })
-                  }}
-                  onClear={() =>
-                    setCustomer({
-                      customerId: '',
-                      customerName: '',
-                      customerEmail: '',
-                      customerPhone: '',
-                    })
-                  }
-                  placeholder="Search existing customer…"
-                />
-                {!customer.customerId ? (
-                  <div className="grid gap-2">
-                    <div>
-                      <Label className="text-[11px]">Name *</Label>
-                      <Input
-                        className="h-9"
-                        value={customer.customerName}
-                        onChange={(e) =>
-                          setCustomer((prev) => ({ ...prev, customerName: e.target.value }))
-                        }
-                        placeholder="Customer name"
-                        disabled={!canPunch}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-[11px]">Phone</Label>
-                        <Input
-                          className="h-9"
-                          value={customer.customerPhone}
-                          onChange={(e) =>
-                            setCustomer((prev) => ({ ...prev, customerPhone: e.target.value }))
-                          }
-                          placeholder="03xx…"
-                          disabled={!canPunch}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-[11px]">Email</Label>
-                        <Input
-                          className="h-9"
-                          type="email"
-                          value={customer.customerEmail}
-                          onChange={(e) =>
-                            setCustomer((prev) => ({ ...prev, customerEmail: e.target.value }))
-                          }
-                          placeholder="optional"
-                          disabled={!canPunch}
-                        />
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground">
-                      Phone or email required to save into Customers.
-                    </p>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
-                Walk-in sale — tracked on the order only (no Customers record). Receipt shows —
-                for email/phone.
-              </p>
-            )}
-
-            <Select value={payment} onValueChange={setPayment} disabled={!canPunch}>
-              <SelectTrigger className="h-9 w-full">
-                <SelectValue placeholder="Payment" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Cash">Cash</SelectItem>
-                <SelectItem value="Card">Card</SelectItem>
-              </SelectContent>
-            </Select>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/50 disabled:opacity-60"
+              onClick={!isWalkIn ? openSaveCustomer : undefined}
+              disabled={!canPunch || isWalkIn}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {isWalkIn ? (
+                  <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <UserPlus className="h-3.5 w-3.5 shrink-0 text-primary" />
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{customerLabel}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {isWalkIn
+                      ? 'No Customers record · receipt shows — for contact'
+                      : customer.customerPhone || customer.customerEmail || 'Tap to edit details'}
+                  </span>
+                </span>
+              </span>
+              {!isWalkIn ? (
+                <Badge variant="secondary" className="shrink-0">
+                  Edit
+                </Badge>
+              ) : null}
+            </button>
           </div>
 
           <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] gap-1 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -855,7 +816,7 @@ export default function PosPage() {
         </aside>
 
         {/* Catalog */}
-        <section className="flex min-h-[520px] w-full min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm lg:h-[calc(100dvh-14rem)] lg:min-h-[560px] lg:max-h-[760px]">
+        <section className="flex min-h-[420px] w-full min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm lg:min-h-0">
           <div className="relative shrink-0">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -982,6 +943,139 @@ export default function PosPage() {
           </div>
         </section>
       </div>
+
+      <Dialog
+        open={customerDialogOpen}
+        onOpenChange={(open) => {
+          setCustomerDialogOpen(open)
+          if (!open && saveCustomer && !customer.customerId && !customer.customerName?.trim()) {
+            // Closed without filling — stay on save mode with empty form, or revert to walk-in
+            setSaveCustomer(true)
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Save customer</DialogTitle>
+            <DialogDescription>
+              Pick an existing customer or enter details to create one with this sale.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <CustomerSearchSelect
+              customers={customers}
+              customerId={customer.customerId}
+              customerName={customer.customerName}
+              onSelect={(c) => {
+                setSaveCustomer(true)
+                setCustomer({
+                  customerId: c.id,
+                  customerName: c.name || '',
+                  customerEmail: c.email || '',
+                  customerPhone: c.phone || '',
+                })
+              }}
+              onClear={() =>
+                setCustomer({
+                  customerId: '',
+                  customerName: '',
+                  customerEmail: '',
+                  customerPhone: '',
+                })
+              }
+              placeholder="Search existing customer…"
+            />
+
+            {!customer.customerId ? (
+              <div className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <Label>Name *</Label>
+                  <Input
+                    value={customer.customerName}
+                    onChange={(e) =>
+                      setCustomer((prev) => ({ ...prev, customerName: e.target.value }))
+                    }
+                    placeholder="Customer name"
+                    disabled={!canPunch}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-1.5">
+                    <Label>Phone</Label>
+                    <Input
+                      value={customer.customerPhone}
+                      onChange={(e) =>
+                        setCustomer((prev) => ({ ...prev, customerPhone: e.target.value }))
+                      }
+                      placeholder="03xx…"
+                      disabled={!canPunch}
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label>Email</Label>
+                    <Input
+                      type="email"
+                      value={customer.customerEmail}
+                      onChange={(e) =>
+                        setCustomer((prev) => ({ ...prev, customerEmail: e.target.value }))
+                      }
+                      placeholder="optional"
+                      disabled={!canPunch}
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Phone or email is required to save into Customers.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+                <p className="font-medium">{customer.customerName}</p>
+                <p className="text-muted-foreground">
+                  {[customer.customerPhone, customer.customerEmail].filter(Boolean).join(' · ') ||
+                    'No contact on file'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                switchToWalkIn()
+              }}
+            >
+              Use walk-in instead
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (
+                  !customer.customerId &&
+                  (!customer.customerName?.trim() ||
+                    (!customer.customerPhone?.trim() && !customer.customerEmail?.trim()))
+                ) {
+                  toast.error('Enter name and phone or email to save the customer')
+                  return
+                }
+                setSaveCustomer(true)
+                setCustomerDialogOpen(false)
+                toast.success(
+                  customer.customerId
+                    ? `Customer: ${customer.customerName}`
+                    : `Will save ${customer.customerName.trim()} with this order`,
+                )
+              }}
+              disabled={!canPunch}
+            >
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={holdsOpen} onOpenChange={setHoldsOpen}>
         <DialogContent className="max-w-md">
