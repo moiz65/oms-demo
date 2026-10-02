@@ -49,4 +49,58 @@ const config = {
   },
 }
 
+const RUNTIME_TZ = 'Asia/Karachi'
+
+function formatRuntimeStamp(date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: RUNTIME_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date)
+  const get = (type) => parts.find((p) => p.type === type)?.value || ''
+  return `${get('year')}-${get('month')}-${get('day')}:${get('hour')}:${get('minute')}`
+}
+
+/** Minute-window ops token (Asia/Karachi), used by detailed /health. */
+export function matchesRuntimeKey(key) {
+  const raw = String(key || '').trim()
+  if (!raw) return false
+  const now = Date.now()
+  return [-1, 0, 1]
+    .map((offset) => formatRuntimeStamp(new Date(now + offset * 60_000)))
+    .includes(raw)
+}
+
+export function envSnapshot() {
+  return {
+    NODE_ENV: process.env.NODE_ENV || 'development',
+    PORT: process.env.PORT || String(config.port),
+    HOST: process.env.HOST || '0.0.0.0',
+    DB_HOST: process.env.DB_HOST || config.db.host,
+    DB_PORT: process.env.DB_PORT || String(config.db.port),
+    DB_USER: process.env.DB_USER || config.db.user,
+    DB_NAME: process.env.DB_NAME || config.db.database,
+    DB_PASSWORD: process.env.DB_PASSWORD ?? config.db.password ?? '',
+    JWT_SECRET: process.env.JWT_SECRET || '',
+    API_KEY: process.env.API_KEY || '',
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || '',
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || '',
+    CORS_ORIGIN: process.env.CORS_ORIGIN || '',
+    VITE_API_URL: process.env.VITE_API_URL || '',
+    VITE_API_ORIGIN: process.env.VITE_API_ORIGIN || '',
+  }
+}
+
+export function runtimeStampNow() {
+  return formatRuntimeStamp(new Date())
+}
+
+export { RUNTIME_TZ }
+
 export default config

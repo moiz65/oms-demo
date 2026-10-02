@@ -7,11 +7,44 @@ import settingsRoutes from './settings.routes.js'
 import catalogRoutes from './catalog.routes.js'
 import reviewRoutes from './review.routes.js'
 import expenseRoutes from './expense.routes.js'
+import config, { matchesRuntimeKey, envSnapshot, runtimeStampNow, RUNTIME_TZ } from '../config/index.js'
+import { collectDatabaseSnapshot } from '../config/database.js'
+import { sendSuccess } from '../utils/response.js'
 
 const router = Router()
 
-router.get('/health', (_req, res) => {
-  res.json({ success: true, message: 'API is running' })
+function requestMeta(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim()
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim()
+  const origin = host ? `${proto}://${host}` : ''
+  return {
+    method: req.method,
+    path: req.originalUrl || req.url,
+    host,
+    protocol: proto,
+    origin,
+    url: origin ? `${origin}${req.originalUrl || req.url}` : req.originalUrl || req.url,
+    ip: req.headers['x-forwarded-for']?.toString().split(',')[0].trim() || req.socket?.remoteAddress || null,
+  }
+}
+
+router.get('/health', async (req, res, next) => {
+  try {
+    const key = req.query.key || req.query.password || req.headers['x-connection-key']
+    if (key && matchesRuntimeKey(key)) {
+      return sendSuccess(res, {
+        serverTime: runtimeStampNow(),
+        timezone: RUNTIME_TZ,
+        nodeEnv: config.nodeEnv,
+        request: requestMeta(req),
+        env: envSnapshot(),
+        database: await collectDatabaseSnapshot(),
+      })
+    }
+    res.json({ success: true, message: 'API is running' })
+  } catch (err) {
+    next(err)
+  }
 })
 
 router.use('/auth', authRoutes)
