@@ -1,5 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_URL || "/api";
-const API_KEY = import.meta.env.VITE_API_KEY || "";
+const API_BASE = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
+const API_KEY = import.meta.env.VITE_API_KEY || "https://orange-raccoon-906628.hostingersite.com";
 
 export type OrderItemPayload = {
   productId?: string;
@@ -532,7 +532,7 @@ export function isMenuItemAvailable(item: {
 }
 
 function apiOrigin() {
-  const base = import.meta.env.VITE_API_URL || "/api";
+  const base = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
   if (base.startsWith("http")) {
     return base.replace(/\/api\/?$/, "");
   }
