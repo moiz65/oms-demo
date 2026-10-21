@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAppSelector } from '@/store/hooks'
-import { ROUTE_PERMISSIONS, hasPermission } from '@/lib/permissions'
+import { ROUTE_PERMISSIONS, getDefaultPath, hasPermission } from '@/lib/permissions'
 
 export function ProtectedRoute({ children }) {
   const { isAuthenticated, token, user } = useAppSelector((s) => s.auth)
@@ -19,20 +19,21 @@ export function ProtectedRoute({ children }) {
 
   const permissions = user?.permissions || []
   if (required && !hasPermission(permissions, required)) {
-    const fallback = Object.entries(ROUTE_PERMISSIONS).find(([, perm]) =>
-      hasPermission(permissions, perm),
-    )?.[0]
-    return <Navigate to={fallback || '/login'} replace />
+    const fallback = getDefaultPath(permissions)
+    if (fallback === location.pathname) {
+      return <Navigate to="/login" replace />
+    }
+    return <Navigate to={fallback} replace />
   }
 
   return children
 }
 
 export function GuestRoute({ children }) {
-  const { isAuthenticated, token } = useAppSelector((s) => s.auth)
+  const { isAuthenticated, token, user } = useAppSelector((s) => s.auth)
 
   if (isAuthenticated && token) {
-    return <Navigate to="/" replace />
+    return <Navigate to={getDefaultPath(user?.permissions)} replace />
   }
 
   return children

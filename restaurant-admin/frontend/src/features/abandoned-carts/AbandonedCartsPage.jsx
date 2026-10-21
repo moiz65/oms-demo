@@ -110,7 +110,20 @@ export default function AbandonedCartsPage() {
     { header: 'Last activity', render: (r) => formatRelative(r.abandonedAt) },
     {
       header: 'Status',
-      render: () => <StatusBadge status="abandoned" />,
+      render: (r) => {
+        const details = r.details && typeof r.details === 'object' ? r.details : null
+        const closedShift = Boolean(details?.shiftClosed || details?.reason === 'restaurant_closed')
+        return (
+          <div className="space-y-1">
+            <StatusBadge status="abandoned" />
+            {closedShift ? (
+              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                After hours lead
+              </p>
+            ) : null}
+          </div>
+        )
+      },
     },
     ...(canEdit
       ? [{

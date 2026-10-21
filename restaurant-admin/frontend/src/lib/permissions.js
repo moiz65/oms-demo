@@ -2,6 +2,7 @@
 export const ROUTE_PERMISSIONS = {
   '/': 'dashboard.view',
   '/pos': 'pos.view',
+  '/orders': 'orders.view',
   '/orders/upcoming': 'orders.view',
   '/orders/sales': 'orders.view',
   '/orders/walkin': 'orders.view',
@@ -47,10 +48,6 @@ export const NAV_PERMISSIONS = {
 }
 
 export const NAV_CHILD_PERMISSIONS = {
-  'Incoming Orders': 'orders.view',
-  'Sales & Delivered': 'orders.view',
-  'Walk-in / POS': 'orders.view',
-  'Rejected Orders': 'orders.view',
   'All Expenses': 'expenses.view',
   'Expense Categories': 'expenses.view',
   'All Products': 'products.view',
@@ -90,6 +87,25 @@ export function hasPermission(permissions, key) {
   const [module] = String(key).split('.')
   if (module && list.includes(`${module}.manage`)) return true
   return false
+}
+
+/** First admin route the user is allowed to open (ROUTE_PERMISSIONS order). */
+export function getDefaultPath(permissions) {
+  const list = Array.isArray(permissions) ? permissions : []
+  for (const [route, perm] of Object.entries(ROUTE_PERMISSIONS)) {
+    if (hasPermission(list, perm)) return route
+  }
+  return '/login'
+}
+
+/** Where “Exit POS” should go — another allowed screen, or null if POS is the only access. */
+export function getPosExitPath(permissions) {
+  const list = Array.isArray(permissions) ? permissions : []
+  for (const [route, perm] of Object.entries(ROUTE_PERMISSIONS)) {
+    if (route === '/pos') continue
+    if (hasPermission(list, perm)) return route
+  }
+  return null
 }
 
 export function canManage(permissions, module) {

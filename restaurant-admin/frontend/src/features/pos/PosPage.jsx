@@ -15,6 +15,8 @@ import {
   Check,
   MapPin,
   ArrowLeft,
+  LogOut,
+  ChevronDown,
 } from 'lucide-react'
 import { CustomerSearchSelect } from '@/components/shared/CustomerSearchSelect'
 import { Button } from '@/components/ui/button'
@@ -29,6 +31,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import {
   selectAuth,
@@ -47,6 +56,8 @@ import { setCustomers } from '@/store/slices/customersSlice'
 import { createOrder, fetchCustomers } from '@/lib/api'
 import { formatCurrency, formatOrderId } from '@/lib/formatters'
 import { usePermission } from '@/hooks/usePermission'
+import { getPosExitPath } from '@/lib/permissions'
+import { logout } from '@/store/slices/authSlice'
 import { cn } from '@/lib/utils'
 import { addHold, loadHolds, removeHold } from './posHold'
 import { PosReceiptDialog } from './PosReceiptDialog'
@@ -59,11 +70,30 @@ const WALK_IN = {
   customerPhone: '',
 }
 
+/** POS item amounts: > .50 rounds up, otherwise rounds down. */
+function roundPosAmount(amount) {
+  const n = Number(amount)
+  if (!Number.isFinite(n) || n === 0) return 0
+  const sign = n < 0 ? -1 : 1
+  const abs = Math.abs(n)
+  const whole = Math.floor(abs)
+  const fraction = abs - whole
+  return sign * (fraction > 0.5 ? whole + 1 : whole)
+}
+
 function productUnitPrice(product) {
   if (product.discountedPrice != null && product.discountedPrice !== '') {
-    return Number(product.discountedPrice) || 0
+    return roundPosAmount(product.discountedPrice)
   }
-  return Number(product.price ?? 0) || 0
+  return roundPosAmount(product.price ?? 0)
+}
+
+/** List / comparison price when higher than the POS selling price. */
+function productComparePrice(product) {
+  const sell = productUnitPrice(product)
+  const list = roundPosAmount(product.price ?? 0)
+  if (list > sell) return list
+  return null
 }
 
 function isSellable(product) {
@@ -81,9 +111,11 @@ function stockLabel(product) {
 }
 
 function applyDiscountToItems(items, discount) {
-  if (!discount || discount <= 0) return items.map((i) => ({ ...i }))
-  const copy = items.map((i) => ({ ...i }))
-  let remaining = discount
+  if (!discount || discount <= 0) {
+    return items.map((i) => ({ ...i, price: roundPosAmount(i.price) }))
+  }
+  const copy = items.map((i) => ({ ...i, price: roundPosAmount(i.price) }))
+  let remaining = roundPosAmount(discount)
   for (let i = copy.length - 1; i >= 0 && remaining > 0; i--) {
     const lineTotal = Number(copy[i].price) * Number(copy[i].qty)
     if (lineTotal <= remaining) {
@@ -91,7 +123,7 @@ function applyDiscountToItems(items, discount) {
       copy[i].price = 0
     } else {
       const newLine = lineTotal - remaining
-      copy[i].price = Math.round((newLine / copy[i].qty) * 100) / 100
+      copy[i].price = roundPosAmount(newLine / copy[i].qty)
       remaining = 0
     }
   }
@@ -101,9 +133,11 @@ function applyDiscountToItems(items, discount) {
 export default function PosPage() {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { can, canManage } = usePermission()
+  const { can, canManage, permissions } = usePermission()
   const canPunch = canManage('pos')
   const { token } = useAppSelector(selectAuth)
+  const exitPath = getPosExitPath(permissions)
+
   const products = useAppSelector(selectBranchProducts)
   const categories = useAppSelector(selectBranchCategories)
   const brands = useAppSelector(selectBranchBrands)
@@ -119,6 +153,7 @@ export default function PosPage() {
   const [cart, setCart] = useState([])
   const [customer, setCustomer] = useState({ ...WALK_IN })
   const [discount, setDiscount] = useState('')
+  const [discountType, setDiscountType] = useState('fixed') // 'fixed' | 'percent'
   const [shipping, setShipping] = useState('')
   const [payment, setPayment] = useState('Cash')
   const [punching, setPunching] = useState(false)
@@ -128,6 +163,35 @@ export default function PosPage() {
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false)
   const [receipt, setReceipt] = useState(null) // { order, payment, tendered, change }
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+
+  const handleLogout = () => {
+    dispatch(logout())
+    toast.success('Logged out successfully')
+    navigate('/login', { replace: true })
+  }
+
+  const handleExitPos = () => {
+    if (exitPath) {
+      navigate(exitPath)
+      return
+    }
+    handleLogout()
+  }
+
+  const switchPosBranch = (branchId) => {
+    if (!branchId || branchId === writeBranchId) return
+    const branch = branches.find((b) => b.id === branchId)
+    if (cart.length > 0) {
+      const ok = window.confirm(
+        `Switch to ${branch?.name || 'another branch'}? The current cart will be cleared.`,
+      )
+      if (!ok) return
+    }
+    dispatch(setSelectedBranchId(branchId))
+    toast.success(`POS ready · ${branch?.name || 'branch'}`)
+  }
+
+  const canSwitchBranch = branches.length > 1
 
   // When location changes, show that branch menu cleanly (reset filters + cart)
   useEffect(() => {
@@ -139,6 +203,7 @@ export default function PosPage() {
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
     setDiscount('')
+    setDiscountType('fixed')
     setShipping('')
     setPayment('Cash')
     setCheckoutOpen(false)
@@ -167,8 +232,16 @@ export default function PosPage() {
     [cart],
   )
   const totalQty = useMemo(() => cart.reduce((sum, line) => sum + Number(line.qty), 0), [cart])
-  const discountAmt = Math.max(0, Number(discount) || 0)
-  const shippingAmt = Math.max(0, Number(shipping) || 0)
+  const discountInput = Math.max(0, Number(discount) || 0)
+  const discountAmt = useMemo(() => {
+    if (discountInput <= 0 || subtotal <= 0) return 0
+    if (discountType === 'percent') {
+      const pct = Math.min(100, discountInput)
+      return Math.min(subtotal, roundPosAmount((subtotal * pct) / 100))
+    }
+    return Math.min(subtotal, roundPosAmount(discountInput))
+  }, [discountInput, discountType, subtotal])
+  const shippingAmt = Math.max(0, roundPosAmount(Number(shipping) || 0))
   const total = Math.max(0, subtotal - discountAmt) + shippingAmt
 
   const addProduct = (product) => {
@@ -194,6 +267,7 @@ export default function PosPage() {
             name: product.name,
             qty: 1,
             price: productUnitPrice(product),
+            comparePrice: productComparePrice(product),
             image: product.image || null,
           },
         ]
@@ -222,6 +296,7 @@ export default function PosPage() {
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
     setDiscount('')
+    setDiscountType('fixed')
     setShipping('')
     setPayment('Cash')
     toast.success('Cart cleared')
@@ -243,6 +318,7 @@ export default function PosPage() {
       cart,
       customer,
       discount,
+      discountType,
       shipping,
       payment,
       saveCustomer,
@@ -253,6 +329,7 @@ export default function PosPage() {
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
     setDiscount('')
+    setDiscountType('fixed')
     setShipping('')
     setPayment('Cash')
     toast.success('Order held', {
@@ -276,6 +353,7 @@ export default function PosPage() {
     setCart(hold.cart || [])
     setCustomer(hold.customer || { ...WALK_IN })
     setDiscount(hold.discount ?? '')
+    setDiscountType(hold.discountType === 'percent' ? 'percent' : 'fixed')
     setShipping(hold.shipping ?? '')
     setPayment(hold.payment || 'Cash')
     setSaveCustomer(Boolean(hold.saveCustomer))
@@ -313,7 +391,11 @@ export default function PosPage() {
       }
     }
 
-    if (discountAmt > subtotal) {
+    if (discountType === 'percent' && discountInput > 100) {
+      toast.error('Discount cannot exceed 100%')
+      return
+    }
+    if (discountType === 'fixed' && discountInput > subtotal) {
       toast.error('Discount cannot exceed subtotal')
       return
     }
@@ -410,7 +492,13 @@ export default function PosPage() {
         noteParts.push(`Tendered: ${receipt.tenderedAmt ?? receipt.tendered}`)
         noteParts.push(`Change: ${receipt.changeAmt ?? receipt.change}`)
       }
-      if (discountAmt > 0) noteParts.push(`Discount: ${discountAmt}`)
+      if (discountAmt > 0) {
+        noteParts.push(
+          discountType === 'percent'
+            ? `Discount: ${discountInput}% (−${discountAmt})`
+            : `Discount: ${discountAmt}`,
+        )
+      }
       if (shippingAmt > 0) noteParts.push(`Shipping: ${shippingAmt}`)
 
       const payload = {
@@ -446,6 +534,7 @@ export default function PosPage() {
       setCustomer({ ...WALK_IN })
       setSaveCustomer(false)
       setDiscount('')
+      setDiscountType('fixed')
       setShipping('')
       setPayment('Cash')
 
@@ -479,17 +568,25 @@ export default function PosPage() {
   if (allLocations) {
     return (
       <div className="flex h-full w-full min-w-0 flex-col overflow-y-auto">
-        <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
-          <Button type="button" variant="outline" size="sm" onClick={() => navigate('/')}>
-            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Exit POS
-          </Button>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold tracking-tight">POS</h1>
-            <p className="text-xs text-muted-foreground">
-              Counter sales require a single branch location
-            </p>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button type="button" variant="outline" size="sm" onClick={handleExitPos}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              {exitPath ? 'Exit POS' : 'Log out'}
+            </Button>
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold tracking-tight">POS</h1>
+              <p className="text-xs text-muted-foreground">
+                Counter sales require a single branch location
+              </p>
+            </div>
           </div>
+          {exitPath ? (
+            <Button type="button" variant="ghost" size="sm" onClick={handleLogout}>
+              <LogOut className="mr-1.5 h-3.5 w-3.5" />
+              Log out
+            </Button>
+          ) : null}
         </div>
         <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -560,21 +657,74 @@ export default function PosPage() {
     <div className="flex h-full w-full min-w-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2.5 sm:gap-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <Button type="button" variant="outline" size="sm" onClick={() => navigate('/')}>
+          <Button type="button" variant="outline" size="sm" onClick={handleExitPos}>
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-            Exit POS
+            {exitPath ? 'Exit POS' : 'Log out'}
           </Button>
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">POS</h1>
             <p className="truncate text-xs text-muted-foreground">
               {currentBranch?.name
-                ? `${currentBranch.name} · ${menuProductCount} item${menuProductCount === 1 ? '' : 's'}`
+                ? `${menuProductCount} item${menuProductCount === 1 ? '' : 's'} on menu`
                 : 'Counter sales'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canSwitchBranch ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="h-8 max-w-[220px] gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span className="truncate">{currentBranch?.name || 'Switch branch'}</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuLabel className="font-normal">
+                  <p className="text-sm font-medium">POS location</p>
+                  <p className="text-xs text-muted-foreground">
+                    Switch branch without leaving POS
+                  </p>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <div className="max-h-72 overflow-auto p-1">
+                  {branches.map((branch) => {
+                    const active = writeBranchId === branch.id
+                    return (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        onClick={() => switchPosBranch(branch.id)}
+                        className="flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent"
+                      >
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{branch.name}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {[branch.city, branch.address].filter(Boolean).join(' · ')}
+                          </span>
+                        </span>
+                        {active ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : null}
+                      </button>
+                    )
+                  })}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : currentBranch ? (
+            <div className="flex h-8 max-w-[220px] items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate">{currentBranch.name}</span>
+            </div>
+          ) : null}
+          {exitPath ? (
+            <Button type="button" variant="ghost" size="sm" onClick={handleLogout}>
+              <LogOut className="mr-1.5 h-3.5 w-3.5" />
+              Log out
+            </Button>
+          ) : null}
           <div className="flex items-center gap-1.5 rounded-lg border bg-muted/30 p-1">
             <Button
               type="button"
@@ -700,6 +850,11 @@ export default function PosPage() {
                       </button>
                     </div>
                     <span className="text-right text-xs tabular-nums text-muted-foreground">
+                      {line.comparePrice != null && line.comparePrice > line.price ? (
+                        <span className="mr-1 line-through opacity-70">
+                          {formatCurrency(line.comparePrice)}
+                        </span>
+                      ) : null}
                       {formatCurrency(line.price)}
                     </span>
                     <span className="text-right text-sm font-medium tabular-nums">
@@ -723,13 +878,44 @@ export default function PosPage() {
           <div className="shrink-0 space-y-3 border-t px-4 py-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
-                  Discount Rs
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    Discount {discountType === 'percent' ? '%' : 'Rs'}
+                  </label>
+                  <div className="flex rounded-md border bg-muted/40 p-0.5">
+                    <button
+                      type="button"
+                      className={cn(
+                        'rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                        discountType === 'fixed'
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground',
+                      )}
+                      onClick={() => setDiscountType('fixed')}
+                      disabled={!canPunch}
+                    >
+                      Rs
+                    </button>
+                    <button
+                      type="button"
+                      className={cn(
+                        'rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                        discountType === 'percent'
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground',
+                      )}
+                      onClick={() => setDiscountType('percent')}
+                      disabled={!canPunch}
+                    >
+                      %
+                    </button>
+                  </div>
+                </div>
                 <Input
                   type="number"
                   min="0"
-                  step="0.01"
+                  max={discountType === 'percent' ? 100 : undefined}
+                  step={discountType === 'percent' ? '0.1' : '0.01'}
                   value={discount}
                   onChange={(e) => setDiscount(e.target.value)}
                   disabled={!canPunch}
@@ -765,7 +951,10 @@ export default function PosPage() {
               </div>
               {discountAmt > 0 && (
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Discount</span>
+                  <span>
+                    Discount
+                    {discountType === 'percent' ? ` (${discountInput}%)` : ''}
+                  </span>
                   <span className="tabular-nums">−{formatCurrency(discountAmt)}</span>
                 </div>
               )}
@@ -876,6 +1065,7 @@ export default function PosPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                 {visibleProducts.map((product) => {
                   const price = productUnitPrice(product)
+                  const compare = productComparePrice(product)
                   const stock = Number(product.stock)
                   const showStock = Number.isFinite(stock) && stock >= 0
                   const inCart = cartIds.has(product.id)
@@ -931,9 +1121,16 @@ export default function PosPage() {
                         <p className="line-clamp-2 text-sm leading-snug font-medium">
                           {product.name}
                         </p>
-                        <p className="text-sm font-semibold text-primary tabular-nums">
-                          {formatCurrency(price)}
-                        </p>
+                        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                          {compare != null ? (
+                            <span className="text-xs tabular-nums text-muted-foreground line-through">
+                              {formatCurrency(compare)}
+                            </span>
+                          ) : null}
+                          <p className="text-sm font-semibold text-primary tabular-nums">
+                            {formatCurrency(price)}
+                          </p>
+                        </div>
                       </div>
                     </button>
                   )

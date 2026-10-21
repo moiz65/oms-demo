@@ -206,6 +206,21 @@ export async function createOrder(payload) {
     throw new ApiError(400, 'Invalid order status')
   }
 
+  if (source === 'website') {
+    const { withOpenState } = await import('../utils/branchHours.js')
+    let branch = payload.branchId ? await catalog.findBranchById(payload.branchId) : null
+    if (!branch) {
+      const active = await catalog.findActiveBranches()
+      branch = active.find((b) => b.isPrimary) || active[0] || null
+    }
+    if (branch) {
+      const state = withOpenState(branch)
+      if (!state.isOpen) {
+        throw new ApiError(403, state.closedMessage || 'Restaurant is closed')
+      }
+    }
+  }
+
   const trustClientPrices = source === 'admin'
   const quote = await quoteCart({
     items,

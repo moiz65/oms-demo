@@ -82,12 +82,12 @@ export function OrdersCustomersSync() {
           toast.warning(title, {
             id: NEW_ORDER_TOAST_ID,
             description:
-              'Not received yet — open Incoming Orders and set status to Received.',
+              'Not received yet — open Orders → Pending and set status to Received.',
             duration: 6000,
             action: {
               label: 'View',
               onClick: () => {
-                window.location.assign('/orders/upcoming')
+                window.location.assign('/orders?tab=pending')
               },
             },
           })

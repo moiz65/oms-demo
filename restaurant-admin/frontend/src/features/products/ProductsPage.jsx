@@ -723,6 +723,8 @@ export default function ProductsPage() {
                       ...form,
                       stockUnlimited: v,
                       stock: v ? '' : form.stock || '0',
+                      // Unlimited stock cannot be out of stock
+                      status: v && form.status === 'out_of_stock' ? 'active' : form.status,
                     })
                   }
                 />
@@ -739,7 +741,20 @@ export default function ProductsPage() {
                 type="number"
                 min="0"
                 value={form.stock}
-                onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                onChange={(e) => {
+                  const stock = e.target.value
+                  const n = Number(stock)
+                  setForm({
+                    ...form,
+                    stock,
+                    status:
+                      stock !== '' && Number.isFinite(n) && n === 0 && form.status === 'active'
+                        ? 'out_of_stock'
+                        : stock !== '' && Number.isFinite(n) && n > 0 && form.status === 'out_of_stock'
+                          ? 'active'
+                          : form.status,
+                  })
+                }}
                 placeholder="e.g. 50"
               />
             )}
@@ -747,12 +762,23 @@ export default function ProductsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label>Status</Label>
-              <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+              <Select
+                value={form.status}
+                onValueChange={(v) => {
+                  if (v === 'out_of_stock' && form.stockUnlimited) {
+                    toast.error('Unlimited stock cannot be marked out of stock')
+                    return
+                  }
+                  setForm({ ...form, status: v })
+                }}
+              >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="active">Active</SelectItem>
                   <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="out_of_stock">Out of Stock</SelectItem>
+                  <SelectItem value="out_of_stock" disabled={form.stockUnlimited}>
+                    Out of Stock
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>

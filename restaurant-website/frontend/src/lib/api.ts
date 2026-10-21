@@ -496,6 +496,8 @@ export type MenuProduct = {
   categorySlug?: string;
   isFeatured?: boolean;
   sortOrder?: number;
+  stock?: number | null;
+  status?: string;
   addons?: MenuAddon[];
   variations?: ProductVariation[] | null;
 };
@@ -510,9 +512,24 @@ export type DisplayProduct = {
   tag?: string;
   src: string;
   discountedPrice?: number;
+  stock?: number | null;
+  status?: string;
+  outOfStock?: boolean;
   addons: MenuAddon[];
   variations?: ProductVariation[] | null;
 };
+
+/** Available to order: not inactive, not out_of_stock, stock not zero. */
+export function isMenuItemAvailable(item: {
+  status?: string | null;
+  stock?: number | null;
+}) {
+  const status = String(item?.status || "active").toLowerCase();
+  if (status === "inactive" || status === "out_of_stock") return false;
+  const stock = Number(item?.stock);
+  if (Number.isFinite(stock) && stock === 0) return false;
+  return true;
+}
 
 function apiOrigin() {
   const base = import.meta.env.VITE_API_URL || "/api";
@@ -544,6 +561,7 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
   const rawDiscount = product.discountedPrice != null ? Number(product.discountedPrice) : undefined;
   const hasValidDiscount = rawDiscount !== undefined && rawDiscount > 0 && rawDiscount < price;
   const discountedPrice = hasValidDiscount ? rawDiscount : undefined;
+  const outOfStock = !isMenuItemAvailable(product);
 
   return {
     id: product.id,
@@ -555,6 +573,9 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
     tag: product.tag || (hasValidDiscount ? "OFFER" : undefined),
     src,
     discountedPrice,
+    stock: product.stock ?? null,
+    status: product.status,
+    outOfStock,
     addons: product.addons || [],
     variations: product.variations || null,
   };
@@ -657,6 +678,10 @@ export type PublicBranch = {
   address?: string;
   phone?: string;
   hours?: string;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  isOpen?: boolean;
+  closedMessage?: string | null;
   isPrimary?: boolean;
   status?: string;
 };

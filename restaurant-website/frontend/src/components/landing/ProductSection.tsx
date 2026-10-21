@@ -112,7 +112,7 @@ export function ProductSection({
   const getTotalPrice = () => getUnitPrice() * quantity;
 
   const handleAddToCart = () => {
-    if (!selectedProduct) return;
+    if (!selectedProduct || selectedProduct.outOfStock) return;
 
     const chosen = availableAddons.filter((a) => selectedAddons.includes(a.id));
     const addonNames = chosen.map((a) => a.name);
@@ -192,8 +192,13 @@ export function ProductSection({
                     <img
                       src={selectedProduct.src}
                       alt={selectedProduct.name}
-                      className="h-full w-full object-cover"
+                      className={`h-full w-full object-cover ${selectedProduct.outOfStock ? "opacity-60 grayscale" : ""}`}
                     />
+                  ) : null}
+                  {selectedProduct.outOfStock ? (
+                    <span className="absolute top-3 left-3 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow">
+                      Out of stock
+                    </span>
                   ) : null}
                 </div>
 
@@ -360,32 +365,38 @@ export function ProductSection({
                   </div>
 
                   <div className="border-t border-border pt-4 mt-auto">
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2 bg-surface rounded-full border border-border p-1">
+                    {selectedProduct.outOfStock ? (
+                      <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm font-medium text-red-700 dark:text-red-300">
+                        This item is out of stock and cannot be added to the cart.
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2 bg-surface rounded-full border border-border p-1">
+                          <button
+                            onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                            className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="w-8 text-center font-medium text-sm">{quantity}</span>
+                          <button
+                            onClick={() => setQuantity(quantity + 1)}
+                            className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+
                         <button
-                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                          onClick={handleAddToCart}
+                          className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                         >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="w-8 text-center font-medium text-sm">{quantity}</span>
-                        <button
-                          onClick={() => setQuantity(quantity + 1)}
-                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          <Plus className="h-3 w-3" />
+                          <ShoppingBag className="h-4 w-4" />
+                          Add to Cart — {selectedProduct.currency}
+                          {formatAmount(getTotalPrice())}
                         </button>
                       </div>
-
-                      <button
-                        onClick={handleAddToCart}
-                        className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-                      >
-                        <ShoppingBag className="h-4 w-4" />
-                        Add to Cart — {selectedProduct.currency}
-                        {formatAmount(getTotalPrice())}
-                      </button>
-                    </div>
+                    )}
                   </div>
 
                   <AnimatePresence>
@@ -421,6 +432,7 @@ function ProductCard({
 }) {
   const hasDiscount = p.discountedPrice != null && p.discountedPrice > 0 && p.discountedPrice < p.price;
   const currentPrice = hasDiscount ? p.discountedPrice! : p.price;
+  const unavailable = Boolean(p.outOfStock);
 
   return (
     <motion.article
@@ -428,11 +440,15 @@ function ProductCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.45, delay: i * 0.05 }}
-      whileHover={{ y: -6 }}
-      className="group flex flex-col rounded-3xl bg-card border border-border overflow-hidden hover:border-primary/50 transition-colors shadow-sm h-full"
+      whileHover={unavailable ? undefined : { y: -6 }}
+      className={`group flex h-full flex-col overflow-hidden rounded-3xl border bg-card shadow-sm transition-colors ${
+        unavailable
+          ? "border-border opacity-90"
+          : "border-border hover:border-primary/50"
+      }`}
     >
       <div
-        className="relative aspect-[4/3] grid place-items-center bg-gradient-to-br from-surface to-card overflow-hidden cursor-pointer"
+        className="relative aspect-[4/3] grid cursor-pointer place-items-center overflow-hidden bg-gradient-to-br from-surface to-card"
         onClick={onAddToCart}
       >
         <div className="absolute inset-0 bg-radial-glow opacity-30" />
@@ -440,19 +456,25 @@ function ProductCard({
           <img
             src={p.src}
             alt={p.name}
-            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className={`relative z-10 h-full w-full object-cover transition-transform duration-500 ${
+              unavailable ? "opacity-55 grayscale" : "group-hover:scale-105"
+            }`}
           />
         ) : (
-          <Utensils className="h-12 w-12 text-muted-foreground/40 relative z-10" />
+          <Utensils className="relative z-10 h-12 w-12 text-muted-foreground/40" />
         )}
 
-        {hasDiscount ? (
-          <span className="absolute top-3 left-3 text-[10px] font-bold tracking-wide uppercase px-2.5 py-1 rounded-full bg-primary text-primary-foreground shadow-glow">
+        {unavailable ? (
+          <span className="absolute top-3 left-3 z-20 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white uppercase shadow">
+            Out of stock
+          </span>
+        ) : hasDiscount ? (
+          <span className="absolute top-3 left-3 z-20 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary-foreground uppercase shadow-glow">
             Offer
           </span>
         ) : null}
 
-        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full bg-background/80 backdrop-blur text-xs font-medium">
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs font-medium backdrop-blur">
           <Star className="h-3 w-3 fill-primary text-primary" />
           {p.rating}
         </div>
@@ -460,19 +482,19 @@ function ProductCard({
 
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="min-w-0">
-          <h3 className="font-bold text-base leading-snug line-clamp-2">{p.name}</h3>
-          <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+          <h3 className="line-clamp-2 text-base leading-snug font-bold">{p.name}</h3>
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
             {p.desc || "Prepared fresh with signature ingredients."}
           </p>
         </div>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-1">
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-0.5">
+            <p className="mb-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
               From
             </p>
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-lg font-display font-bold text-foreground">
+              <span className="font-display text-lg font-bold text-foreground">
                 {p.currency}
                 {formatAmount(currentPrice)}
               </span>
@@ -485,14 +507,20 @@ function ProductCard({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onAddToCart}
-            aria-label={`Add ${p.name} to cart`}
-            className="grid place-items-center h-11 w-11 shrink-0 rounded-full bg-gradient-primary text-primary-foreground shadow-glow active:scale-90 hover:scale-110 transition-transform cursor-pointer"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
+          {unavailable ? (
+            <span className="inline-flex h-11 shrink-0 items-center rounded-full border border-red-500/30 bg-red-500/10 px-3 text-[11px] font-semibold tracking-wide text-red-700 uppercase dark:text-red-300">
+              Unavailable
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onAddToCart}
+              aria-label={`Add ${p.name} to cart`}
+              className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full bg-gradient-primary text-primary-foreground shadow-glow transition-transform hover:scale-110 active:scale-90"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          )}
         </div>
       </div>
     </motion.article>

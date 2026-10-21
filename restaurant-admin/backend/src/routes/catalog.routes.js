@@ -25,27 +25,28 @@ router.post(
   catalog.generateCatalogImage
 )
 
-router.get('/categories', requirePermission('products.view'), catalog.listCategories)
+// POS cashiers need read access to the menu without products.view
+router.get('/categories', requirePermission('products.view', 'pos.view'), catalog.listCategories)
 router.post('/categories', requirePermission('products.manage'), catalog.createCategory)
 router.patch('/categories/:id', requirePermission('products.manage'), catalog.updateCategory)
 router.delete('/categories/:id', requirePermission('products.manage'), catalog.removeCategory)
 
-router.get('/brands', requirePermission('products.view'), catalog.listBrands)
+router.get('/brands', requirePermission('products.view', 'pos.view'), catalog.listBrands)
 router.post('/brands', requirePermission('products.manage'), catalog.createBrand)
 router.patch('/brands/:id', requirePermission('products.manage'), catalog.updateBrand)
 router.delete('/brands/:id', requirePermission('products.manage'), catalog.removeBrand)
 
-router.get('/addons', requirePermission('products.view'), catalog.listAddons)
+router.get('/addons', requirePermission('products.view', 'pos.view'), catalog.listAddons)
 router.post('/addons', requirePermission('products.manage'), catalog.createAddon)
 router.patch('/addons/:id', requirePermission('products.manage'), catalog.updateAddon)
 router.delete('/addons/:id', requirePermission('products.manage'), catalog.removeAddon)
 
-router.get('/drinks', requirePermission('products.view'), catalog.listDrinks)
+router.get('/drinks', requirePermission('products.view', 'pos.view'), catalog.listDrinks)
 router.post('/drinks', requirePermission('products.manage'), catalog.createDrink)
 router.patch('/drinks/:id', requirePermission('products.manage'), catalog.updateDrink)
 router.delete('/drinks/:id', requirePermission('products.manage'), catalog.removeDrink)
 
-router.get('/products', requirePermission('products.view'), catalog.listProducts)
+router.get('/products', requirePermission('products.view', 'pos.view'), catalog.listProducts)
 router.post('/products', requirePermission('products.manage'), catalog.createProduct)
 router.patch('/products/:id', requirePermission('products.manage'), catalog.updateProduct)
 router.delete('/products/:id', requirePermission('products.manage'), catalog.removeProduct)

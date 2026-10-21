@@ -31,6 +31,7 @@ const routeLabels = {
   '': 'Dashboard',
   pos: 'POS',
   orders: 'Orders',
+  orders: 'Orders',
   upcoming: 'Incoming Orders',
   sales: 'Sales & Delivered',
   walkin: 'Walk-in / POS',

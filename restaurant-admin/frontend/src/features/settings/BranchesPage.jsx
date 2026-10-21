@@ -29,6 +29,8 @@ const emptyForm = {
   phone: '',
   manager: '',
   hours: '',
+  opensAt: '',
+  closesAt: '',
   status: 'active',
 }
 
@@ -100,6 +102,8 @@ export default function BranchesPage() {
       phone: branch.phone || '',
       manager: branch.manager || '',
       hours: branch.hours || '',
+      opensAt: branch.opensAt || '',
+      closesAt: branch.closesAt || '',
       status: branch.status || 'active',
     })
     setOpen(true)
@@ -119,6 +123,8 @@ export default function BranchesPage() {
       phone: form.phone.trim(),
       manager: form.manager.trim(),
       hours: form.hours.trim(),
+      opensAt: form.opensAt || null,
+      closesAt: form.closesAt || null,
       status: form.status,
     }
     try {
@@ -162,6 +168,14 @@ export default function BranchesPage() {
       render: (r) => <span className="max-w-[220px] truncate block">{r.address || '—'}</span>,
     },
     { header: 'Manager', key: 'manager' },
+    {
+      header: 'Shift',
+      render: (r) => (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {r.opensAt && r.closesAt ? `${r.opensAt} – ${r.closesAt}` : r.hours || 'Always open'}
+        </span>
+      ),
+    },
     {
       header: 'Type',
       render: (r) => (
@@ -264,8 +278,34 @@ export default function BranchesPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
-              <Label>Hours</Label>
-              <Input value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} />
+              <Label>Opens at</Label>
+              <Input
+                type="time"
+                value={form.opensAt}
+                onChange={(e) => setForm({ ...form, opensAt: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Closes at</Label>
+              <Input
+                type="time"
+                value={form.closesAt}
+                onChange={(e) => setForm({ ...form, closesAt: e.target.value })}
+              />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Website checkout is blocked after close (Pakistan time). Overnight shifts work
+            (e.g. open 11:00, close 02:00). Leave empty to always accept website orders.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label>Hours label (optional)</Label>
+              <Input
+                value={form.hours}
+                onChange={(e) => setForm({ ...form, hours: e.target.value })}
+                placeholder="Auto from open/close if blank"
+              />
             </div>
             <div className="grid gap-2">
               <Label>Status</Label>

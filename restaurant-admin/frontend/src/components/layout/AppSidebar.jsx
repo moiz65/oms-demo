@@ -42,16 +42,7 @@ import {
 const navItems = [
   { title: 'Dashboard', icon: LayoutDashboard, href: '/' },
   { title: 'POS', icon: Monitor, href: '/pos' },
-  {
-    title: 'Orders',
-    icon: ShoppingCart,
-    children: [
-      { title: 'Incoming Orders', href: '/orders/upcoming' },
-      { title: 'Sales & Delivered', href: '/orders/sales' },
-      { title: 'Walk-in / POS', href: '/orders/walkin' },
-      { title: 'Rejected Orders', href: '/orders/rejected' },
-    ],
-  },
+  { title: 'Orders', icon: ShoppingCart, href: '/orders' },
   { title: 'Customers', icon: Users, href: '/customers' },
   {
     title: 'Expenses',
@@ -121,21 +112,20 @@ function NavItem({ item, pendingCount = 0 }) {
   const location = useLocation()
   const isOrders = item.title === 'Orders'
   const isActive = item.href
-    ? location.pathname === item.href
+    ? item.href === '/orders'
+      ? location.pathname === '/orders' || location.pathname.startsWith('/orders/')
+      : location.pathname === item.href
     : item.children?.some((c) => location.pathname === c.href)
 
   if (item.children) {
     return (
-      <Collapsible defaultOpen={isActive || (isOrders && pendingCount > 0)} className="group/collapsible">
+      <Collapsible defaultOpen={isActive} className="group/collapsible">
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
             <SidebarMenuButton tooltip={item.title}>
               <item.icon />
               <span>{item.title}</span>
-              <span className="ml-auto flex items-center gap-2">
-                {isOrders ? <PendingBadge count={pendingCount} /> : null}
-                <ChevronRight className="size-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-90" />
-              </span>
+              <ChevronRight className="ml-auto size-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-90" />
             </SidebarMenuButton>
           </CollapsibleTrigger>
           <CollapsibleContent>
@@ -143,12 +133,7 @@ function NavItem({ item, pendingCount = 0 }) {
               {item.children.map((child) => (
                 <SidebarMenuSubItem key={child.href}>
                   <SidebarMenuSubButton asChild isActive={location.pathname === child.href}>
-                    <Link to={child.href} className="flex w-full items-center justify-between gap-2">
-                      <span>{child.title}</span>
-                      {child.href === '/orders/upcoming' ? (
-                        <PendingBadge count={pendingCount} />
-                      ) : null}
-                    </Link>
+                    <Link to={child.href}>{child.title}</Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
               ))}
@@ -162,9 +147,10 @@ function NavItem({ item, pendingCount = 0 }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-        <Link to={item.href}>
+        <Link to={item.href} className="flex w-full items-center gap-2">
           <item.icon />
           <span>{item.title}</span>
+          {isOrders ? <PendingBadge count={pendingCount} /> : null}
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>

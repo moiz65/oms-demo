@@ -7,6 +7,7 @@ import { loginSuccess } from '@/store/slices/authSlice'
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { loginCredentials } from '@/mock/auth'
 import { loginRequest } from '@/lib/api'
+import { getDefaultPath, hasPermission, ROUTE_PERMISSIONS } from '@/lib/permissions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -35,7 +36,16 @@ export default function LoginPage() {
         dispatch(setSelectedBranchId(user.branchIds[0]))
       }
       toast.success(`Welcome back, ${user.name}!`)
-      navigate(from, { replace: true })
+      const required =
+        ROUTE_PERMISSIONS[from] ||
+        Object.entries(ROUTE_PERMISSIONS)
+          .filter(([route]) => route !== '/' && from.startsWith(`${route}/`))
+          .sort((a, b) => b[0].length - a[0].length)[0]?.[1]
+      const dest =
+        from && from !== '/login' && (!required || hasPermission(user.permissions, required))
+          ? from
+          : getDefaultPath(user.permissions)
+      navigate(dest, { replace: true })
     } catch {
       toast.error('Invalid email or password')
     } finally {

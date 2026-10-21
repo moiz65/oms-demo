@@ -214,14 +214,15 @@ export async function createDrink(body) {
     stockRaw === '' || stockRaw === null || stockRaw === undefined
       ? -1
       : Number(stockRaw)
+  const normalizedStock = Number.isFinite(stock) ? (stock < 0 ? -1 : Math.floor(stock)) : -1
   return catalog.insertDrink({
     id: body.id || newId('drink'),
     name: requireString(body.name, 'name'),
     description: body.description ?? '',
     price: Number(body.price ?? 0),
-    stock: Number.isFinite(stock) ? stock : -1,
+    stock: normalizedStock,
     image: body.image ?? '',
-    status: ['inactive', 'out_of_stock'].includes(body.status) ? body.status : 'active',
+    status: resolveSellableStatus(normalizedStock, body.status || 'active'),
     sortOrder: Number(body.sortOrder ?? 0),
     branchId: resolveBranchId(body),
   })
@@ -236,13 +237,14 @@ export async function updateDrink(id, body) {
         ? -1
         : Number(body.stock)
       : existing.stock
+  const normalizedStock = Number.isFinite(stock) ? (stock < 0 ? -1 : Math.floor(stock)) : -1
   return catalog.updateDrinkRecord(id, {
     name: requireString(body.name ?? existing.name, 'name'),
     description: body.description !== undefined ? body.description : existing.description,
     price: Number(body.price ?? existing.price),
-    stock: Number.isFinite(stock) ? stock : -1,
+    stock: normalizedStock,
     image: body.image !== undefined ? body.image : existing.image,
-    status: body.status ?? existing.status,
+    status: resolveSellableStatus(normalizedStock, body.status ?? existing.status),
     sortOrder: Number(body.sortOrder ?? existing.sortOrder),
     branchId: resolveBranchId(body, existing),
   })
@@ -276,6 +278,19 @@ function normalizeStock(value, fallback = 0) {
   return n < 0 ? -1 : Math.floor(n)
 }
 
+/**
+ * Keep status consistent with stock:
+ * - stock 0 → out_of_stock
+ * - unlimited (-1) or stock > 0 → cannot remain out_of_stock
+ * - inactive stays inactive
+ */
+function resolveSellableStatus(stock, status) {
+  if (status === 'inactive') return 'inactive'
+  if (Number(stock) === 0) return 'out_of_stock'
+  if (status === 'out_of_stock') return 'active'
+  return status === 'active' || status === 'out_of_stock' ? 'active' : status || 'active'
+}
+
 function normalizeVariations(value, existing = undefined) {
   if (value === undefined) return existing === undefined ? null : existing
   if (value == null || value === '') return null
@@ -306,9 +321,7 @@ export async function createProduct(body) {
   const name = requireString(body.name, 'name')
   const price = Number(body.price ?? 0)
   const stock = normalizeStock(body.stock, 0)
-  let status = body.status || 'active'
-  // Only force out_of_stock when tracking stock and count is zero (not unlimited -1)
-  if (stock === 0 && status === 'active') status = 'out_of_stock'
+  const status = resolveSellableStatus(stock, body.status || 'active')
   const discountedPrice =
     body.discountedPrice == null || body.discountedPrice === ''
       ? null
@@ -346,8 +359,7 @@ export async function updateProduct(id, body) {
   const existing = await catalog.findProductById(id)
   if (!existing) throw new ApiError(404, 'Product not found')
   const stock = body.stock !== undefined ? normalizeStock(body.stock, existing.stock) : existing.stock
-  let status = body.status ?? existing.status
-  if (stock === 0 && status === 'active') status = 'out_of_stock'
+  const status = resolveSellableStatus(stock, body.status ?? existing.status)
   const discountedPrice =
     body.discountedPrice !== undefined
       ? body.discountedPrice == null || body.discountedPrice === ''
@@ -1149,13 +1161,39 @@ function assertCanCreateBranch(actor) {
 }
 
 export async function getPublicBranches() {
-  return catalog.findActiveBranches()
+  const { withOpenState, formatHoursRange } = await import('../utils/branchHours.js')
+  return (await catalog.findActiveBranches()).map((branch) => {
+    const enriched = withOpenState(branch)
+    const autoHours = formatHoursRange(enriched.opensAt, enriched.closesAt)
+    return {
+      ...enriched,
+      hours: autoHours || enriched.hours || '',
+    }
+  })
+}
+
+function normalizeShiftTime(value) {
+  if (value == null || value === '') return null
+  const raw = String(value).trim()
+  if (!/^\d{1,2}:\d{2}$/.test(raw)) {
+    throw new ApiError(400, 'Open/close time must be HH:mm (e.g. 11:00 or 02:00)')
+  }
+  const [h, m] = raw.split(':').map(Number)
+  if (h > 23 || m > 59) throw new ApiError(400, 'Invalid open/close time')
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
 export async function createBranch(body, actor = null) {
   assertCanCreateBranch(actor)
   const name = requireString(body.name, 'name')
   const code = (body.code || name.slice(0, 3)).trim().toUpperCase()
+  const opensAt = normalizeShiftTime(body.opensAt)
+  const closesAt = normalizeShiftTime(body.closesAt)
+  const { formatHoursRange } = await import('../utils/branchHours.js')
+  const hours =
+    (body.hours && String(body.hours).trim()) ||
+    formatHoursRange(opensAt, closesAt) ||
+    ''
   return catalog.insertBranch({
     id: body.id || newId('br'),
     name,
@@ -1164,7 +1202,9 @@ export async function createBranch(body, actor = null) {
     address: body.address ?? '',
     phone: body.phone ?? '',
     manager: body.manager ?? '',
-    hours: body.hours ?? '',
+    hours,
+    opensAt,
+    closesAt,
     status: body.status === 'inactive' ? 'inactive' : 'active',
     isPrimary: body.isPrimary ? 1 : 0,
   })
@@ -1174,6 +1214,15 @@ export async function updateBranch(id, body, actor = null) {
   const existing = await catalog.findBranchById(id)
   if (!existing) throw new ApiError(404, 'Branch not found')
   assertBranchAccess(actor, id, { write: true })
+  const opensAt =
+    body.opensAt !== undefined ? normalizeShiftTime(body.opensAt) : existing.opensAt
+  const closesAt =
+    body.closesAt !== undefined ? normalizeShiftTime(body.closesAt) : existing.closesAt
+  const { formatHoursRange } = await import('../utils/branchHours.js')
+  const hours =
+    body.hours !== undefined
+      ? String(body.hours || '').trim() || formatHoursRange(opensAt, closesAt) || ''
+      : formatHoursRange(opensAt, closesAt) || existing.hours || ''
   return catalog.updateBranchRecord(id, {
     name: requireString(body.name ?? existing.name, 'name'),
     code: (body.code ?? existing.code).trim().toUpperCase(),
@@ -1181,7 +1230,9 @@ export async function updateBranch(id, body, actor = null) {
     address: body.address ?? existing.address,
     phone: body.phone ?? existing.phone,
     manager: body.manager ?? existing.manager,
-    hours: body.hours ?? existing.hours,
+    hours,
+    opensAt,
+    closesAt,
     status: body.status ?? existing.status,
     isPrimary:
       body.isPrimary !== undefined ? (body.isPrimary ? 1 : 0) : existing.isPrimary ? 1 : 0,

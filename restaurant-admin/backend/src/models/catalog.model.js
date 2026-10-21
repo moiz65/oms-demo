@@ -341,6 +341,8 @@ export function mapBranch(row) {
     phone: row.phone ?? '',
     manager: row.manager ?? '',
     hours: row.hours ?? '',
+    opensAt: row.opens_at ?? null,
+    closesAt: row.closes_at ?? null,
     status: row.status ?? 'active',
     isPrimary: Boolean(row.is_primary),
   }
@@ -646,7 +648,7 @@ export async function findAllDrinks({ branchId } = {}) {
 
 export async function findActiveDrinksForMenu({ branchId } = {}) {
   const params = {}
-  let sql = `SELECT * FROM drinks WHERE status = 'active'`
+  let sql = `SELECT * FROM drinks WHERE status IN ('active', 'out_of_stock')`
   if (branchId) {
     const clause = catalogBranchClause('branch_id', branchId)
     sql += clause.sql
@@ -704,7 +706,8 @@ export async function findAllProducts({ branchId } = {}) {
 
 export async function findActiveProductsForMenu({ branchId } = {}) {
   const params = {}
-  let sql = `${PRODUCT_SELECT} WHERE p.status = 'active'`
+  // Include out_of_stock so the website can show them tagged (not addable).
+  let sql = `${PRODUCT_SELECT} WHERE p.status IN ('active', 'out_of_stock')`
   if (branchId) {
     const clause = catalogBranchClause('p.branch_id', branchId)
     sql += clause.sql
@@ -1271,11 +1274,15 @@ export async function findBranchById(id) {
 export async function insertBranch(data) {
   await pool.query(
     `INSERT INTO branches (
-       id, name, code, city, address, phone, manager, hours, status, is_primary
+       id, name, code, city, address, phone, manager, hours, opens_at, closes_at, status, is_primary
      ) VALUES (
-       :id, :name, :code, :city, :address, :phone, :manager, :hours, :status, :isPrimary
+       :id, :name, :code, :city, :address, :phone, :manager, :hours, :opensAt, :closesAt, :status, :isPrimary
      )`,
-    data
+    {
+      ...data,
+      opensAt: data.opensAt || null,
+      closesAt: data.closesAt || null,
+    },
   )
   return findBranchById(data.id)
 }
@@ -1285,9 +1292,15 @@ export async function updateBranchRecord(id, data) {
     `UPDATE branches
      SET name = :name, code = :code, city = :city, address = :address,
          phone = :phone, manager = :manager, hours = :hours,
+         opens_at = :opensAt, closes_at = :closesAt,
          status = :status, is_primary = :isPrimary
      WHERE id = :id`,
-    { id, ...data }
+    {
+      id,
+      ...data,
+      opensAt: data.opensAt || null,
+      closesAt: data.closesAt || null,
+    },
   )
   return findBranchById(id)
 }

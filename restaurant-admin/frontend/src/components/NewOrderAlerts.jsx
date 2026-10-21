@@ -44,7 +44,7 @@ export function NewOrderAlerts() {
           size="sm"
           variant="secondary"
           className="shrink-0 bg-amber-950 text-amber-50 hover:bg-amber-900"
-          onClick={() => navigate('/orders/upcoming')}
+          onClick={() => navigate('/orders?tab=pending')}
         >
           Open incoming orders
         </Button>

@@ -6,7 +6,7 @@ import {
   Clock, Store, Phone, User, Mail, Home, 
   Map, FileText, Users, Building, Image as ImageIcon
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import logo from "@/assets/main_logo.png";
 import {
@@ -258,50 +258,98 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     };
   }, [items, appliedCoupon, deliveryType, shippingMethodId, deliveryAreaId]);
 
-  // Persist essential checkout details for abandoned-cart recovery
-  useEffect(() => {
+  const selectedBranch = branches.find((b) => b.id === branchId);
+  const orderingBranch = useMemo(() => {
+    if (selectedBranch) return selectedBranch;
+    return branches.find((b) => b.isPrimary) || branches[0] || null;
+  }, [selectedBranch, branches]);
+  const restaurantClosed = Boolean(orderingBranch && orderingBranch.isOpen === false);
+  const closedNotice =
+    orderingBranch?.closedMessage ||
+    "Restaurant is closed right now. Your details are saved — we will contact you when we open again.";
+
+  const [closedLeadSaved, setClosedLeadSaved] = useState(false);
+  const [savingClosedLead, setSavingClosedLead] = useState(false);
+
+  const buildAbandonedPayload = (extraDetails: Record<string, unknown> = {}) => {
     const name = fullName.trim();
     const email = emailAddress.trim();
     const phone = mobileNumber.trim();
-    if (!items.length) return;
-    if (!name && !email && !phone) return;
+    if (!items.length) return null;
+    if (!name && !email && !phone) return null;
 
-    const timer = window.setTimeout(() => {
-      const cartItems = items.map((item) => ({
-        productId: item.productId || item.id,
-        name: item.name,
-        qty: item.quantity,
-        price: item.price,
-      }));
-      const value = cartItems.reduce((s, i) => s + i.qty * i.price, 0);
-      upsertAbandonedCart({
-        sessionKey: getCheckoutSessionKey(),
-        customerName: name ? `${title} ${name}`.trim() : undefined,
-        email,
-        phone,
-        address: deliveryAddress.trim(),
-        landmark: nearestLandmark.trim(),
-        deliveryType,
-        branchId:
-          branchId ||
-          branches.find((b) => b.isPrimary)?.id ||
-          branches[0]?.id,
-        items: cartItems,
-        value,
-        details: {
-          title,
-          alternateMobile: alternateMobile.trim() || null,
-          deliveryInstructions: deliveryInstructions.trim() || null,
-          branch: branches.find((b) => b.id === branchId)?.name || null,
-          paymentMethod: paymentMethod || null,
-          couponCode: appliedCoupon || null,
-        },
-      }).catch(() => {
-        /* best-effort */
+    const cartItems = items.map((item) => ({
+      productId: item.productId || item.id,
+      name: item.name,
+      qty: item.quantity,
+      price: item.price,
+    }));
+    const value = cartItems.reduce((s, i) => s + i.qty * i.price, 0);
+    const resolvedBranchId =
+      branchId || orderingBranch?.id || branches.find((b) => b.isPrimary)?.id || branches[0]?.id;
+
+    return {
+      sessionKey: getCheckoutSessionKey(),
+      customerName: name ? `${title} ${name}`.trim() : undefined,
+      email,
+      phone,
+      address: deliveryAddress.trim(),
+      landmark: nearestLandmark.trim(),
+      deliveryType,
+      branchId: resolvedBranchId,
+      items: cartItems,
+      value,
+      details: {
+        title,
+        alternateMobile: alternateMobile.trim() || null,
+        deliveryInstructions: deliveryInstructions.trim() || null,
+        branch:
+          branches.find((b) => b.id === resolvedBranchId)?.name ||
+          orderingBranch?.name ||
+          null,
+        paymentMethod: paymentMethod || null,
+        couponCode: appliedCoupon || null,
+        ...extraDetails,
+      },
+    };
+  };
+
+  const persistAbandonedLead = async (extraDetails: Record<string, unknown> = {}) => {
+    const payload = buildAbandonedPayload(extraDetails);
+    if (!payload) return null;
+    try {
+      return await upsertAbandonedCart(payload);
+    } catch {
+      return null;
+    }
+  };
+
+  const saveClosedShiftLead = async () => {
+    setSavingClosedLead(true);
+    try {
+      const saved = await persistAbandonedLead({
+        reason: "restaurant_closed",
+        shiftClosed: true,
+        closedMessage: closedNotice,
+        hours: orderingBranch?.hours || null,
+        opensAt: orderingBranch?.opensAt || null,
+        closesAt: orderingBranch?.closesAt || null,
+        savedAt: new Date().toISOString(),
       });
-    }, 800);
+      setClosedLeadSaved(Boolean(saved));
+      return Boolean(saved);
+    } finally {
+      setSavingClosedLead(false);
+    }
+  };
 
+  // Persist essential checkout details for abandoned-cart recovery
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      persistAbandonedLead().catch(() => {});
+    }, 800);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     items,
     title,
@@ -316,6 +364,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     deliveryInstructions,
     paymentMethod,
     appliedCoupon,
+    branches,
   ]);
 
   const selectPayment = (gw: PublicPaymentGateway) => {
@@ -331,7 +380,6 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     quotedTotal != null
       ? quotedTotal
       : Math.max(0, subtotal - offerDiscount - couponDiscount) + deliveryFee + tax;
-  const selectedBranch = branches.find((b) => b.id === branchId);
 
   const applyCoupon = async () => {
     const code = couponCode.trim().toUpperCase();
@@ -369,7 +417,18 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     setCouponMsg("");
   };
 
+  const goToReview = async () => {
+    if (restaurantClosed) {
+      await saveClosedShiftLead();
+    }
+    setStep(3);
+  };
+
   const handleConfirm = async () => {
+    if (restaurantClosed) {
+      await saveClosedShiftLead();
+      return;
+    }
     await onConfirm({
       title,
       fullName,
@@ -380,8 +439,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
       emailAddress,
       deliveryInstructions,
       deliveryType,
-      branch: selectedBranch?.name,
-      branchId: branchId || undefined,
+      branch: selectedBranch?.name || orderingBranch?.name,
+      branchId: branchId || orderingBranch?.id || undefined,
       shippingMethodId: deliveryType === "delivery" ? shippingMethodId : undefined,
       deliveryAreaId: deliveryType === "delivery" ? deliveryAreaId || undefined : undefined,
       deliveryAreaName: deliveryType === "delivery" ? deliveryAreaName || undefined : undefined,
@@ -711,11 +770,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     Back
                   </button>
                   <button
-                    onClick={() => setStep(3)}
-                    disabled={!paymentMethodId || paymentGateways.length === 0}
+                    onClick={goToReview}
+                    disabled={!paymentMethodId || paymentGateways.length === 0 || savingClosedLead}
                     className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
-                    Review Order
+                    {savingClosedLead ? "Saving…" : "Review Order"}
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -831,22 +890,59 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
                 </div>
 
+                {restaurantClosed ? (
+                  <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-4 text-sm text-amber-950 dark:text-amber-100">
+                    <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-semibold">Restaurant is closed</p>
+                      <p className="text-amber-900/80 dark:text-amber-100/80">{closedNotice}</p>
+                      {orderingBranch?.hours ? (
+                        <p className="text-xs text-amber-900/70 dark:text-amber-100/70">
+                          Hours: {orderingBranch.hours}
+                        </p>
+                      ) : null}
+                      <p className="pt-1 text-xs text-amber-900/80 dark:text-amber-100/80">
+                        {closedLeadSaved || savingClosedLead
+                          ? savingClosedLead
+                            ? "Saving your details for follow-up…"
+                            : "Your name, contact, and cart are saved in Abandoned Carts so we can contact you when we open."
+                          : "Tap below to save your details for next-day follow-up."}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="flex gap-3 mt-6">
                   <button
                     onClick={() => setStep(2)}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || savingClosedLead}
                     className="flex-1 inline-flex items-center justify-center h-12 px-6 rounded-full border border-border bg-surface hover:bg-card transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Back
                   </button>
-                  <button
-                    onClick={handleConfirm}
-                    disabled={isSubmitting}
-                    className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  >
-                    <CheckCircle className="h-4 w-4" />
-                    {isSubmitting ? "Placing Order..." : "Confirm Order"}
-                  </button>
+                  {restaurantClosed ? (
+                    <button
+                      onClick={saveClosedShiftLead}
+                      disabled={savingClosedLead || closedLeadSaved}
+                      className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-amber-600 text-white font-medium shadow-sm hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                      {closedLeadSaved
+                        ? "Details saved"
+                        : savingClosedLead
+                          ? "Saving…"
+                          : "Save my details"}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleConfirm}
+                      disabled={isSubmitting}
+                      className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                    >
+                      <CheckCircle className="h-4 w-4" />
+                      {isSubmitting ? "Placing Order..." : "Confirm Order"}
+                    </button>
+                  )}
                 </div>
                 {submitError && (
                   <p className="mt-3 text-sm text-destructive text-center">{submitError}</p>

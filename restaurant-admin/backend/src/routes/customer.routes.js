@@ -5,10 +5,10 @@ import { requirePermission } from '../middleware/requirePermission.js'
 
 const router = Router()
 
-router.get('/', authorizeRequest, requirePermission('customers.view'), customerController.list)
-router.get('/:id', authorizeRequest, requirePermission('customers.view'), customerController.getById)
-router.post('/', authorizeRequest, requirePermission('customers.manage'), customerController.create)
-router.patch('/:id', authorizeRequest, requirePermission('customers.manage'), customerController.update)
+router.get('/', authorizeRequest, requirePermission('customers.view', 'pos.view'), customerController.list)
+router.get('/:id', authorizeRequest, requirePermission('customers.view', 'pos.view'), customerController.getById)
+router.post('/', authorizeRequest, requirePermission('customers.manage', 'pos.manage'), customerController.create)
+router.patch('/:id', authorizeRequest, requirePermission('customers.manage', 'pos.manage'), customerController.update)
 router.delete('/:id', authorizeRequest, requirePermission('customers.manage'), customerController.remove)
 
 export default router
