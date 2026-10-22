@@ -18,6 +18,13 @@ cp .env.example .env
 | `VITE_API_ORIGIN` | Origin for media `/uploads` when `VITE_API_URL` is relative |
 | `VITE_API_KEY` | Must match `API_KEY` in `restaurant-admin/.env` |
 
+When `VITE_API_URL` is relative (for example `/api`) and `VITE_API_ORIGIN` is an
+absolute URL, the website sends API requests to that origin plus the API path.
+This lets production use the backend origin while retaining `/api` as the path.
+For Vercel, define these `VITE_*` variables for the website project and the
+Production environment; Vite embeds them during the build, so redeploy after
+changing them.
+
 ## Local development
 
 ```bash

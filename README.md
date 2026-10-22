@@ -6,7 +6,7 @@ Two portals, each with **frontend**, **backend**, one **`.env`**, and a **HOSTIN
 restaurant-admin/       Admin portal (SPA + Express API + MySQL)
   frontend/
   backend/
-  .env                  ← single env for this portal
+  .env                  ← single env for this portal 
   HOSTING.md
 
 restaurant-website/     Customer ordering site (UI + SSR)
@@ -42,3 +42,5 @@ cp restaurant-website/.env.example restaurant-website/.env
 - API: http://localhost:5000  
 
 See each portal’s **HOSTING.md** for deploy steps.
+
+

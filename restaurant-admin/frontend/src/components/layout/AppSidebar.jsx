@@ -71,6 +71,7 @@ const navItems = [
     children: [
       { title: 'Branch reports', href: '/reports' },
       { title: 'Combined report', href: '/reports/combined' },
+      { title: 'Shift closing', href: '/reports/shift-closing' },
     ],
   },
   {

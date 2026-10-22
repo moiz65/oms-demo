@@ -5,7 +5,7 @@ import { SectionHeader } from "./HotDeals";
 const categories = [
   { name: "Food", count: "120+ items", icon: Pizza, hue: "from-primary to-primary-glow" },
   { name: "Drinks", count: "48 items", icon: Coffee, hue: "from-primary-glow to-primary" },
-  { name: "Desserts", count: "32 items", icon: IceCream, hue: "from-primary to-primary-glow" },
+  { name: "Deserts", count: "32 items", icon: IceCream, hue: "from-primary to-primary-glow" },
   { name: "Deals", count: "12 active", icon: Tag, hue: "from-primary-glow to-primary" },
 ];
 

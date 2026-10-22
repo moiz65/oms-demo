@@ -18,6 +18,7 @@ const statusConfig = {
   recovered: { label: 'Recovered', tone: 'success' },
   abandoned: { label: 'Abandoned', tone: 'warning' },
   admin: { label: 'Admin', tone: 'info' },
+  pos: { label: 'POS', tone: 'orange' },
   website: { label: 'Website', tone: 'purple' },
   manager: { label: 'Manager', tone: 'info' },
   staff: { label: 'Staff', tone: 'neutral' },

@@ -19,6 +19,7 @@ export const ROUTE_PERMISSIONS = {
   '/abandoned-carts': 'abandoned_carts.view',
   '/reports': 'reports.view',
   '/reports/combined': 'reports.view',
+  '/reports/shift-closing': 'reports.view',
   '/marketing/deals': 'marketing.view',
   '/marketing/coupons': 'marketing.view',
   '/marketing/discounts': 'marketing.view',
@@ -58,6 +59,7 @@ export const NAV_CHILD_PERMISSIONS = {
   'Order Reviews': 'products.view',
   'Branch reports': 'reports.view',
   'Combined report': 'reports.view',
+  'Shift closing': 'reports.view',
   Deals: 'marketing.view',
   Coupons: 'marketing.view',
   Discounts: 'marketing.view',
@@ -131,6 +133,7 @@ export function groupPermissionsByModule(permissions) {
 export const MODULE_LABELS = {
   dashboard: 'Dashboard',
   orders: 'Orders',
+  sales: 'Sales (delivered)',
   pos: 'POS',
   customers: 'Customers',
   expenses: 'Expenses',
@@ -148,6 +151,7 @@ export const MODULE_LABELS = {
 export const MODULE_TAB_ORDER = [
   'dashboard',
   'orders',
+  'sales',
   'pos',
   'customers',
   'expenses',
@@ -169,6 +173,10 @@ export const PERMISSION_ACTION_META = {
   manage: {
     title: 'Can make changes',
     description: 'Create, edit, and delete items in this section',
+  },
+  delete: {
+    title: 'Can delete delivered sales',
+    description: 'Permanently remove delivered orders from the sales list',
   },
 }
 

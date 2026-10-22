@@ -1,5 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
-const API_KEY = import.meta.env.VITE_API_KEY || "https://orange-raccoon-906628.hostingersite.com";
+const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
   productId?: string;
@@ -540,7 +540,7 @@ function apiOrigin() {
   if (configuredOrigin?.startsWith("http")) {
     return configuredOrigin.replace(/\/$/, "");
   }
-  return "";
+  return "https://orange-raccoon-906628.hostingersite.com";
 }
 
 export function resolveMediaUrl(path?: string | null) {

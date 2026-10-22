@@ -95,13 +95,14 @@ export function Navbar() {
         transition={{ duration: 0.4, ease: "easeOut" }}
         className="fixed top-0 inset-x-0 z-50 backdrop-blur-xl bg-background/90 border-b border-border/60"
       >
-        <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
-          <div className="h-16 flex items-center justify-between gap-3 relative">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 lg:pt-8 pb-3 sm:pb-6 lg:pb-8">
+          <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3 relative">
+            {/* Left: phone + branch */}
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
               {phone ? (
                 <a
                   href={`tel:${phone.replace(/\s+/g, "")}`}
-                  className="hidden sm:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 shrink-0"
+                  className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 shrink-0"
                 >
                   <Phone className="h-3.5 w-3.5" />
                   {phone}
@@ -110,7 +111,7 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={openBranchPicker}
-                className="inline-flex items-center gap-1.5 h-8 max-w-[11rem] sm:max-w-[14rem] px-3 rounded-full bg-surface text-foreground text-xs border border-border hover:border-primary/40 hover:bg-primary/5 transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 h-8 max-w-[8.5rem] xs:max-w-[10rem] sm:max-w-[14rem] px-2.5 sm:px-3 rounded-full bg-surface text-foreground text-[11px] sm:text-xs border border-border hover:border-primary/40 hover:bg-primary/5 transition-colors cursor-pointer shrink-0"
                 title="Change branch"
               >
                 <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -119,15 +120,22 @@ export function Navbar() {
               </button>
             </div>
 
-            <div className="absolute left-1/2 -translate-x-1/2 shrink-0">
-              <Link to="/" className="flex items-center justify-center">
-                <div className="h-14 w-14 sm:h-[80px] sm:w-[80px] rounded-full bg-black flex items-center justify-center shadow-[0_0_18px_0_#ff0000a0] overflow-hidden">
-                  <img src={logo} alt="Studio 7teas" className="h-11 w-11 sm:h-[150px] sm:w-[150px] object-contain" />
+            {/* Center: logo */}
+            <div className="absolute left-1/2 -translate-x-1/2 shrink-0 pointer-events-none">
+              <Link to="/" className="flex items-center justify-center pointer-events-auto">
+                <div className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[80px] lg:w-[80px] rounded-full bg-black flex items-center justify-center overflow-hidden">
+                  <img
+                    src={logo}
+                    alt="Studio 7teas"
+                    className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[95px] lg:w-[150px] object-cover"
+                  />
                 </div>
               </Link>
             </div>
 
-            <div className="flex items-center gap-2 ml-auto flex-1 justify-end">
+            {/* Right: track + cart + menu */}
+            <div className="flex items-center gap-1.5 sm:gap-2 ml-auto flex-1 justify-end">
+              {/* Track order — desktop only */}
               <div className="hidden lg:flex items-center gap-2 mr-1">
                 <input
                   type="text"
@@ -146,46 +154,40 @@ export function Navbar() {
                 </button>
               </div>
 
+              {/* Cart */}
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative inline-flex items-center gap-2 h-9 px-3 sm:px-4 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+                className="relative inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-4 rounded-full bg-gradient-primary text-primary-foreground text-xs sm:text-sm font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+                aria-label="Open cart"
               >
                 <ShoppingCart className="h-4 w-4" />
                 <span className="hidden sm:inline">Cart</span>
                 {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                    {totalItems}
+                  <span className="absolute -top-1 -right-1 h-4 w-4 sm:h-5 sm:w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    {totalItems > 99 ? "99+" : totalItems}
                   </span>
                 )}
               </button>
 
-              <button
+              {/* Menu toggle */}
+              {/* <button
                 onClick={() => setOpen((v) => !v)}
-                className="md:hidden grid place-items-center h-9 w-9 rounded-full border border-border bg-surface cursor-pointer"
+                className="lg:hidden grid place-items-center h-9 w-9 rounded-full border border-border bg-surface cursor-pointer"
                 aria-label="Toggle menu"
+                aria-expanded={open}
               >
                 {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-              </button>
+              </button> */}
             </div>
           </div>
-
-          <nav
-            aria-label="Page sections"
-            className="hidden md:flex items-center justify-center gap-1 pt-5 pb-3 -mt-1 border-t border-border/50 pt-2"
-          >
-            {links.map((l) => (
-              <a key={l.href} href={l.href} className={navLinkClass(l.href)}>
-                {l.label}
-              </a>
-            ))}
-          </nav>
         </div>
 
+        {/* Mobile drawer */}
         {open && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="md:hidden border-t border-border bg-background/95 backdrop-blur-xl"
+            className="lg:hidden border-t border-border bg-background/95 backdrop-blur-xl max-h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain"
           >
             <nav className="flex flex-col p-4 gap-1">
               <button
@@ -193,9 +195,10 @@ export function Navbar() {
                 onClick={openBranchPicker}
                 className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left bg-primary/5 text-primary font-medium cursor-pointer"
               >
-                <MapPin className="h-4 w-4" />
-                Change branch · {branchLabel}
+                <MapPin className="h-4 w-4 shrink-0" />
+                <span className="truncate">Change branch · {branchLabel}</span>
               </button>
+
               {links.map((l) => (
                 <a
                   key={l.href}
@@ -210,6 +213,7 @@ export function Navbar() {
                   {l.label}
                 </a>
               ))}
+
               <div className="px-3 py-2 flex gap-2">
                 <input
                   type="text"
@@ -217,15 +221,25 @@ export function Navbar() {
                   value={trackOrderId}
                   onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
                   onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
-                  className="flex-1 h-10 rounded-lg border border-border bg-surface px-3 text-sm"
+                  className="flex-1 min-w-0 h-10 rounded-lg border border-border bg-surface px-3 text-sm"
                 />
                 <button
                   onClick={handleTrackOrder}
-                  className="h-10 px-4 rounded-lg bg-primary/10 text-primary text-sm font-medium cursor-pointer"
+                  className="h-10 px-4 rounded-lg bg-primary/10 text-primary text-sm font-medium cursor-pointer shrink-0"
                 >
                   Track
                 </button>
               </div>
+
+              {phone ? (
+                <a
+                  href={`tel:${phone.replace(/\s+/g, "")}`}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-card hover:text-foreground transition-colors"
+                >
+                  <Phone className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{phone}</span>
+                </a>
+              ) : null}
             </nav>
           </motion.div>
         )}

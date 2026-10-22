@@ -55,7 +55,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   return (
     <div
       className={`w-full bg-gradient-primary shadow-md border-y border-primary/40 ${
-        sticky ? "sticky top-[74px] sm:top-[80px] md:top-[128px] lg:top-[136px] z-40" : ""
+        sticky ? "sticky top-[74px] sm:top-[80px] md:top-[128px] lg:top-[129px] z-40" : ""
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative py-2.5 flex items-center">

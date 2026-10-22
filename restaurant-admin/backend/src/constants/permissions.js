@@ -3,6 +3,14 @@ export const PERMISSION_DEFS = [
   { key: 'dashboard.view', module: 'dashboard', action: 'view', label: 'View dashboard', sortOrder: 10 },
   { key: 'orders.view', module: 'orders', action: 'view', label: 'View orders', sortOrder: 20 },
   { key: 'orders.manage', module: 'orders', action: 'manage', label: 'Manage orders', sortOrder: 21 },
+  // Separate module so orders.manage does NOT imply this (admin-only by default).
+  {
+    key: 'sales.delete',
+    module: 'sales',
+    action: 'delete',
+    label: 'Delete delivered sales orders',
+    sortOrder: 22,
+  },
   { key: 'pos.view', module: 'pos', action: 'view', label: 'View POS', sortOrder: 25 },
   { key: 'pos.manage', module: 'pos', action: 'manage', label: 'Use POS (punch orders)', sortOrder: 26 },
   { key: 'customers.view', module: 'customers', action: 'view', label: 'View customers', sortOrder: 30 },
@@ -54,6 +62,7 @@ export const DEFAULT_ROLE_TEMPLATES = [
           'roles.manage',
           'branches.view',
           'branches.manage',
+          'sales.delete',
         ].includes(k)
     ),
   },

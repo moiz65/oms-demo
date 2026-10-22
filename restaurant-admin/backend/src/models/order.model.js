@@ -56,6 +56,14 @@ export async function findAllOrders(filters = {}) {
     sql += ' AND branch_id = :branchId'
     queryParams.branchId = filters.branchId
   }
+  if (filters.from) {
+    sql += ' AND created_at >= :from'
+    queryParams.from = filters.from
+  }
+  if (filters.to) {
+    sql += ' AND created_at < :to'
+    queryParams.to = filters.to
+  }
   sql += ' ORDER BY created_at DESC'
   const [rows] = await pool.query(sql, queryParams)
   return attachItems(rows)

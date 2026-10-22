@@ -7,6 +7,7 @@ import settingsRoutes from './settings.routes.js'
 import catalogRoutes from './catalog.routes.js'
 import reviewRoutes from './review.routes.js'
 import expenseRoutes from './expense.routes.js'
+import reportRoutes from './report.routes.js'
 import config, { matchesRuntimeKey, envSnapshot, runtimeStampNow, RUNTIME_TZ } from '../config/index.js'
 import { collectDatabaseSnapshot } from '../config/database.js'
 import { sendSuccess } from '../utils/response.js'
@@ -55,5 +56,6 @@ router.use('/settings', settingsRoutes)
 router.use('/catalog', catalogRoutes)
 router.use('/reviews', reviewRoutes)
 router.use('/expenses', expenseRoutes)
+router.use('/reports', reportRoutes)
 
 export default router

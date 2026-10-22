@@ -49,7 +49,7 @@ export async function updateStatus(req, res, next) {
 
 export async function remove(req, res, next) {
   try {
-    const result = await orderService.removeOrder(req.params.id)
+    const result = await orderService.removeOrder(req.params.id, req.user)
     sendSuccess(res, result)
   } catch (err) {
     next(err)

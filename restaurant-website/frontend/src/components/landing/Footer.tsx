@@ -47,7 +47,7 @@ export function Footer() {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 text-xs text-muted-foreground">
-          © {new Date().getFullYear()} {brand}. All rights reserved.
+          © {new Date().getFullYear()} {brand}. All rights reserved · Powered by {"Digious Solutions "}
         </div>
       </div>
     </footer>

@@ -87,4 +87,85 @@ export function withOpenState(branch, now = new Date()) {
   }
 }
 
+/** Today’s calendar date in Asia/Karachi as YYYY-MM-DD. */
+export function karachiDateString(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
+function addDaysToDateString(dateStr, days) {
+  const [y, m, d] = String(dateStr).split('-').map(Number)
+  const utc = new Date(Date.UTC(y, m - 1, d + days))
+  const yy = utc.getUTCFullYear()
+  const mm = String(utc.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(utc.getUTCDate()).padStart(2, '0')
+  return `${yy}-${mm}-${dd}`
+}
+
+function clockToSqlTime(value, fallback = '00:00') {
+  const mins = parseClockToMinutes(value)
+  if (mins == null) {
+    const fb = parseClockToMinutes(fallback) ?? 0
+    const h = Math.floor(fb / 60)
+    const m = fb % 60
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
+  }
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
+}
+
+/**
+ * Shift window for a business day (Pakistan calendar date).
+ * Overnight e.g. open 11:00 close 02:00 on 2026-10-22 →
+ *   2026-10-22 11:00:00 inclusive → 2026-10-23 02:00:00 exclusive.
+ * Missing hours → full calendar day 00:00 → next day 00:00.
+ */
+export function getShiftWindowForDate(opensAt, closesAt, businessDate) {
+  const date = String(businessDate || '').trim() || karachiDateString()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error('Invalid business date')
+  }
+
+  const openMins = parseClockToMinutes(opensAt)
+  const closeMins = parseClockToMinutes(closesAt)
+  const hasHours = openMins != null && closeMins != null && openMins !== closeMins
+
+  if (!hasHours) {
+    const start = `${date} 00:00:00`
+    const end = `${addDaysToDateString(date, 1)} 00:00:00`
+    return {
+      businessDate: date,
+      start,
+      end,
+      overnight: false,
+      opensAt: null,
+      closesAt: null,
+      label: `${date} (full day)`,
+      hoursLabel: 'Full day (no shift hours set)',
+    }
+  }
+
+  const overnight = openMins > closeMins
+  const start = `${date} ${clockToSqlTime(opensAt)}`
+  const endDate = overnight ? addDaysToDateString(date, 1) : date
+  const end = `${endDate} ${clockToSqlTime(closesAt)}`
+  const hoursLabel = formatHoursRange(opensAt, closesAt)
+
+  return {
+    businessDate: date,
+    start,
+    end,
+    overnight,
+    opensAt: String(opensAt).trim(),
+    closesAt: String(closesAt).trim(),
+    label: overnight ? `${date} ${hoursLabel} (overnight)` : `${date} ${hoursLabel}`,
+    hoursLabel,
+  }
+}
+
 export { TIMEZONE }

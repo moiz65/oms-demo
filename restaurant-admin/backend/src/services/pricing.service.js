@@ -336,10 +336,19 @@ export async function quoteCart({
     if (dealId) {
       const deal = dealMap.get(dealId)
       if (!deal && !trustClientPrices) throw new ApiError(400, `Deal not found: ${dealId}`)
-      const basePrice = deal ? Number(deal.price) : Number(item.price) || 0
-      const addonExtra = Array.isArray(item.selectedAddons)
-        ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
-        : Number(item.addonTotal) || 0
+      // POS / admin: honor client unit price (after discounts); still take tax from catalog.
+      const basePrice =
+        trustClientPrices && item.price != null && item.price !== ''
+          ? Number(item.price) || 0
+          : deal
+            ? Number(deal.price)
+            : Number(item.price) || 0
+      const addonExtra =
+        trustClientPrices && item.price != null && item.price !== ''
+          ? 0
+          : Array.isArray(item.selectedAddons)
+            ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
+            : Number(item.addonTotal) || 0
       const unitPrice = roundMoney(basePrice + addonExtra)
       const lineTotal = lineGross(qty, unitPrice)
       lines.push({
@@ -362,12 +371,18 @@ export async function quoteCart({
     if (!product && !trustClientPrices && productId) {
       throw new ApiError(400, `Product not found: ${productId}`)
     }
-    const basePrice = product
-      ? Number(product.discountedPrice ?? product.price ?? 0)
-      : Number(item.price) || 0
-    const addonExtra = Array.isArray(item.selectedAddons)
-      ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
-      : Number(item.addonTotal) || 0
+    const basePrice =
+      trustClientPrices && item.price != null && item.price !== ''
+        ? Number(item.price) || 0
+        : product
+          ? Number(product.discountedPrice ?? product.price ?? 0)
+          : Number(item.price) || 0
+    const addonExtra =
+      trustClientPrices && item.price != null && item.price !== ''
+        ? 0
+        : Array.isArray(item.selectedAddons)
+          ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
+          : Number(item.addonTotal) || 0
     const unitPrice = roundMoney(basePrice + addonExtra)
     const lineTotal = lineGross(qty, unitPrice)
     lines.push({

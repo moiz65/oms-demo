@@ -37,6 +37,8 @@ type MenuStore = {
   setOnlySale: (value: boolean) => void;
 };
 
+let latestMenuRequestId = 0;
+
 export const useMenuStore = create<MenuStore>((set, get) => ({
   categories: [],
   products: [],
@@ -57,10 +59,11 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
     const silent = Boolean(options.silent);
     const branchId =
       options.branchId !== undefined ? options.branchId : get().selectedBranchId || getStoredBranchId();
-    if (get().loading) return;
+    const requestId = ++latestMenuRequestId;
     set(silent ? { error: null, selectedBranchId: branchId } : { loading: true, error: null, selectedBranchId: branchId });
     try {
       const menu = await fetchPublicMenu(branchId);
+      if (requestId !== latestMenuRequestId) return;
       set({
         categories: menu.categories,
         products: menu.products,
@@ -71,6 +74,7 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
         selectedBranchId: branchId,
       });
     } catch (err) {
+      if (requestId !== latestMenuRequestId) return;
       set({
         loading: false,
         loaded: true,

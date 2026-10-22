@@ -60,6 +60,7 @@ import { getPosExitPath } from '@/lib/permissions'
 import { logout } from '@/store/slices/authSlice'
 import { cn } from '@/lib/utils'
 import { addHold, loadHolds, removeHold } from './posHold'
+import { computePosCartTax, taxFieldsFromProduct } from './posTax'
 import { PosReceiptDialog } from './PosReceiptDialog'
 import { PosCheckoutDialog } from './PosCheckoutDialog'
 
@@ -142,6 +143,7 @@ export default function PosPage() {
   const categories = useAppSelector(selectBranchCategories)
   const brands = useAppSelector(selectBranchBrands)
   const customers = useAppSelector(selectCustomers)
+  const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const writeBranchId = useAppSelector(selectWriteBranchId)
   const allLocations = useAppSelector(selectIsAllBranches)
   const currentBranch = useAppSelector(selectCurrentBranch)
@@ -227,22 +229,41 @@ export default function PosPage() {
     })
   }, [products, search, categoryId, brandId])
 
-  const subtotal = useMemo(
+  const cartSubtotal = useMemo(
     () => cart.reduce((sum, line) => sum + Number(line.price) * Number(line.qty), 0),
     [cart],
   )
   const totalQty = useMemo(() => cart.reduce((sum, line) => sum + Number(line.qty), 0), [cart])
   const discountInput = Math.max(0, Number(discount) || 0)
   const discountAmt = useMemo(() => {
-    if (discountInput <= 0 || subtotal <= 0) return 0
+    if (discountInput <= 0 || cartSubtotal <= 0) return 0
     if (discountType === 'percent') {
       const pct = Math.min(100, discountInput)
-      return Math.min(subtotal, roundPosAmount((subtotal * pct) / 100))
+      return Math.min(cartSubtotal, roundPosAmount((cartSubtotal * pct) / 100))
     }
-    return Math.min(subtotal, roundPosAmount(discountInput))
-  }, [discountInput, discountType, subtotal])
+    return Math.min(cartSubtotal, roundPosAmount(discountInput))
+  }, [discountInput, discountType, cartSubtotal])
   const shippingAmt = Math.max(0, roundPosAmount(Number(shipping) || 0))
-  const total = Math.max(0, subtotal - discountAmt) + shippingAmt
+  const cartWithTax = useMemo(() => {
+    const byId = new Map((products || []).map((p) => [p.id, p]))
+    return (cart || []).map((line) => {
+      // Already stamped when added (or resumed with tax fields)
+      if (line.taxCodeId != null || line._taxResolved) return line
+      const product = byId.get(line.productId)
+      if (!product) return { ...line, _taxResolved: true }
+      return { ...line, ...taxFieldsFromProduct(product, taxCodes), _taxResolved: true }
+    })
+  }, [cart, products, taxCodes])
+
+  const taxTotals = useMemo(
+    () => computePosCartTax(cartWithTax, discountAmt, shippingAmt),
+    [cartWithTax, discountAmt, shippingAmt],
+  )
+  const subtotal = taxTotals.subtotal
+  const taxAmount = taxTotals.taxAmount
+  const taxExclusive = taxTotals.taxExclusive
+  const taxInclusive = taxTotals.taxInclusive
+  const total = taxTotals.total
 
   const addProduct = (product) => {
     if (!canPunch) {
@@ -260,6 +281,7 @@ export default function PosPage() {
     setCart((prev) => {
       const idx = prev.findIndex((l) => l.productId === product.id)
       if (idx === -1) {
+        const tax = taxFieldsFromProduct(product, taxCodes)
         return [
           ...prev,
           {
@@ -269,6 +291,7 @@ export default function PosPage() {
             price: productUnitPrice(product),
             comparePrice: productComparePrice(product),
             image: product.image || null,
+            ...tax,
           },
         ]
       }
@@ -412,14 +435,32 @@ export default function PosPage() {
     const payLabel = method || payment
 
     let items = applyDiscountToItems(
-      cart.map((l) => ({
+      cartWithTax.map((l) => ({
         productId: l.productId,
         name: l.name,
         qty: l.qty,
         price: l.price,
+        taxCodeId: l.taxCodeId,
+        taxCode: l.taxCode,
+        taxName: l.taxName,
+        taxRate: l.taxRate,
+        taxMode: l.taxMode,
       })),
       discountAmt,
     )
+    // Re-attach tax meta after discount (applyDiscountToItems only keeps price fields)
+    items = items.map((item, i) => {
+      const src = cartWithTax[i]
+      if (!src || item.name === 'Shipping') return item
+      return {
+        ...item,
+        taxCodeId: src.taxCodeId,
+        taxCode: src.taxCode,
+        taxName: src.taxName,
+        taxRate: src.taxRate,
+        taxMode: src.taxMode,
+      }
+    })
     if (shippingAmt > 0) {
       items = [...items, { name: 'Shipping', qty: 1, price: shippingAmt }]
     }
@@ -434,7 +475,12 @@ export default function PosPage() {
       customerPhone: walkIn ? null : customer.customerPhone?.trim() || null,
       items,
       subtotal,
-      taxAmount: 0,
+      discountAmount: discountAmt,
+      taxAmount,
+      taxExclusive,
+      taxInclusive,
+      taxBreakdown: taxTotals.byCode,
+      shippingFee: shippingAmt,
       total,
       createdAt: new Date().toISOString(),
       status: 'pending',
@@ -471,7 +517,7 @@ export default function PosPage() {
     setPunching(true)
     try {
       let items = applyDiscountToItems(
-        cart.map((l) => ({
+        cartWithTax.map((l) => ({
           productId: l.productId,
           name: l.name,
           qty: l.qty,
@@ -500,6 +546,13 @@ export default function PosPage() {
         )
       }
       if (shippingAmt > 0) noteParts.push(`Shipping: ${shippingAmt}`)
+      if (taxExclusive > 0) noteParts.push(`Tax exclusive: ${taxExclusive}`)
+      if (taxInclusive > 0) noteParts.push(`Tax inclusive: ${taxInclusive}`)
+      for (const row of taxTotals.byCode || []) {
+        noteParts.push(
+          `Tax ${row.code || row.name} ${row.rate}% (${row.mode}): ${row.tax}`,
+        )
+      }
 
       const payload = {
         customerId: walkIn ? undefined : customer.customerId || undefined,
@@ -541,7 +594,26 @@ export default function PosPage() {
       if (print) {
         setReceipt({
           pending: false,
-          order,
+          order: {
+            ...order,
+            discountAmount: order.discountAmount ?? discountAmt,
+            taxInclusive: order.taxInclusive ?? taxInclusive,
+            taxExclusive: order.taxExclusive ?? taxExclusive,
+            taxBreakdown: order.taxBreakdown || receipt.order?.taxBreakdown || taxTotals.byCode,
+            shippingFee: order.shippingFee ?? shippingAmt,
+            items: (order.items || []).map((item, i) => {
+              const draft = receipt.order?.items?.[i]
+              if (!draft || item.name === 'Shipping') return item
+              return {
+                ...item,
+                taxCodeId: item.taxCodeId ?? draft.taxCodeId,
+                taxCode: item.taxCode ?? draft.taxCode,
+                taxName: item.taxName ?? draft.taxName,
+                taxRate: item.taxRate ?? draft.taxRate,
+                taxMode: item.taxMode ?? draft.taxMode,
+              }
+            }),
+          },
           payment: payLabel,
           tendered: receipt.tendered,
           change: receipt.change,
@@ -958,6 +1030,29 @@ export default function PosPage() {
                   <span className="tabular-nums">−{formatCurrency(discountAmt)}</span>
                 </div>
               )}
+              {taxInclusive > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Tax incl. (in price)</span>
+                  <span className="tabular-nums">{formatCurrency(taxInclusive)}</span>
+                </div>
+              )}
+              {taxExclusive > 0 && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Tax excl. (added)</span>
+                  <span className="tabular-nums">+{formatCurrency(taxExclusive)}</span>
+                </div>
+              )}
+              {(taxTotals.byCode || []).map((row) => (
+                <div
+                  key={`${row.taxCodeId || row.code}-${row.mode}`}
+                  className="flex justify-between text-[11px] text-muted-foreground"
+                >
+                  <span className="truncate pr-2">
+                    {row.code || row.name} {row.rate}% · {row.mode}
+                  </span>
+                  <span className="tabular-nums shrink-0">{formatCurrency(row.tax)}</span>
+                </div>
+              ))}
               {shippingAmt > 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Shipping</span>

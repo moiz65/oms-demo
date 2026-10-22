@@ -25,6 +25,7 @@ export function DeliveryPopup() {
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [selectedAreaId, setSelectedAreaId] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isAreaListOpen, setIsAreaListOpen] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [areaSearch, setAreaSearch] = useState("");
   const branchSearchRef = useRef<HTMLInputElement>(null);
@@ -88,6 +89,7 @@ export function DeliveryPopup() {
       setActiveTab(stored.type === "pickup" ? "pickup" : "delivery");
       if (stored.branchId) setSelectedBranchId(stored.branchId);
       if (stored.areaId) setSelectedAreaId(stored.areaId);
+      setIsAreaListOpen(!stored.areaId);
     }
     if (!hasSelected) {
       const timer = setTimeout(() => {
@@ -106,6 +108,7 @@ export function DeliveryPopup() {
       if (current) setSelectedBranchId(current);
       if (stored?.type) setActiveTab(stored.type === "pickup" ? "pickup" : "delivery");
       if (stored?.areaId) setSelectedAreaId(stored.areaId);
+      setIsAreaListOpen(!stored?.areaId);
       setIsOpen(true);
     };
     window.addEventListener("open-branch-picker", openPicker);
@@ -155,7 +158,7 @@ export function DeliveryPopup() {
     Boolean(selectedBranchId) &&
     (activeTab === "pickup" || Boolean(selectedAreaId));
 
-  const handleConfirm = async () => {
+  const handleConfirm = () => {
     if (!selectedBranchId || !selectedBranch) {
       alert("Please select a nearby branch");
       return;
@@ -181,9 +184,10 @@ export function DeliveryPopup() {
       clearCart();
     }
     setMenuBranchId(selectedBranch.id);
-    await loadMenu({ branchId: selectedBranch.id });
     setIsOpen(false);
+    setIsDropdownOpen(false);
     document.body.style.overflow = "auto";
+    void loadMenu({ branchId: selectedBranch.id });
   };
 
   return (
@@ -220,7 +224,10 @@ export function DeliveryPopup() {
             <div className="p-6 pb-0 shrink-0">
               <div className="grid grid-cols-2 gap-2 bg-surface rounded-xl p-1 border border-border">
                 <button
-                  onClick={() => setActiveTab("delivery")}
+                  onClick={() => {
+                    setActiveTab("delivery");
+                    if (!selectedAreaId) setIsAreaListOpen(true);
+                  }}
                   className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all duration-300 cursor-pointer ${
                     activeTab === "delivery"
                       ? "bg-gradient-primary text-primary-foreground shadow-glow"
@@ -244,174 +251,186 @@ export function DeliveryPopup() {
               </div>
             </div>
 
-            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
-              <div>
-                <label className="text-sm font-semibold block mb-2">Select Nearby Branch</label>
-                <div className="relative">
-                  <button
-                    onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    className="w-full flex items-center justify-between p-3 rounded-xl border border-border bg-surface hover:border-primary/50 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <MapPin className="h-4 w-4 text-primary shrink-0" />
-                      <span className="text-sm truncate">
-                        {selectedBranch
-                          ? `${selectedBranch.name}${selectedBranch.city ? ` · ${selectedBranch.city}` : ""}`
-                          : loadingBranches
-                            ? "Loading branches..."
-                            : "Select a branch"}
-                      </span>
-                    </div>
-                    <ChevronDown
-                      className={`h-4 w-4 text-muted-foreground transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
+            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0 max-h-[calc(100vh-120px)]">
+  <div>
+    <label className="text-sm font-semibold block mb-2">Select Nearby Branch</label>
+    <div className="relative">
+      <button
+        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+        className="w-full flex items-center justify-between p-3 rounded-xl border border-border bg-surface hover:border-primary/50 transition-colors cursor-pointer"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <MapPin className="h-4 w-4 text-primary shrink-0" />
+          <span className="text-sm truncate">
+            {selectedBranch
+              ? `${selectedBranch.name}${selectedBranch.city ? ` · ${selectedBranch.city}` : ""}`
+              : loadingBranches
+                ? "Loading branches..."
+                : "Select a branch"}
+          </span>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 text-muted-foreground transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
+        />
+      </button>
 
-                  {isDropdownOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="absolute z-20 mt-2 w-full bg-card border border-border rounded-xl shadow-elegant overflow-hidden"
-                    >
-                      <div className="relative p-2 border-b border-border">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <input
-                          ref={branchSearchRef}
-                          type="text"
-                          value={searchTerm}
-                          onChange={(e) => setSearchTerm(e.target.value)}
-                          placeholder="Search branches..."
-                          className="w-full pl-9 pr-8 py-2 rounded-lg bg-surface border border-border focus:outline-none focus:border-primary text-sm transition-colors"
-                        />
-                        {searchTerm && (
-                          <button
-                            onClick={() => {
-                              setSearchTerm("");
-                              branchSearchRef.current?.focus();
-                            }}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
+      {isDropdownOpen && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-2 w-full bg-card border border-border rounded-xl shadow-elegant overflow-hidden"
+        >
+          <div className="relative p-2 border-b border-border">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <input
+              ref={branchSearchRef}
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search branches..."
+              className="w-full pl-9 pr-8 py-2 rounded-lg bg-surface border border-border focus:outline-none focus:border-primary text-sm transition-colors"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => {
+                  setSearchTerm("");
+                  branchSearchRef.current?.focus();
+                }}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
 
-                      <div className="max-h-40 overflow-y-auto">
-                        {filteredBranches.length > 0 ? (
-                          filteredBranches.map((branch) => (
-                            <button
-                              key={branch.id}
-                              onClick={() => {
-                                setSelectedBranchId(branch.id);
-                                setSelectedAreaId("");
-                                setIsDropdownOpen(false);
-                                setSearchTerm("");
-                              }}
-                              className="w-full flex items-center justify-between p-2.5 hover:bg-surface/80 transition-colors border-b border-border/50 last:border-0 cursor-pointer"
-                            >
-                              <div className="flex flex-col items-start text-left">
-                                <span className="text-sm font-medium">{branch.name}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {[branch.address, branch.city].filter(Boolean).join(", ") ||
-                                    branch.code}
-                                </span>
-                              </div>
-                              {selectedBranchId === branch.id && (
-                                <Check className="h-4 w-4 text-primary shrink-0" />
-                              )}
-                            </button>
-                          ))
-                        ) : (
-                          <div className="p-4 text-center text-sm text-muted-foreground">
-                            {loadingBranches ? "Loading..." : "No branches available"}
-                          </div>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </div>
-              </div>
-
-              {activeTab === "delivery" && (
-                <div className="rounded-xl border border-border overflow-hidden bg-surface/40">
-                  <div className="px-3 py-2.5 border-b border-border">
-                    <p className="text-[11px] font-semibold tracking-wide uppercase text-muted-foreground">
-                      Please select your location
-                    </p>
-                    <div className="relative mt-2">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <input
-                        ref={areaSearchRef}
-                        type="text"
-                        value={areaSearch}
-                        onChange={(e) => setAreaSearch(e.target.value)}
-                        placeholder="Search area (A–Z)…"
-                        className="w-full pl-9 pr-8 py-2 rounded-lg bg-card border border-border focus:outline-none focus:border-primary text-sm"
-                      />
-                      {areaSearch && (
-                        <button
-                          onClick={() => {
-                            setAreaSearch("");
-                            areaSearchRef.current?.focus();
-                          }}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="max-h-56 overflow-y-auto bg-card">
-                    {loadingAreas ? (
-                      <p className="p-4 text-center text-sm text-muted-foreground">Loading areas…</p>
-                    ) : filteredAreas.length === 0 ? (
-                      <p className="p-4 text-center text-sm text-muted-foreground">No areas found</p>
-                    ) : (
-                      filteredAreas.map((area) => (
-                        <button
-                          key={area.id}
-                          type="button"
-                          onClick={() => setSelectedAreaId(area.id)}
-                          className={`w-full flex items-center justify-between px-4 py-3 text-left border-b border-border/60 last:border-0 transition-colors cursor-pointer ${
-                            selectedAreaId === area.id
-                              ? "bg-primary/10 text-foreground"
-                              : "hover:bg-muted/60"
-                          }`}
-                        >
-                          <span className="text-sm font-medium">{area.name}</span>
-                          {selectedAreaId === area.id ? (
-                            <Check className="h-4 w-4 text-primary shrink-0" />
-                          ) : null}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {selectedBranch && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex items-start gap-2 p-3 rounded-xl bg-primary/5 border border-primary/20"
+          <div className="max-h-40 overflow-y-auto">
+            {filteredBranches.length > 0 ? (
+              filteredBranches.map((branch) => (
+                <button
+                  key={branch.id}
+                  onClick={() => {
+                    setSelectedBranchId(branch.id);
+                    setSelectedAreaId("");
+                    setAreaSearch("");
+                    setIsAreaListOpen(true);
+                    setIsDropdownOpen(false);
+                    setSearchTerm("");
+                  }}
+                  className="w-full flex items-center justify-between p-2.5 hover:bg-surface/80 transition-colors border-b border-border/50 last:border-0 cursor-pointer"
                 >
-                  <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-primary">
-                      {selectedBranch.name}
-                      {selectedArea ? ` · ${selectedArea.name}` : ""}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {activeTab === "delivery" && selectedArea
-                        ? `Delivery to ${selectedArea.name}`
-                        : [selectedBranch.address, selectedBranch.city, selectedBranch.hours]
-                            .filter(Boolean)
-                            .join(" · ") || "Menu for this branch will load after you confirm"}
-                    </p>
+                  <div className="flex flex-col items-start text-left">
+                    <span className="text-sm font-medium">{branch.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {[branch.address, branch.city].filter(Boolean).join(", ") ||
+                        branch.code}
+                    </span>
                   </div>
-                </motion.div>
-              )}
-            </div>
+                  {selectedBranchId === branch.id && (
+                    <Check className="h-4 w-4 text-primary shrink-0" />
+                  )}
+                </button>
+              ))
+            ) : (
+              <div className="p-4 text-center text-sm text-muted-foreground">
+                {loadingBranches ? "Loading..." : "No branches available"}
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </div>
+  </div>
+
+  {activeTab === "delivery" && (
+    <div className="rounded-xl border border-border overflow-hidden bg-surface/40">
+      <div className="px-3 py-2.5 border-b border-border">
+        <p className="text-[11px] font-semibold tracking-wide uppercase text-muted-foreground">
+          Please select your location
+        </p>
+        <div className="relative mt-2">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input
+            ref={areaSearchRef}
+            type="text"
+            value={areaSearch}
+            onFocus={() => setIsAreaListOpen(true)}
+            onChange={(e) => {
+              setAreaSearch(e.target.value);
+              setIsAreaListOpen(true);
+            }}
+            placeholder="Search area (A–Z)…"
+            className="w-full pl-9 pr-8 py-2 rounded-lg bg-card border border-border focus:outline-none focus:border-primary text-sm"
+          />
+          {areaSearch && (
+            <button
+              onClick={() => {
+                setAreaSearch("");
+                areaSearchRef.current?.focus();
+              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+      {isAreaListOpen && (
+        <div className="max-h-56 overflow-y-auto bg-card">
+          {loadingAreas ? (
+            <p className="p-4 text-center text-sm text-muted-foreground">Loading areas…</p>
+          ) : filteredAreas.length === 0 ? (
+            <p className="p-4 text-center text-sm text-muted-foreground">No areas found</p>
+          ) : (
+            filteredAreas.map((area) => (
+              <button
+                key={area.id}
+                type="button"
+                onClick={() => {
+                  setSelectedAreaId(area.id);
+                  setAreaSearch("");
+                  setIsAreaListOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-4 py-3 text-left border-b border-border/60 last:border-0 transition-colors cursor-pointer ${
+                  selectedAreaId === area.id
+                    ? "bg-primary/10 text-foreground"
+                    : "hover:bg-muted/60"
+                }`}
+              >
+                <span className="text-sm font-medium">{area.name}</span>
+                {selectedAreaId === area.id ? (
+                  <Check className="h-4 w-4 text-primary shrink-0" />
+                ) : null}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )}
+
+  {selectedBranch && (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex items-start gap-2 p-3 rounded-xl bg-primary/5 border border-primary/20"
+    >
+      <MapPin className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+      <div>
+        <p className="text-sm font-medium text-primary">
+          {selectedBranch.name}
+          {selectedArea ? ` · ${selectedArea.name}` : ""}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {activeTab === "delivery" && selectedArea
+            ? `Delivery to ${selectedArea.name}`
+            : [selectedBranch.address, selectedBranch.city, selectedBranch.hours]
+                .filter(Boolean)
+                .join(" · ") || "Menu for this branch will load after you confirm"}
+        </p>
+      </div>
+    </motion.div>
+  )}
+</div>
 
             <div className="p-6 border-t border-border shrink-0 bg-card/95 backdrop-blur">
               <button

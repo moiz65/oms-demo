@@ -1,7 +1,7 @@
 // All hosts come from restaurant-admin/.env (VITE_API_URL / VITE_API_ORIGIN).
 // Dev default: Vite proxy (/api → localhost:5000).
-const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || ''
-const API_BASE = import.meta.env.VITE_API_URL || '/api'
+const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'https://orange-raccoon-906628.hostingersite.com'
+const API_BASE = import.meta.env.VITE_API_URL || 'https://orange-raccoon-906628.hostingersite.com/api'
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -57,6 +57,17 @@ export async function fetchOrders(token, params = {}) {
   return data.orders
 }
 
+/** Daily shift closing: per-branch + combined for a Pakistan business date. */
+export async function fetchShiftClosing(token, params = {}) {
+  const query = new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v != null && v !== '' && v !== 'all'),
+    ),
+  ).toString()
+  const path = query ? `/reports/shift-closing?${query}` : '/reports/shift-closing'
+  return apiRequest(path, { token })
+}
+
 export async function createOrder(token, payload) {
   const data = await apiRequest('/orders', {
     method: 'POST',
@@ -75,6 +86,13 @@ export async function updateOrderStatusRequest(token, id, status, rejectionReaso
     body,
   })
   return data.order
+}
+
+export async function deleteOrderRequest(token, id) {
+  return apiRequest(`/orders/${id}`, {
+    method: 'DELETE',
+    token,
+  })
 }
 
 export async function fetchCustomers(token, params = {}) {

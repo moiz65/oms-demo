@@ -21,6 +21,11 @@ import { newOrderTrackId } from '../utils/ids.js'
 
 const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
 
+function actorHasExactPermission(actor, key) {
+  const list = Array.isArray(actor?.permissions) ? actor.permissions : []
+  return list.includes(key)
+}
+
 async function allocateOrderId(preferred) {
   if (preferred?.trim()) {
     const id = preferred.trim()
@@ -317,9 +322,17 @@ export async function updateOrderStatus(id, status, rejectionReason) {
   return order
 }
 
-export async function removeOrder(id) {
+export async function removeOrder(id, actor = null) {
   const existing = await findOrderById(id)
   if (!existing) throw new ApiError(404, 'Order not found')
+
+  // Delivered (sales) orders: only sales.delete (admin by default; grantable via Roles).
+  // Do not treat orders.manage as enough — that would open sales delete to all cashiers.
+  if (existing.status === 'delivered') {
+    if (!actorHasExactPermission(actor, 'sales.delete')) {
+      throw new ApiError(403, 'You do not have permission to delete delivered sales orders')
+    }
+  }
 
   const customerId = existing.customerId
   await deleteOrderRecord(id)

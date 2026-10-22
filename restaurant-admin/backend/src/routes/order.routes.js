@@ -10,6 +10,11 @@ router.get('/sales', authorizeRequest, requirePermission('orders.view'), orderCo
 router.get('/:id', authorizeRequest, requirePermission('orders.view'), orderController.getById)
 router.post('/', authorizeRequest, requirePermission('orders.manage', 'pos.manage'), orderController.create)
 router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage'), orderController.updateStatus)
-router.delete('/:id', authorizeRequest, requirePermission('orders.manage'), orderController.remove)
+router.delete(
+  '/:id',
+  authorizeRequest,
+  requirePermission('orders.manage', 'sales.delete'),
+  orderController.remove,
+)
 
 export default router

@@ -30,6 +30,7 @@ import {
   MANUAL_ORDER_STATUS_OPTIONS,
 } from '@/components/shared/OrderStatusSelect'
 import { FormDialog, FormSection } from '@/components/shared/FormDialog'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -55,8 +56,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { addOrder, setOrders, updateOrderStatus } from '@/store/slices/ordersSlice'
-import { addDemoOrder, updateDemoOrderStatus } from '@/store/slices/branchesSlice'
+import { addOrder, setOrders, updateOrderStatus, deleteOrder } from '@/store/slices/ordersSlice'
+import { addDemoOrder, updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
 import {
   selectBranchAddons,
   selectAuth,
@@ -73,7 +74,13 @@ import {
 import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { BranchBadge } from '@/components/shared/BranchBadge'
-import { createOrder, fetchOrders, updateOrderStatusRequest, validateCouponRequest } from '@/lib/api'
+import {
+  createOrder,
+  deleteOrderRequest,
+  fetchOrders,
+  updateOrderStatusRequest,
+  validateCouponRequest,
+} from '@/lib/api'
 import {
   calcAddonsTotal,
   getAddonNames,
@@ -182,8 +189,10 @@ export default function OrdersPage() {
   const catalogAddons = useAppSelector(selectBranchAddons)
   const branchNames = useAppSelector(selectBranchNameById)
   const { token } = useAppSelector(selectAuth)
-  const { canManage } = usePermission()
+  const { canManage, permissions } = usePermission()
   const canEdit = canManage('orders')
+  // Exact key only — orders.manage must NOT imply sales delete
+  const canDeleteDelivered = permissions.includes('sales.delete')
   const allMode = useAppSelector(selectIsAllBranches)
   const writeBranchId = useAppSelector(selectWriteBranchId)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
@@ -196,6 +205,7 @@ export default function OrdersPage() {
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectTarget, setRejectTarget] = useState(null)
+  const [deleteId, setDeleteId] = useState(null)
   const [search, setSearch] = useState('')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [channelFilter, setChannelFilter] = useState('all')
@@ -553,6 +563,33 @@ export default function OrdersPage() {
     setRejectReason('')
   }
 
+  const handleDeleteDelivered = async () => {
+    if (!deleteId || !canDeleteDelivered) return
+    const existing = orders.find((o) => o.id === deleteId)
+    if (existing && existing.status !== 'delivered') {
+      toast.error('Only delivered sales orders can be deleted here')
+      setDeleteId(null)
+      return
+    }
+    if (existing && isDemoRecord(existing)) {
+      dispatch(deleteDemoOrder(deleteId))
+      if (selected?.id === deleteId) setSelected(null)
+      setDeleteId(null)
+      toast.success('Demo delivered order deleted')
+      return
+    }
+    try {
+      await deleteOrderRequest(token, deleteId)
+      dispatch(deleteOrder(deleteId))
+      if (selected?.id === deleteId) setSelected(null)
+      toast.success('Delivered order deleted')
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete order')
+    } finally {
+      setDeleteId(null)
+    }
+  }
+
   const syncItemPrice = (item, next = {}) => {
     const merged = { ...item, ...next }
     const base = parseFloat(merged.basePrice) || 0
@@ -843,6 +880,14 @@ export default function OrdersPage() {
             <DropdownMenuItem onClick={() => setSelected(r)}>
               <Eye className="mr-2 h-4 w-4" /> View Full Details
             </DropdownMenuItem>
+            {canDeleteDelivered && r.status === 'delivered' ? (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() => setDeleteId(r.id)}
+              >
+                <Trash2 className="mr-2 h-4 w-4" /> Delete sales order
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ),
@@ -1617,6 +1662,15 @@ export default function OrdersPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => !o && setDeleteId(null)}
+        title="Delete delivered order?"
+        description="This permanently removes the sales record and cannot be undone. Revenue totals will update."
+        confirmLabel="Delete"
+        onConfirm={handleDeleteDelivered}
+      />
     </div>
   )
 }
