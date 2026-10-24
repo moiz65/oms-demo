@@ -5,7 +5,6 @@ node_modules/
 
 # Built artifacts
 **/dist/
-**/.vercel/output/
 restaurant-admin/backend/public/
 !restaurant-admin/backend/uploads/.gitkeep
 

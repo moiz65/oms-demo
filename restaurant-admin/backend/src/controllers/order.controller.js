@@ -55,3 +55,12 @@ export async function remove(req, res, next) {
     next(err)
   }
 }
+
+export async function transfer(req, res, next) {
+  try {
+    const data = await orderService.transferOrder(req.params.id, req.body, req.user)
+    sendSuccess(res, data)
+  } catch (err) {
+    next(err)
+  }
+}

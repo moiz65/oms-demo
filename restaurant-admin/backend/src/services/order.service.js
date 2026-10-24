@@ -6,6 +6,7 @@ import {
   findOrderById,
   insertOrder,
   updateOrderStatusRecord,
+  insertOrderBranchTransfer,
   deleteOrderRecord,
   buildOrderItems,
 } from '../models/order.model.js'
@@ -347,4 +348,93 @@ export async function removeOrder(id, actor = null) {
   }
 
   return { id }
+}
+
+function actorCanAccessBranch(actor, branchId) {
+  if (!branchId) return true
+  const assigned = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isHq = actor?.role === 'admin' || assigned.length === 0
+  if (isHq) return true
+  return assigned.includes(branchId)
+}
+
+/**
+ * Move a pending order to another branch. Writes an audit row in order_branch_transfers.
+ */
+export async function transferOrder(id, body = {}, actor = null) {
+  const toBranchId = String(body.branchId || body.toBranchId || '').trim()
+  if (!toBranchId) throw new ApiError(400, 'Target branch is required')
+
+  const note = String(body.note || '').trim().slice(0, 500) || null
+
+  const existing = await findOrderById(id)
+  if (!existing) throw new ApiError(404, 'Order not found')
+
+  if (existing.status !== 'pending') {
+    throw new ApiError(400, 'Only pending orders can be transferred')
+  }
+
+  const fromBranchId = existing.branchId || null
+  if (fromBranchId && fromBranchId === toBranchId) {
+    throw new ApiError(400, 'Order is already on this branch')
+  }
+
+  const toBranch = await catalog.findBranchById(toBranchId)
+  if (!toBranch || toBranch.status === 'inactive') {
+    throw new ApiError(404, 'Target branch not found or inactive')
+  }
+
+  if (!actorCanAccessBranch(actor, toBranchId)) {
+    throw new ApiError(403, 'You do not have access to the target branch')
+  }
+  if (fromBranchId && !actorCanAccessBranch(actor, fromBranchId)) {
+    throw new ApiError(403, 'You do not have access to the order’s current branch')
+  }
+
+  const fromBranch = fromBranchId ? await catalog.findBranchById(fromBranchId) : null
+  const fromLabel = fromBranch?.name || fromBranchId || 'Unassigned'
+  const toLabel = toBranch.name || toBranchId
+  const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19)
+  const transferLine = `Transferred: ${fromLabel} → ${toLabel} at ${stamp}`
+  const prevNotes = String(existing.notes || '').trim()
+  const nextNotes = prevNotes ? `${prevNotes}\n${transferLine}` : transferLine
+
+  const connection = await pool.getConnection()
+  try {
+    await connection.beginTransaction()
+    await insertOrderBranchTransfer(
+      {
+        id: crypto.randomUUID(),
+        orderId: existing.id,
+        fromBranchId,
+        toBranchId,
+        transferredBy: actor?.id || null,
+        transferredByName: actor?.email || actor?.name || null,
+        note,
+        createdAt: new Date(),
+      },
+      connection,
+    )
+    await connection.query(
+      `UPDATE orders SET branch_id = :branchId, notes = :notes WHERE id = :id`,
+      { id: existing.id, branchId: toBranchId, notes: nextNotes },
+    )
+    await connection.commit()
+  } catch (err) {
+    await connection.rollback()
+    throw err
+  } finally {
+    connection.release()
+  }
+
+  const order = await findOrderById(existing.id)
+  return {
+    order,
+    transfer: {
+      fromBranchId,
+      toBranchId,
+      fromBranchName: fromLabel,
+      toBranchName: toLabel,
+    },
+  }
 }

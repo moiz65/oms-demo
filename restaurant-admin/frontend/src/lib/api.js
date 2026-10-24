@@ -88,6 +88,16 @@ export async function updateOrderStatusRequest(token, id, status, rejectionReaso
   return data.order
 }
 
+/** Move a pending order to another branch. */
+export async function transferOrderRequest(token, id, payload) {
+  const data = await apiRequest(`/orders/${id}/transfer`, {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+  return data
+}
+
 export async function deleteOrderRequest(token, id) {
   return apiRequest(`/orders/${id}`, {
     method: 'DELETE',

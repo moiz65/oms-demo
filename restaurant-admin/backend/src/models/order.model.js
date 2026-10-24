@@ -125,6 +125,34 @@ export async function updateOrderStatusRecord(id, status, rejectionReason = null
   return findOrderById(id)
 }
 
+export async function updateOrderBranchRecord(id, branchId, notes = undefined) {
+  if (notes !== undefined) {
+    await pool.query(
+      `UPDATE orders SET branch_id = :branchId, notes = :notes WHERE id = :id`,
+      { id, branchId, notes },
+    )
+  } else {
+    await pool.query(`UPDATE orders SET branch_id = :branchId WHERE id = :id`, {
+      id,
+      branchId,
+    })
+  }
+  return findOrderById(id)
+}
+
+export async function insertOrderBranchTransfer(row, connection = pool) {
+  await connection.query(
+    `INSERT INTO order_branch_transfers (
+       id, order_id, from_branch_id, to_branch_id,
+       transferred_by, transferred_by_name, note, created_at
+     ) VALUES (
+       :id, :orderId, :fromBranchId, :toBranchId,
+       :transferredBy, :transferredByName, :note, :createdAt
+     )`,
+    row,
+  )
+}
+
 export async function deleteOrderRecord(id) {
   const [result] = await pool.query('DELETE FROM orders WHERE id = :id', { id })
   return result.affectedRows > 0

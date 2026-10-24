@@ -10,6 +10,12 @@ router.get('/sales', authorizeRequest, requirePermission('orders.view'), orderCo
 router.get('/:id', authorizeRequest, requirePermission('orders.view'), orderController.getById)
 router.post('/', authorizeRequest, requirePermission('orders.manage', 'pos.manage'), orderController.create)
 router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage'), orderController.updateStatus)
+router.post(
+  '/:id/transfer',
+  authorizeRequest,
+  requirePermission('orders.manage'),
+  orderController.transfer,
+)
 router.delete(
   '/:id',
   authorizeRequest,

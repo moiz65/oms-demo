@@ -16,6 +16,7 @@ import {
   Banknote,
   Receipt,
   Package,
+  ArrowRightLeft,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
@@ -56,9 +57,10 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { addOrder, setOrders, updateOrderStatus, deleteOrder } from '@/store/slices/ordersSlice'
+import { addOrder, setOrders, updateOrderStatus, updateOrder, deleteOrder } from '@/store/slices/ordersSlice'
 import { addDemoOrder, updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
 import {
+  selectAccessibleActiveBranches,
   selectBranchAddons,
   selectAuth,
   selectBranchDrinks,
@@ -78,6 +80,7 @@ import {
   createOrder,
   deleteOrderRequest,
   fetchOrders,
+  transferOrderRequest,
   updateOrderStatusRequest,
   validateCouponRequest,
 } from '@/lib/api'
@@ -188,6 +191,7 @@ export default function OrdersPage() {
   const drinks = useAppSelector(selectBranchDrinks)
   const catalogAddons = useAppSelector(selectBranchAddons)
   const branchNames = useAppSelector(selectBranchNameById)
+  const branches = useAppSelector(selectAccessibleActiveBranches)
   const { token } = useAppSelector(selectAuth)
   const { canManage, permissions } = usePermission()
   const canEdit = canManage('orders')
@@ -206,6 +210,10 @@ export default function OrdersPage() {
   const [rejectReason, setRejectReason] = useState('')
   const [rejectTarget, setRejectTarget] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
+  const [transferOrder, setTransferOrder] = useState(null)
+  const [transferBranchId, setTransferBranchId] = useState('')
+  const [transferNote, setTransferNote] = useState('')
+  const [transferring, setTransferring] = useState(false)
   const [search, setSearch] = useState('')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [channelFilter, setChannelFilter] = useState('all')
@@ -590,6 +598,58 @@ export default function OrdersPage() {
     }
   }
 
+  const openTransfer = (order) => {
+    if (!canEdit) return
+    if (order.status !== 'pending') {
+      toast.error('Only pending orders can be transferred')
+      return
+    }
+    setTransferOrder(order)
+    setTransferBranchId('')
+    setTransferNote('')
+  }
+
+  const transferTargets = useMemo(() => {
+    const fromId = transferOrder?.branchId || null
+    return (branches || []).filter((b) => b.id !== fromId)
+  }, [branches, transferOrder])
+
+  const confirmTransfer = async () => {
+    if (!transferOrder || !canEdit) return
+    if (!transferBranchId) {
+      toast.error('Select the branch to transfer to')
+      return
+    }
+    if (isDemoRecord(transferOrder)) {
+      toast.error('Demo orders cannot be transferred')
+      return
+    }
+    setTransferring(true)
+    try {
+      const data = await transferOrderRequest(token, transferOrder.id, {
+        branchId: transferBranchId,
+        note: transferNote.trim() || undefined,
+      })
+      const order = data.order
+      const toName = data.transfer?.toBranchName || branchNames[transferBranchId] || 'branch'
+      // If viewing a single branch and order left it, drop from local list; else update.
+      if (!allMode && order.branchId && order.branchId !== selectedBranchId && order.branchId !== writeBranchId) {
+        dispatch(deleteOrder(order.id))
+      } else {
+        dispatch(updateOrder(order))
+      }
+      if (selected?.id === order.id) setSelected(order)
+      toast.success(`Order transferred to ${toName}`)
+      setTransferOrder(null)
+      setTransferBranchId('')
+      setTransferNote('')
+    } catch (err) {
+      toast.error(err.message || 'Failed to transfer order')
+    } finally {
+      setTransferring(false)
+    }
+  }
+
   const syncItemPrice = (item, next = {}) => {
     const merged = { ...item, ...next }
     const base = parseFloat(merged.basePrice) || 0
@@ -880,6 +940,11 @@ export default function OrdersPage() {
             <DropdownMenuItem onClick={() => setSelected(r)}>
               <Eye className="mr-2 h-4 w-4" /> View Full Details
             </DropdownMenuItem>
+            {canEdit && r.status === 'pending' ? (
+              <DropdownMenuItem onClick={() => openTransfer(r)}>
+                <ArrowRightLeft className="mr-2 h-4 w-4" /> Transfer to branch
+              </DropdownMenuItem>
+            ) : null}
             {canDeleteDelivered && r.status === 'delivered' ? (
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
@@ -1671,6 +1736,96 @@ export default function OrdersPage() {
         confirmLabel="Delete"
         onConfirm={handleDeleteDelivered}
       />
+
+      <FormDialog
+        open={!!transferOrder}
+        onOpenChange={(o) => {
+          if (!o) {
+            setTransferOrder(null)
+            setTransferBranchId('')
+            setTransferNote('')
+          }
+        }}
+        title="Transfer order"
+        description="Move this pending order to another branch. Status stays Pending."
+        size="sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTransferOrder(null)}
+              disabled={transferring}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={confirmTransfer}
+              disabled={transferring || !transferBranchId || transferTargets.length === 0}
+            >
+              {transferring ? 'Transferring…' : 'Transfer'}
+            </Button>
+          </>
+        }
+      >
+        <FormSection title="Order">
+          <div className="space-y-1 text-sm">
+            <p>
+              <span className="text-muted-foreground">Track ID: </span>
+              <span className="font-mono font-semibold">
+                {transferOrder ? formatOrderId(transferOrder.id) : '—'}
+              </span>
+            </p>
+            <p>
+              <span className="text-muted-foreground">Customer: </span>
+              {transferOrder?.customerName || '—'}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Current branch: </span>
+              <span className="font-medium">
+                {transferOrder?.branchId
+                  ? branchNames[transferOrder.branchId] || transferOrder.branchId
+                  : 'Unassigned'}
+              </span>
+            </p>
+          </div>
+        </FormSection>
+        <FormSection title="Transfer to">
+          <div className="grid gap-2">
+            <Label>Destination branch</Label>
+            {transferTargets.length ? (
+              <Select value={transferBranchId || undefined} onValueChange={setTransferBranchId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select branch…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {transferTargets.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                      {b.city ? ` · ${b.city}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No other active branches available to transfer to.
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="transfer-note">Note (optional)</Label>
+            <Input
+              id="transfer-note"
+              value={transferNote}
+              onChange={(e) => setTransferNote(e.target.value)}
+              placeholder="Reason for transfer"
+              maxLength={500}
+            />
+          </div>
+        </FormSection>
+      </FormDialog>
     </div>
   )
 }

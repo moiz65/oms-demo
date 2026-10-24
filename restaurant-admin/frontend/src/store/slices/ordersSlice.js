@@ -23,11 +23,22 @@ const ordersSlice = createSlice({
         }
       }
     },
+    updateOrder: (state, action) => {
+      const next = action.payload
+      if (!next?.id) return
+      const idx = state.items.findIndex((o) => o.id === next.id)
+      if (idx === -1) {
+        state.items.unshift(next)
+        return
+      }
+      state.items[idx] = { ...state.items[idx], ...next }
+    },
     deleteOrder: (state, action) => {
       state.items = state.items.filter((o) => o.id !== action.payload)
     },
   },
 })
 
-export const { setOrders, addOrder, updateOrderStatus, deleteOrder } = ordersSlice.actions
+export const { setOrders, addOrder, updateOrderStatus, updateOrder, deleteOrder } =
+  ordersSlice.actions
 export default ordersSlice.reducer
