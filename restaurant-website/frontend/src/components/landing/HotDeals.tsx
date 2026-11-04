@@ -7,6 +7,7 @@ import { formatAmount } from "@/lib/formatters";
 import { DrinkChoicePicker } from "./DrinkChoicePicker";
 import { useCartStore } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
+import { trackViewContent } from "@/lib/metaPixel";
 
 const DEALS_POLL_MS = 20_000;
 
@@ -265,6 +266,13 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
     setSpecialInstructions("");
     setShowSuccess(false);
     document.body.style.overflow = "hidden";
+    trackViewContent({
+      id: `deal:${deal.id}`,
+      name: deal.title,
+      value: Number(deal.price) || 0,
+      currency: "PKR",
+      contentType: "product",
+    });
   };
 
   const closeDealModal = () => {

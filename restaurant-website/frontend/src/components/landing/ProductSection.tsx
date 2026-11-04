@@ -7,6 +7,7 @@ import { useCartStore } from "../../store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
 import { resolveMediaUrl, type DisplayProduct, type MenuAddon, type MenuDrink, type ProductVariation } from "@/lib/api";
 import { formatAmount, formatPrice } from "@/lib/formatters";
+import { trackViewContent } from "@/lib/metaPixel";
 
 type ProductSectionProps = {
   title?: string;
@@ -62,6 +63,16 @@ export function ProductSection({
     setSelectedDrinkId("");
     setShowSuccess(false);
     document.body.style.overflow = "hidden";
+    const viewPrice =
+      product.discountedPrice != null && Number(product.discountedPrice) > 0
+        ? Number(product.discountedPrice)
+        : Number(product.price) || 0;
+    trackViewContent({
+      id: product.id,
+      name: product.name,
+      value: viewPrice,
+      currency: "PKR",
+    });
   };
 
   const closePopup = () => {

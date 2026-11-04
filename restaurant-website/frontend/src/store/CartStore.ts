@@ -1,6 +1,7 @@
 // store/CartStore.ts
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { trackAddToCart } from "@/lib/metaPixel";
 
 export type CartAddon = {
   id: string;
@@ -73,11 +74,19 @@ export const useCartStore = create<CartStore>()(
   persist(
     (set) => ({
       items: [],
-      addItem: (item) =>
+      addItem: (item) => {
+        const productId = item.productId || item.id || "";
+        const quantity = item.quantity || 1;
+        const unitPrice = Number(item.price) || 0;
+        trackAddToCart({
+          id: productId || item.offerBundle?.offerId || "unknown",
+          name: item.name,
+          value: unitPrice,
+          quantity,
+          currency: "PKR",
+        });
         set((state) => {
-          const productId = item.productId || item.id || "";
           const lineId = item.id || buildLineId({ ...item, productId });
-          const quantity = item.quantity || 1;
           const existing = state.items.find((i) => i.id === lineId);
           if (existing) {
             return {
@@ -97,7 +106,8 @@ export const useCartStore = create<CartStore>()(
               },
             ],
           };
-        }),
+        });
+      },
       removeItem: (id) =>
         set((state) => ({
           items: state.items.filter((i) => i.id !== id),

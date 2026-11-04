@@ -3,10 +3,12 @@ export const ROUTE_PERMISSIONS = {
   '/': 'dashboard.view',
   '/pos': 'pos.view',
   '/orders': 'orders.view',
+  '/orders/new': 'orders.view',
   '/orders/upcoming': 'orders.view',
   '/orders/sales': 'orders.view',
   '/orders/walkin': 'orders.view',
   '/orders/rejected': 'orders.view',
+
   '/customers': 'customers.view',
   '/expenses': 'expenses.view',
   '/expenses/categories': 'expenses.view',

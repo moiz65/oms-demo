@@ -57,6 +57,11 @@ export async function fetchOrders(token, params = {}) {
   return data.orders
 }
 
+export async function fetchOrderById(token, id) {
+  const data = await apiRequest(`/orders/${encodeURIComponent(id)}`, { token })
+  return data.order
+}
+
 /** Daily shift closing: per-branch + combined for a Pakistan business date. */
 export async function fetchShiftClosing(token, params = {}) {
   const query = new URLSearchParams(

@@ -4,6 +4,8 @@ import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
 import LoginPage from '@/features/auth/LoginPage'
 import DashboardPage from '@/features/dashboard/DashboardPage'
 import OrdersPage from '@/features/orders/OrdersPage'
+import ManualOrderPage from '@/features/orders/ManualOrderPage'
+import OrderTransferPage from '@/features/orders/OrderTransferPage'
 import UpcomingOrdersPage from '@/features/orders/UpcomingOrdersPage'
 import SalesOrdersPage from '@/features/orders/SalesOrdersPage'
 import RejectedOrdersPage from '@/features/orders/RejectedOrdersPage'
@@ -55,10 +57,12 @@ export const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'pos', element: <PosPage /> },
       { path: 'orders', element: <OrdersPage /> },
+      { path: 'orders/new', element: <ManualOrderPage /> },
       { path: 'orders/upcoming', element: <UpcomingOrdersPage /> },
       { path: 'orders/sales', element: <SalesOrdersPage /> },
       { path: 'orders/walkin', element: <WalkinOrdersPage /> },
       { path: 'orders/rejected', element: <RejectedOrdersPage /> },
+      { path: 'orders/:orderId/transfer', element: <OrderTransferPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'expenses', element: <ExpensesPage /> },
       { path: 'expenses/categories', element: <ExpenseCategoriesPage /> },

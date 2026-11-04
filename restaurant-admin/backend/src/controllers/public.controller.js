@@ -28,6 +28,18 @@ export async function createPublicOrder(req, res, next) {
       ...req.body,
       source: 'website',
     })
+    // Soft-fail Meta CAPI — never block checkout
+    const eventSourceUrl =
+      req.get('origin') ||
+      req.get('referer') ||
+      undefined
+    import('../services/metaConversions.service.js')
+      .then(({ sendPurchaseEvent }) =>
+        sendPurchaseEvent(order, { eventSourceUrl }),
+      )
+      .catch((err) => {
+        console.warn('[meta-capi] skipped', err?.message || err)
+      })
     sendSuccess(res, { order }, 201)
   } catch (err) {
     next(err)
