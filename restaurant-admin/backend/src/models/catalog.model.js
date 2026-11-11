@@ -1521,3 +1521,117 @@ export async function deleteUserRecord(id) {
   const [result] = await pool.query('DELETE FROM users WHERE id = :id', { id })
   return result.affectedRows > 0
 }
+
+// Website sections (hero banners, promo popups, …)
+const SECTION_TYPES = new Set(['hero_banner', 'promo_popup'])
+
+export function mapWebsiteSection(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    type: SECTION_TYPES.has(row.type) ? row.type : row.type,
+    title: row.title,
+    image: row.image ?? '',
+    ctaLabel: row.cta_label ?? '',
+    ctaUrl: row.cta_url ?? '',
+    sortOrder: Number(row.sort_order ?? 0),
+    active: Boolean(row.active),
+    startAt: row.start_at,
+    endAt: row.end_at,
+    branchId: row.branch_id ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export async function findAllWebsiteSections({ branchId } = {}) {
+  const params = {}
+  let sql = 'SELECT * FROM website_sections'
+  if (branchId) {
+    const clause = catalogBranchClause('branch_id', branchId, { leading: 'WHERE' })
+    sql += clause.sql
+    Object.assign(params, clause.params)
+  }
+  sql += ' ORDER BY sort_order ASC, created_at DESC'
+  const [rows] = await pool.query(sql, params)
+  return rows.map(mapWebsiteSection)
+}
+
+export async function findWebsiteSectionById(id) {
+  const [rows] = await pool.query('SELECT * FROM website_sections WHERE id = :id LIMIT 1', { id })
+  return mapWebsiteSection(rows[0])
+}
+
+/**
+ * Public listing: with branchId → that branch + globals; without → globals only.
+ */
+export async function findActiveScheduledWebsiteSections({ branchId } = {}) {
+  const params = {}
+  let sql = `SELECT * FROM website_sections
+     WHERE active = 1
+       AND (start_at IS NULL OR start_at <= NOW())
+       AND (end_at IS NULL OR end_at >= NOW())`
+  if (branchId) {
+    sql += ' AND (branch_id = :branchId OR branch_id IS NULL)'
+    params.branchId = branchId
+  } else {
+    sql += ' AND branch_id IS NULL'
+  }
+  sql += ' ORDER BY sort_order ASC, created_at DESC'
+  const [rows] = await pool.query(sql, params)
+  return rows.map(mapWebsiteSection)
+}
+
+export async function insertWebsiteSection(data) {
+  await pool.query(
+    `INSERT INTO website_sections (
+       id, type, title, image, cta_label, cta_url,
+       sort_order, active, start_at, end_at, branch_id
+     ) VALUES (
+       :id, :type, :title, :image, :ctaLabel, :ctaUrl,
+       :sortOrder, :active, :startAt, :endAt, :branchId
+     )`,
+    {
+      id: data.id,
+      type: data.type,
+      title: data.title,
+      image: data.image ?? '',
+      ctaLabel: data.ctaLabel ?? '',
+      ctaUrl: data.ctaUrl ?? '',
+      sortOrder: Number(data.sortOrder ?? 0),
+      active: data.active ? 1 : 0,
+      startAt: data.startAt ?? null,
+      endAt: data.endAt ?? null,
+      branchId: data.branchId ?? null,
+    }
+  )
+  return findWebsiteSectionById(data.id)
+}
+
+export async function updateWebsiteSectionRecord(id, data) {
+  await pool.query(
+    `UPDATE website_sections
+     SET title = :title, image = :image, cta_label = :ctaLabel, cta_url = :ctaUrl,
+         sort_order = :sortOrder, active = :active, start_at = :startAt, end_at = :endAt,
+         branch_id = :branchId
+     WHERE id = :id`,
+    {
+      id,
+      title: data.title,
+      image: data.image ?? '',
+      ctaLabel: data.ctaLabel ?? '',
+      ctaUrl: data.ctaUrl ?? '',
+      sortOrder: Number(data.sortOrder ?? 0),
+      active: data.active ? 1 : 0,
+      startAt: data.startAt ?? null,
+      endAt: data.endAt ?? null,
+      branchId: data.branchId ?? null,
+    }
+  )
+  return findWebsiteSectionById(id)
+}
+
+export async function deleteWebsiteSectionRecord(id) {
+  const [result] = await pool.query('DELETE FROM website_sections WHERE id = :id', { id })
+  return result.affectedRows > 0
+}

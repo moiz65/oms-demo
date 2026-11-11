@@ -207,7 +207,7 @@ export function ProductSection({
                     />
                   ) : null}
                   {selectedProduct.outOfStock ? (
-                    <span className="absolute top-3 left-3 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow">
+                    <span className="absolute top-3 left-3 rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground shadow-glow">
                       Out of stock
                     </span>
                   ) : null}
@@ -231,7 +231,7 @@ export function ProductSection({
                       : selectedProduct.discountedPrice != null &&
                         selectedProduct.discountedPrice > 0 &&
                         selectedProduct.discountedPrice < selectedProduct.price)) && (
-                        <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+                        <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
                           {selectedProduct.currency}
                           {formatAmount(getOriginalTotalPrice())}
                         </span>
@@ -377,7 +377,7 @@ export function ProductSection({
 
                   <div className="border-t border-border pt-4 mt-auto">
                     {selectedProduct.outOfStock ? (
-                      <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm font-medium text-red-700 dark:text-red-300">
+                      <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
                         This item is out of stock and cannot be added to the cart.
                       </div>
                     ) : (
@@ -476,7 +476,7 @@ function ProductCard({
         )}
 
         {unavailable ? (
-          <span className="absolute top-3 left-3 z-20 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white uppercase shadow">
+          <span className="absolute top-3 left-3 z-20 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary-foreground uppercase shadow-glow">
             Out of stock
           </span>
         ) : hasDiscount ? (
@@ -519,7 +519,7 @@ function ProductCard({
           </div>
 
           {unavailable ? (
-            <span className="inline-flex h-11 shrink-0 items-center rounded-full border border-red-500/30 bg-red-500/10 px-3 text-[11px] font-semibold tracking-wide text-red-700 uppercase dark:text-red-300">
+            <span className="inline-flex h-11 shrink-0 items-center rounded-full border border-primary/30 bg-primary/10 px-3 text-[11px] font-semibold tracking-wide text-primary uppercase">
               Unavailable
             </span>
           ) : (

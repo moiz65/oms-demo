@@ -288,7 +288,7 @@ export function Cart({
                             </div>
                             <button
                               onClick={() => removeOfferGroup(row.memberIds)}
-                              className="h-8 w-8 rounded-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 flex items-center justify-center shrink-0 cursor-pointer"
+                              className="h-8 w-8 rounded-full hover:bg-primary/10 text-muted-foreground hover:text-primary flex items-center justify-center shrink-0 cursor-pointer"
                               aria-label={`Remove ${row.title}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -349,7 +349,7 @@ export function Cart({
                           </div>
                           <button
                             onClick={() => onRemoveItem(item.id)}
-                            className="h-8 w-8 rounded-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 flex items-center justify-center shrink-0 cursor-pointer"
+                            className="h-8 w-8 rounded-full hover:bg-primary/10 text-muted-foreground hover:text-primary flex items-center justify-center shrink-0 cursor-pointer"
                             aria-label={`Remove ${item.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />

@@ -79,6 +79,7 @@ const navItems = [
     icon: Megaphone,
     children: [
       { title: 'Deals', href: '/marketing/deals' },
+      { title: 'Sections', href: '/marketing/sections' },
       { title: 'Coupons', href: '/marketing/coupons' },
       { title: 'Discounts', href: '/marketing/discounts' },
       { title: 'Offers', href: '/marketing/offers' },
@@ -92,6 +93,7 @@ const navItems = [
       { title: 'Delivery Charges', href: '/settings/shipping' },
       { title: 'Tax Codes', href: '/settings/tax-codes' },
       { title: 'Order Tracking', href: '/settings/tracking' },
+      { title: 'Website Theme', href: '/settings/theme' },
       { title: 'Review Invites', href: '/settings/reviews' },
       { title: 'Users & Roles', href: '/settings/users' },
       { title: 'Roles', href: '/settings/roles' },

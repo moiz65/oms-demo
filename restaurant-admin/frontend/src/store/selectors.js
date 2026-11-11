@@ -17,6 +17,7 @@ export const selectCoupons = (state) => state.marketing.coupons || []
 export const selectDiscounts = (state) => state.marketing.discounts || []
 export const selectOffers = (state) => state.marketing.offers || []
 export const selectDeals = (state) => state.marketing.deals || []
+export const selectWebsiteSections = (state) => state.marketing.sections || []
 export const selectAuth = (state) => state.auth
 export const selectIsAuthenticated = (state) => state.auth.isAuthenticated
 export const selectCurrentUser = (state) => state.auth.user
@@ -262,6 +263,11 @@ export const selectBranchOffers = createSelector(
 export const selectBranchDeals = createSelector(
   [selectDeals, selectSelectedBranchId],
   (deals, branchId) => filterByBranch(deals, branchId, branchCatalogOpts),
+)
+
+export const selectBranchWebsiteSections = createSelector(
+  [selectWebsiteSections, selectSelectedBranchId],
+  (sections, branchId) => filterByBranch(sections, branchId, branchCatalogOpts),
 )
 
 export const selectTopProducts = createSelector(

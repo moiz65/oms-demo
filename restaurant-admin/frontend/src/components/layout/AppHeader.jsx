@@ -50,6 +50,7 @@ const routeLabels = {
   branches: 'Branches',
   marketing: 'Marketing & Promotions',
   deals: 'Deals',
+  sections: 'Sections',
   coupons: 'Coupons',
   discounts: 'Discounts',
   offers: 'Offers',
@@ -58,6 +59,7 @@ const routeLabels = {
   shipping: 'Delivery Charges',
   'tax-codes': 'Tax Codes',
   tracking: 'Order Tracking',
+  theme: 'Website Theme',
   users: 'Users & Roles',
   roles: 'Roles',
 }

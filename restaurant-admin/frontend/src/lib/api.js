@@ -147,6 +147,20 @@ export async function updateTrackingSettings(token, payload) {
   return data.settings
 }
 
+export async function fetchThemeSettings(token) {
+  const data = await apiRequest('/settings/theme', { token })
+  return data.settings
+}
+
+export async function updateThemeSettings(token, payload) {
+  const data = await apiRequest('/settings/theme', {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.settings
+}
+
 // Catalog
 export async function fetchCatalogProducts(token, params = {}) {
   const query = new URLSearchParams(params).toString()
@@ -335,6 +349,27 @@ export async function updateDealRequest(token, id, payload) {
 
 export async function deleteDealRequest(token, id) {
   return apiRequest(`/catalog/deals/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogWebsiteSections(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/sections?${query}` : '/catalog/sections'
+  const data = await apiRequest(path, { token })
+  return data.sections
+}
+
+export async function createWebsiteSectionRequest(token, payload) {
+  const data = await apiRequest('/catalog/sections', { method: 'POST', token, body: payload })
+  return data.section
+}
+
+export async function updateWebsiteSectionRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/sections/${id}`, { method: 'PATCH', token, body: payload })
+  return data.section
+}
+
+export async function deleteWebsiteSectionRequest(token, id) {
+  return apiRequest(`/catalog/sections/${id}`, { method: 'DELETE', token })
 }
 
 export async function fetchCatalogCarts(token, params = {}) {
