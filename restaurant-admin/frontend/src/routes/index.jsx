@@ -25,11 +25,13 @@ import CouponsPage from '@/features/marketing/CouponsPage'
 import DiscountsPage from '@/features/marketing/DiscountsPage'
 import OffersPage from '@/features/marketing/OffersPage'
 import DealsPage from '@/features/marketing/DealsPage'
+import SectionsPage from '@/features/marketing/SectionsPage'
 import PaymentPage from '@/features/settings/PaymentPage'
 import ShippingPage from '@/features/settings/ShippingPage'
 import UsersPage from '@/features/settings/UsersPage'
 import TaxCodesPage from '@/features/settings/TaxCodesPage'
 import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
+import ThemePage from '@/features/settings/ThemePage'
 import ReviewSettingsPage from '@/features/settings/ReviewSettingsPage'
 import RolesPage from '@/features/settings/RolesPage'
 import BranchesPage from '@/features/settings/BranchesPage'
@@ -79,6 +81,7 @@ export const router = createBrowserRouter([
       { path: 'reports/combined', element: <CombinedReportsPage /> },
       { path: 'reports/shift-closing', element: <ShiftClosingPage /> },
       { path: 'marketing/deals', element: <DealsPage /> },
+      { path: 'marketing/sections', element: <SectionsPage /> },
       { path: 'marketing/coupons', element: <CouponsPage /> },
       { path: 'marketing/discounts', element: <DiscountsPage /> },
       { path: 'marketing/offers', element: <OffersPage /> },
@@ -88,6 +91,7 @@ export const router = createBrowserRouter([
       { path: 'settings/shipping', element: <ShippingPage /> },
       { path: 'settings/tax-codes', element: <TaxCodesPage /> },
       { path: 'settings/tracking', element: <OrderTrackingPage /> },
+      { path: 'settings/theme', element: <ThemePage /> },
       { path: 'settings/reviews', element: <ReviewSettingsPage /> },
       { path: 'settings/users', element: <UsersPage /> },
       { path: 'settings/roles', element: <RolesPage /> },

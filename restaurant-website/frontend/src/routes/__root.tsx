@@ -12,6 +12,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { MetaPixelSpaPageViews } from "@/components/MetaPixel";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { META_PIXEL_BOOTSTRAP, META_PIXEL_ID } from "@/lib/metaPixel";
 
 function NotFoundComponent() {
   return (
@@ -118,9 +120,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MetaPixelSpaPageViews />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <ThemeProvider>
+        <MetaPixelSpaPageViews />
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

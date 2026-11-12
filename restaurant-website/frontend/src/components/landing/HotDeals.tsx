@@ -160,7 +160,7 @@ function DealCard({
               Rs {formatAmount(deal.price)}
             </p>
             {hasCompare ? (
-              <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+              <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
                 Rs {formatAmount(deal.originalPrice)}
               </span>
             ) : null}
@@ -508,7 +508,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                         Rs {formatAmount(dealTotalPrice())}
                       </span>
                       {hasCompare ? (
-                        <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+                        <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
                           Rs {formatAmount(Number(selectedDeal.originalPrice) * quantity)}
                         </span>
                       ) : null}

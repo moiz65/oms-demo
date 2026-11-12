@@ -5,6 +5,7 @@ import * as reviewController from '../controllers/review.controller.js'
 const router = Router()
 
 router.get('/tracking-settings', publicController.getTrackingSettings)
+router.get('/theme', publicController.getPublicTheme)
 router.post('/orders', publicController.createPublicOrder)
 router.get('/orders/:id', publicController.getPublicOrder)
 router.get('/orders/:id/review', reviewController.getPublicReviewEligibility)
@@ -13,6 +14,7 @@ router.get('/integrations/meta-pixel', publicController.getPublicMetaPixelConfig
 router.get('/meta-catalog.csv', publicController.getMetaCatalogFeedCsv)
 router.get('/menu', publicController.getPublicMenu)
 router.get('/deals', publicController.getPublicDeals)
+router.get('/sections', publicController.getPublicWebsiteSections)
 router.get('/offers', publicController.getPublicOffers)
 router.get('/reviews', reviewController.getPublicReviews)
 router.get('/shipping-methods', publicController.getPublicShippingMethods)

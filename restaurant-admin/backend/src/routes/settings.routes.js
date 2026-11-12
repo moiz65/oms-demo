@@ -15,6 +15,9 @@ router.delete('/integrations/meta-pixel', authenticate, requirePermission('setti
 router.get('/tracking', authenticate, requirePermission('settings.view'), settingsController.getTrackingSettings)
 router.patch('/tracking', authenticate, requirePermission('settings.manage'), settingsController.updateTrackingSettings)
 
+router.get('/theme', authenticate, requirePermission('settings.view'), settingsController.getThemeSettings)
+router.patch('/theme', authenticate, requirePermission('settings.manage'), settingsController.updateThemeSettings)
+
 router.get(
   '/delivery-charges',
   authenticate,

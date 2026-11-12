@@ -1,4 +1,5 @@
 import * as trackingService from '../services/tracking.service.js'
+import * as themeService from '../services/theme.service.js'
 import * as catalogService from '../services/catalog.service.js'
 import * as pricingService from '../services/pricing.service.js'
 import * as orderService from '../services/order.service.js'
@@ -10,6 +11,15 @@ export async function getTrackingSettings(req, res, next) {
   try {
     const settings = await trackingService.getPublicTrackingSettings()
     sendSuccess(res, { settings })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getPublicTheme(req, res, next) {
+  try {
+    const theme = await themeService.getPublicTheme()
+    sendSuccess(res, { theme })
   } catch (err) {
     next(err)
   }
@@ -85,6 +95,15 @@ export async function getPublicDeals(req, res, next) {
   try {
     const deals = await catalogService.getPublicDeals(req.query)
     sendSuccess(res, { deals })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getPublicWebsiteSections(req, res, next) {
+  try {
+    const sections = await catalogService.getPublicWebsiteSections(req.query)
+    sendSuccess(res, sections)
   } catch (err) {
     next(err)
   }

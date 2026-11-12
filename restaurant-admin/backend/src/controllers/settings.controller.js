@@ -1,4 +1,5 @@
 import * as trackingService from '../services/tracking.service.js'
+import * as themeService from '../services/theme.service.js'
 import * as deliveryChargeService from '../services/deliveryCharge.service.js'
 import * as deliveryAreaService from '../services/deliveryArea.service.js'
 import * as integrationService from '../services/integration.service.js'
@@ -60,6 +61,24 @@ export async function getTrackingSettings(req, res, next) {
 export async function updateTrackingSettings(req, res, next) {
   try {
     const settings = await trackingService.updateTrackingSettings(req.body)
+    sendSuccess(res, { settings })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getThemeSettings(req, res, next) {
+  try {
+    const settings = await themeService.getThemeSettings()
+    sendSuccess(res, { settings })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateThemeSettings(req, res, next) {
+  try {
+    const settings = await themeService.updateThemeSettings(req.body || {})
     sendSuccess(res, { settings })
   } catch (err) {
     next(err)

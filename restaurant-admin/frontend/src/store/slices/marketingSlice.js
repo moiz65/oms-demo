@@ -2,13 +2,14 @@ import { createSlice } from '@reduxjs/toolkit'
 
 const marketingSlice = createSlice({
   name: 'marketing',
-  initialState: { coupons: [], discounts: [], offers: [], deals: [] },
+  initialState: { coupons: [], discounts: [], offers: [], deals: [], sections: [] },
   reducers: {
     setMarketing: (state, action) => {
       state.coupons = action.payload.coupons ?? state.coupons
       state.discounts = action.payload.discounts ?? state.discounts
       state.offers = action.payload.offers ?? state.offers
       state.deals = action.payload.deals ?? state.deals
+      state.sections = action.payload.sections ?? state.sections
     },
     setCoupons: (state, action) => {
       state.coupons = action.payload
@@ -21,6 +22,9 @@ const marketingSlice = createSlice({
     },
     setDeals: (state, action) => {
       state.deals = action.payload
+    },
+    setWebsiteSections: (state, action) => {
+      state.sections = action.payload
     },
     addCoupon: (state, action) => {
       state.coupons.unshift(action.payload)
@@ -62,6 +66,16 @@ const marketingSlice = createSlice({
     deleteDeal: (state, action) => {
       state.deals = state.deals.filter((d) => d.id !== action.payload)
     },
+    addWebsiteSection: (state, action) => {
+      state.sections.unshift(action.payload)
+    },
+    updateWebsiteSection: (state, action) => {
+      const idx = state.sections.findIndex((s) => s.id === action.payload.id)
+      if (idx !== -1) state.sections[idx] = action.payload
+    },
+    deleteWebsiteSection: (state, action) => {
+      state.sections = state.sections.filter((s) => s.id !== action.payload)
+    },
   },
 })
 
@@ -71,9 +85,11 @@ export const {
   setDiscounts,
   setOffers,
   setDeals,
+  setWebsiteSections,
   addCoupon, updateCoupon, deleteCoupon,
   addDiscount, updateDiscount, deleteDiscount,
   addOffer, updateOffer, deleteOffer,
   addDeal, updateDeal, deleteDeal,
+  addWebsiteSection, updateWebsiteSection, deleteWebsiteSection,
 } = marketingSlice.actions
 export default marketingSlice.reducer
