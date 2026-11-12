@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
@@ -532,7 +532,7 @@ export function isMenuItemAvailable(item: {
 }
 
 function apiOrigin() {
-  const base = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
+  const base = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
   if (base.startsWith("http")) {
     return base.replace(/\/api\/?$/, "");
   }
@@ -540,7 +540,7 @@ function apiOrigin() {
   if (configuredOrigin?.startsWith("http")) {
     return configuredOrigin.replace(/\/$/, "");
   }
-  return "https://orange-raccoon-906628.hostingersite.com";
+  return "http://localhost:5000";
 }
 
 export function resolveMediaUrl(path?: string | null) {

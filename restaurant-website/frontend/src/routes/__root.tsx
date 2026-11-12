@@ -12,7 +12,6 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { MetaPixelSpaPageViews } from "@/components/MetaPixel";
-import { META_PIXEL_BOOTSTRAP, META_PIXEL_ID } from "@/lib/metaPixel";
 
 function NotFoundComponent() {
   return (
@@ -105,19 +104,6 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en" className="dark">
       <head>
         <HeadContent />
-        {/* Meta Pixel base code — every page */}
-        <script
-          dangerouslySetInnerHTML={{ __html: META_PIXEL_BOOTSTRAP }}
-        />
-        <noscript>
-          <img
-            height="1"
-            width="1"
-            style={{ display: "none" }}
-            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
-            alt=""
-          />
-        </noscript>
       </head>
       <body>
         {children}

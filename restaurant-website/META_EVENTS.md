@@ -1,6 +1,10 @@
 # Meta Pixel & Conversions API — verify events
 
-Pixel ID is set via `VITE_META_PIXEL_ID` (website). Server Purchase uses admin env: `META_PIXEL_ID`, `META_APP_ID`, `META_APP_SECRET` (optional `META_CAPI_ACCESS_TOKEN`).
+Meta Pixel can be connected in the admin portal under **Settings → Integration
+Settings**; when configured there, the website receives only the enabled Pixel
+ID from the public API and the server uses the encrypted access token. The
+build-time `VITE_META_PIXEL_ID` and admin `META_PIXEL_ID`/app credential
+environment variables remain fallbacks when no admin integration record exists.
 
 ## Events fired
 
@@ -16,7 +20,7 @@ Currency: **PKR**.
 
 ## Test checklist (after deploy)
 
-1. Open [Events Manager](https://business.facebook.com/events_manager) → select pixel `1875474837137212`.
+1. Open [Events Manager](https://business.facebook.com/events_manager) → select the pixel configured by `VITE_META_PIXEL_ID`.
 2. Open **Test events**. Optionally set `META_TEST_EVENT_CODE` on the admin API to the code shown there (server Purchase only).
 3. Install [Meta Pixel Helper](https://chrome.google.com/webstore/detail/meta-pixel-helper/fdgfkebogiimcoedlicjlajpkdmockpc) (Chrome).
 4. On the live site:
@@ -38,3 +42,21 @@ META_CAPI_ACCESS_TOKEN=your_token_here
 ## Deduplication
 
 Browser and server both send `eventID` / `event_id` = order id so Meta counts one Purchase.
+
+## Sync products to a Meta catalog
+
+Pixel events report product activity; they do not import products into Commerce
+Manager. The admin API exposes a scheduled CSV feed at
+`https://YOUR-ADMIN-API-HOST/api/public/meta-catalog.csv`. Set
+`META_CATALOG_WEBSITE_URL` in `restaurant-admin/.env` to the public website
+origin, and set `META_CATALOG_MEDIA_BASE_URL` if product images use relative
+`/uploads/...` URLs (otherwise `VITE_API_ORIGIN` is used). The feed includes
+active and out-of-stock products, drinks, add-ons, and deals with public images.
+Its IDs match event IDs: product/drink IDs are unchanged, add-ons use
+`addon:<id>`, and deals use `deal:<id>`. Offers report their selected catalog
+product IDs in events instead of a non-catalog `offer:<id>`.
+
+In Commerce Manager, add this URL as a scheduled data feed and set a refresh
+schedule. Check the feed diagnostics there for any rejected products. Product
+cards on the website also expose Schema.org Product/Offer microdata, but that
+markup is not a replacement for the catalog feed.

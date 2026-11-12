@@ -1,7 +1,52 @@
 import * as trackingService from '../services/tracking.service.js'
 import * as deliveryChargeService from '../services/deliveryCharge.service.js'
 import * as deliveryAreaService from '../services/deliveryArea.service.js'
+import * as integrationService from '../services/integration.service.js'
 import { sendSuccess } from '../utils/response.js'
+
+export async function getMetaPixelIntegration(_req, res, next) {
+  try {
+    sendSuccess(res, { integration: await integrationService.getMetaPixelIntegration() })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function listEnabledIntegrations(_req, res, next) {
+  try {
+    const integrations = await integrationService.listEnabledIntegrations()
+    sendSuccess(res, { integrations })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function connectMetaPixel(req, res, next) {
+  try {
+    const integration = await integrationService.connectMetaPixel(req.body || {})
+    sendSuccess(res, { integration })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateMetaPixelEnabled(req, res, next) {
+  try {
+    const integration = await integrationService.updateMetaPixelEnabled(req.body?.enabled)
+    sendSuccess(res, { integration })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function disconnectMetaPixel(_req, res, next) {
+  try {
+    const integration = await integrationService.disconnectMetaPixel()
+    sendSuccess(res, { integration })
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function getTrackingSettings(req, res, next) {
   try {

@@ -181,14 +181,25 @@ function BogoOfferBuilder({
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
+    const catalogProductIds = [
+      ...(offer.products || []),
+      ...(offer.buyProducts || []),
+      ...(offer.getProducts || []),
+    ].map((product) => product.id);
     trackViewContent({
-      id: `offer:${offer.id}`,
+      ids: catalogProductIds,
       name: offer.title,
       value: 0,
       currency: "PKR",
       contentType: "product",
     });
-  }, [offer.id, offer.title]);
+  }, [
+    offer.id,
+    offer.title,
+    offer.products,
+    offer.buyProducts,
+    offer.getProducts,
+  ]);
 
   const buyCount = selectionTotal(buyQty);
   const getCount = selectionTotal(getQty);

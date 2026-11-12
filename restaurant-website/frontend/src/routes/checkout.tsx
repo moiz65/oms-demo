@@ -30,11 +30,19 @@ function CheckoutComponent() {
       value,
       numItems,
       currency: "PKR",
-      contents: items.map((item) => ({
-        id: item.productId || item.id,
-        quantity: item.quantity || 1,
-        item_price: Number(item.price) || 0,
-      })),
+      contents: items.flatMap((item) =>
+        item.offerBundle?.lines.length
+          ? item.offerBundle.lines.map((line) => ({
+              id: line.productId,
+              quantity: line.qty * (item.quantity || 1),
+              item_price: line.role === "get" ? 0 : line.price,
+            }))
+          : [{
+              id: item.productId || item.id,
+              quantity: item.quantity || 1,
+              item_price: Number(item.price) || 0,
+            }],
+      ),
     });
   }, [items]);
 

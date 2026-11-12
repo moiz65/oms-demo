@@ -33,6 +33,8 @@ import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
 import ReviewSettingsPage from '@/features/settings/ReviewSettingsPage'
 import RolesPage from '@/features/settings/RolesPage'
 import BranchesPage from '@/features/settings/BranchesPage'
+import IntegrationsPage from '@/features/settings/IntegrationsPage'
+import EnabledIntegrationsPage from '@/features/marketing/EnabledIntegrationsPage'
 import PosPage from '@/features/pos/PosPage'
 import ExpensesPage from '@/features/expenses/ExpensesPage'
 import ExpenseCategoriesPage from '@/features/expenses/ExpenseCategoriesPage'
@@ -80,6 +82,8 @@ export const router = createBrowserRouter([
       { path: 'marketing/coupons', element: <CouponsPage /> },
       { path: 'marketing/discounts', element: <DiscountsPage /> },
       { path: 'marketing/offers', element: <OffersPage /> },
+      { path: 'marketing/integrations', element: <EnabledIntegrationsPage /> },
+      { path: 'settings/integrations', element: <IntegrationsPage /> },
       { path: 'settings/payment', element: <PaymentPage /> },
       { path: 'settings/shipping', element: <ShippingPage /> },
       { path: 'settings/tax-codes', element: <TaxCodesPage /> },

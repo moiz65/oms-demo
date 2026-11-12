@@ -84,6 +84,11 @@ export const useCartStore = create<CartStore>()(
           value: unitPrice,
           quantity,
           currency: "PKR",
+          contents: item.offerBundle?.lines.map((line) => ({
+            id: line.productId,
+            quantity: line.qty * quantity,
+            item_price: line.role === "get" ? 0 : line.price,
+          })),
         });
         set((state) => {
           const lineId = item.id || buildLineId({ ...item, productId });
