@@ -15,7 +15,7 @@ export function FAQ() {
   const [open, setOpen] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-20 lg:py-28 bg-surface/40">
+    <section id="faq" className="theme-section-pad bg-surface/40">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="FAQ"

@@ -13,10 +13,10 @@ function OrderSuccess() {
   const { orderId } = Route.useSearch();
 
   return (
-    <div className="min-h-screen flex items-center justify-center pt-24 pb-16 bg-surface/30">
-      <div className="text-center max-w-md bg-card rounded-3xl p-8 border border-border shadow-elegant">
-        <div className="h-24 w-24 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-6">
-          <CheckCircle className="h-12 w-12 text-green-500" />
+    <div className="min-h-screen flex items-center justify-center bg-background theme-section-pad">
+      <div className="theme-card text-center max-w-md bg-card rounded-3xl p-8 border border-border shadow-elegant">
+        <div className="theme-success-soft h-24 w-24 rounded-full border flex items-center justify-center mx-auto mb-6">
+          <CheckCircle className="h-12 w-12 text-primary" />
         </div>
         <h1 className="text-3xl font-bold mb-4">Order Placed Successfully!</h1>
         <p className="text-muted-foreground mb-4">

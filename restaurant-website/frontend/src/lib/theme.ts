@@ -36,8 +36,8 @@ export const DEFAULT_THEME: WebsiteTheme = {
     accentForeground: "oklch(0.985 0 0)",
     destructive: "oklch(0.62 0.24 27)",
     destructiveForeground: "oklch(0.985 0 0)",
-    border: "oklch(1 0 0 / 8%)",
-    input: "oklch(1 0 0 / 12%)",
+    border: "color-mix(in oklab, oklch(0.985 0 0) 12%, transparent)",
+    input: "color-mix(in oklab, oklch(0.985 0 0) 16%, transparent)",
     ring: "oklch(0.585 0.245 27)",
     fontDisplay: "Space Grotesk",
     fontSans: "Inter",
@@ -112,7 +112,18 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
   const layout = { ...DEFAULT_THEME.layout, ...(theme.layout || {}) };
 
   for (const [key, cssVar] of Object.entries(TOKEN_TO_CSS)) {
-    const value = tokens[key];
+    let value = tokens[key];
+    // Soften legacy bright white border/input tokens saved from older presets.
+    if (
+      (key === "border" || key === "input") &&
+      value &&
+      /^oklch\(\s*1(\.0+)?\s+0\s+0/i.test(value)
+    ) {
+      value =
+        key === "border"
+          ? DEFAULT_THEME.tokens.border
+          : DEFAULT_THEME.tokens.input;
+    }
     if (value) root.style.setProperty(cssVar, value);
   }
 
@@ -121,6 +132,15 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
   }
   if (tokens.fontSans) {
     root.style.setProperty("--font-sans", cssFontStack(tokens.fontSans));
+  }
+
+  // Keep popover / surface-adjacent chrome aligned with themed cards.
+  if (tokens.card) {
+    root.style.setProperty("--popover", tokens.card);
+    root.style.setProperty("--popover-foreground", tokens.cardForeground || tokens.foreground || DEFAULT_THEME.tokens.foreground);
+  }
+  if (tokens.surface) {
+    root.style.setProperty("--sidebar", tokens.surface);
   }
 
   ensureGoogleFonts([tokens.fontDisplay, tokens.fontSans].filter(Boolean) as string[]);
@@ -133,6 +153,27 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
   root.dataset.cardStyle = layout.cardStyle || "elevated";
   root.dataset.headingWeight = layout.headingWeight || "bold";
   root.dataset.themePreset = theme.presetId || DEFAULT_THEME.presetId;
+
+  // Keep sticky category bar + section scroll margins aligned with nav height.
+  const navOffset =
+    layout.navStyle === "minimal"
+      ? "4rem"
+      : layout.navStyle === "compact"
+        ? "4.75rem"
+        : layout.navStyle === "comfortable"
+          ? "6.25rem"
+          : "8.25rem";
+  root.style.setProperty("--nav-sticky-offset", navOffset);
+  root.style.setProperty("--categories-bar-height", "3.35rem");
+  root.style.setProperty(
+    "--sticky-stack-offset",
+    `calc(${navOffset} + var(--categories-bar-height) + 0.5rem)`,
+  );
+
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeColorMeta && tokens.background) {
+    themeColorMeta.setAttribute("content", tokens.background);
+  }
 }
 
 export function normalizeTheme(raw: Partial<WebsiteTheme> | null | undefined): WebsiteTheme {

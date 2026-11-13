@@ -26,6 +26,28 @@ export const uploadImage = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 }).single('image')
 
+function excelFileFilter(_req, file, cb) {
+  const name = String(file.originalname || '').toLowerCase()
+  const okMime = [
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel',
+    'application/octet-stream',
+  ].includes(file.mimetype)
+  const okExt = name.endsWith('.xlsx') || name.endsWith('.xls')
+  if (!okMime && !okExt) {
+    cb(new ApiError(400, 'Only Excel files (.xlsx) are allowed'))
+    return
+  }
+  cb(null, true)
+}
+
+/** Memory storage for product bulk import spreadsheets. */
+export const uploadExcel = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: excelFileFilter,
+  limits: { fileSize: 8 * 1024 * 1024 },
+}).single('file')
+
 /** Local disk fallback when Cloudinary is not configured. */
 export function saveBufferLocally(buffer, ext = '.jpg') {
   const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext)

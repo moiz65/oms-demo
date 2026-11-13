@@ -41,7 +41,7 @@ function StepIcon({ status, active, done }: { status: string; active: boolean; d
     "h-8 w-8 sm:h-10 sm:w-10 rounded-full flex items-center justify-center border-2 transition-colors shrink-0";
   if (done) {
     return (
-      <div className={`${base} border-green-500 bg-green-500/10 text-green-500`}>
+      <div className={`${base} border-primary bg-primary/10 text-primary`}>
         <Check className="h-4 w-4 sm:h-5 sm:w-5" />
       </div>
     );
@@ -162,9 +162,9 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
   const restaurant = order.restaurant;
 
   return (
-    <div className="min-h-screen pt-20 sm:pt-[150px] pb-12 sm:pb-16 bg-surface/30">
+    <div className="min-h-screen bg-background pt-20 sm:pt-[150px] pb-12 sm:pb-16">
       <div className="mx-auto max-w-3xl px-3 sm:px-4 md:px-6">
-        <div className="bg-card rounded-2xl sm:rounded-3xl border border-border shadow-elegant overflow-hidden">
+        <div className="theme-card bg-card rounded-2xl sm:rounded-3xl border border-border shadow-elegant overflow-hidden">
           {/* Header */}
           <div className="bg-gradient-primary/10 border-b border-border px-4 sm:px-6 py-4 sm:py-5">
             <div className="flex items-start sm:items-center gap-3 sm:gap-4">
@@ -245,7 +245,7 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
 
             <div>
               <h3 className="font-semibold text-sm sm:text-base mb-3">Order details</h3>
-              <div className="rounded-2xl border divide-y">
+              <div className="theme-card rounded-2xl border border-border bg-card divide-y divide-border">
                 {order.items.map((item, i) => (
                   <div
                     key={i}
@@ -273,7 +273,7 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
             {(order.deliveryType || order.payment) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs sm:text-sm">
                 {order.deliveryType && (
-                  <div className="rounded-xl border p-3 sm:p-4">
+                  <div className="theme-card rounded-xl border border-border bg-card p-3 sm:p-4">
                     <p className="text-muted-foreground mb-1">Delivery</p>
                     <p className="font-medium capitalize">{order.deliveryType}</p>
                     {order.deliveryType === "pickup" && order.branch && (
@@ -288,7 +288,7 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                   </div>
                 )}
                 {order.payment && (
-                  <div className="rounded-xl border p-3 sm:p-4">
+                  <div className="theme-card rounded-xl border border-border bg-card p-3 sm:p-4">
                     <p className="text-muted-foreground mb-1">Payment</p>
                     <p className="font-medium capitalize">{order.payment}</p>
                   </div>
@@ -297,7 +297,7 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
             )}
 
             {order.instructions && (
-              <div className="rounded-xl border p-3 sm:p-4 text-xs sm:text-sm">
+              <div className="theme-card rounded-xl border border-border bg-card p-3 sm:p-4 text-xs sm:text-sm">
                 <p className="text-muted-foreground mb-1">Instructions</p>
                 <p className="break-words">{order.instructions}</p>
               </div>

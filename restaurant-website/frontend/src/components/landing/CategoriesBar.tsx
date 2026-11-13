@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMenuStore } from "@/store/MenuStore";
+import { cn } from "@/lib/utils";
 
 export function Categories({ sticky = false }: { sticky?: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -47,6 +48,10 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
     }
   };
 
+  useEffect(() => {
+    handleScroll();
+  }, [chips.length]);
+
   if (chips.length <= 1) return null;
 
   // Highlight only — do not filter other categories out of the menu.
@@ -54,16 +59,18 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
 
   return (
     <div
-      className={`w-full bg-gradient-primary shadow-md border-y border-primary/40 ${
-        sticky ? "sticky top-[74px] sm:top-[80px] md:top-[128px] lg:top-[129px] z-40" : ""
-      }`}
+      className={cn(
+        "w-full border-y border-border/70 bg-background/95 backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",
+        sticky && "sticky z-40 theme-sticky-under-nav",
+      )}
     >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative py-2.5 flex items-center">
         {showLeft && (
           <button
             onClick={() => scroll("left")}
             aria-label="Scroll Left"
-            className="absolute left-2 z-10 h-7 w-7 rounded-full bg-white/90 text-primary shadow-md flex items-center justify-center hover:bg-white transition-all cursor-pointer"
+            className="absolute left-2 z-10 h-8 w-8 rounded-full border border-border bg-card text-foreground shadow-md flex items-center justify-center hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -72,7 +79,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="flex items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-6"
+          className="flex items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-8"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
           {chips.map((category) => {
@@ -115,11 +122,12 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
                     }
                   }, 60);
                 }}
-                className={`shrink-0 px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                className={cn(
+                  "shrink-0 px-4 py-2 rounded-full text-[11px] sm:text-xs font-semibold uppercase tracking-wide transition-all duration-200 whitespace-nowrap cursor-pointer border",
                   isActive
-                    ? "bg-white text-primary shadow-lg ring-2 ring-white/50"
-                    : "bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                }`}
+                    ? "bg-gradient-primary text-primary-foreground border-transparent shadow-glow"
+                    : "bg-card/80 text-muted-foreground border-border hover:text-foreground hover:border-primary/35 hover:bg-primary/5",
+                )}
               >
                 {category.name}
               </motion.button>
@@ -131,7 +139,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
           <button
             onClick={() => scroll("right")}
             aria-label="Scroll Right"
-            className="absolute right-2 z-10 h-7 w-7 rounded-full bg-white/90 text-primary shadow-md flex items-center justify-center hover:bg-white transition-all cursor-pointer"
+            className="absolute right-2 z-10 h-8 w-8 rounded-full border border-border bg-card text-foreground shadow-md flex items-center justify-center hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

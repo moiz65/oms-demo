@@ -53,7 +53,7 @@ const emptyForm = {
   customerName: '',
   customerEmail: '',
   customerPhone: '',
-  status: 'pending',
+  status: 'delivered',
   notes: '',
   couponCode: '',
   items: [{ ...emptyItem }],

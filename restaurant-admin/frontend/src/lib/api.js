@@ -174,6 +174,89 @@ export async function createProductRequest(token, payload) {
   return data.product
 }
 
+async function downloadCatalogBinary(path, token, fallbackName) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: 'GET',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(body.message || 'Download failed', response.status)
+  }
+  const blob = await response.blob()
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const match = disposition.match(/filename="?([^"]+)"?/i)
+  const filename = match?.[1] || fallbackName
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return { filename }
+}
+
+export async function downloadProductImportTemplate(token) {
+  return downloadCatalogBinary(
+    '/catalog/products/import-template',
+    token,
+    'product-import-template.xlsx',
+  )
+}
+
+export async function exportProductsExcel(token) {
+  return downloadCatalogBinary(
+    '/catalog/products/export',
+    token,
+    `products-export-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  )
+}
+
+export async function importProductsExcel(token, file, { updateExisting = false } = {}) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('updateExisting', updateExisting ? 'true' : 'false')
+  const response = await fetch(`${API_BASE}/catalog/products/import`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Import failed', response.status)
+  return body.data
+}
+
+export async function downloadOrderImportTemplate(token) {
+  return downloadCatalogBinary(
+    '/orders/import-template',
+    token,
+    'order-import-template.xlsx',
+  )
+}
+
+export async function exportOrdersExcel(token) {
+  return downloadCatalogBinary(
+    '/orders/export',
+    token,
+    `orders-export-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  )
+}
+
+export async function importOrdersExcel(token, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await fetch(`${API_BASE}/orders/import`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Import failed', response.status)
+  return body.data
+}
+
 export async function updateProductRequest(token, id, payload) {
   const data = await apiRequest(`/catalog/products/${id}`, { method: 'PATCH', token, body: payload })
   return data.product

@@ -70,7 +70,7 @@ export function Reviews() {
       : "Customer feedback approved in the admin panel.";
 
   return (
-    <section id="reviews" className="py-20 lg:py-28">
+    <section id="reviews" className="theme-section-pad">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Reviews"
