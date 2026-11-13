@@ -223,6 +223,9 @@ export const removeBranch = wrap(async (req, res) => {
 export const listCarts = wrap(async (req, res) => {
   sendSuccess(res, { carts: await catalogService.listCarts(req.query) })
 })
+export const sendCartOfferEmail = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.sendCartOfferEmail(req.params.id, req.body, req.user))
+})
 export const createCart = wrap(async (req, res) => {
   sendSuccess(res, { cart: await catalogService.createCart(req.body) }, 201)
 })

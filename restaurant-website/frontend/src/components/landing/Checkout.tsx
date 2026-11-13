@@ -201,6 +201,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
       try {
         const quote = await fetchCheckoutQuote(quoteItems(), appliedCoupon || null, {
           deliveryType,
+          branchId: branchId || orderingBranch?.id || branches.find((b) => b.isPrimary)?.id || branches[0]?.id || null,
           shippingMethodId: deliveryType === "delivery" ? shippingMethodId : null,
           deliveryAreaId: deliveryType === "delivery" ? deliveryAreaId || null : null,
         });
@@ -385,6 +386,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     const code = couponCode.trim().toUpperCase();
     if (!code) {
       setCouponMsg("Enter a coupon code");
+      return;
+    }
+    if (!/^COUPON\d{4}$/.test(code)) {
+      setCouponMsg("Coupon code must be COUPON followed by 4 digits (for example, COUPON8716)");
       return;
     }
     setCouponBusy(true);
@@ -993,9 +998,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   <div className="flex gap-2">
                     <input
                       type="text"
+                      maxLength={10}
                       value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                      placeholder="e.g. WELCOME10"
+                      onChange={(e) => setCouponCode(e.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 10))}
+                      placeholder="COUPON8716"
                       className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-border bg-surface text-sm font-mono uppercase focus:outline-none focus:border-primary"
                       disabled={Boolean(appliedCoupon)}
                     />

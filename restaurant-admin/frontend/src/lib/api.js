@@ -1,7 +1,7 @@
 // All hosts come from restaurant-admin/.env (VITE_API_URL / VITE_API_ORIGIN).
 // Dev default: Vite proxy (/api → localhost:5000).
-const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'https://orange-raccoon-906628.hostingersite.com'
-const API_BASE = import.meta.env.VITE_API_URL || 'https://orange-raccoon-906628.hostingersite.com/api'
+const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5000'
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -68,6 +68,16 @@ export async function fetchShiftClosing(token, params = {}) {
   return apiRequest(path, { token })
 }
 
+export async function fetchReportData(token, type, params = {}) {
+  const query = new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value != null && value !== ''),
+    ),
+  ).toString()
+  const path = query ? `/reports/${type}?${query}` : `/reports/${type}`
+  return apiRequest(path, { token })
+}
+
 export async function createOrder(token, payload) {
   const data = await apiRequest('/orders', {
     method: 'POST',
@@ -128,6 +138,20 @@ export async function deleteCustomerRequest(token, id) {
   })
 }
 
+export async function fetchAppearanceSettings(token) {
+  const data = await apiRequest('/settings/appearance', { token })
+  return data.settings
+}
+
+export async function updateAppearanceSettings(token, darkPalette) {
+  const data = await apiRequest('/settings/appearance', {
+    method: 'PUT',
+    token,
+    body: { darkPalette },
+  })
+  return data.settings
+}
+
 export async function fetchTrackingSettings(token) {
   const data = await apiRequest('/settings/tracking', { token })
   return data.settings
@@ -140,6 +164,34 @@ export async function updateTrackingSettings(token, payload) {
     body: payload,
   })
   return data.settings
+}
+
+export async function fetchAbandonedCartEmailTemplate(token) {
+  const data = await apiRequest('/settings/abandoned-cart-email', { token })
+  return data.template
+}
+
+export async function updateAbandonedCartEmailTemplate(token, payload) {
+  const data = await apiRequest('/settings/abandoned-cart-email', {
+    method: 'PUT',
+    token,
+    body: payload,
+  })
+  return data.template
+}
+
+export async function fetchOrderUpdateEmailTemplate(token) {
+  const data = await apiRequest('/settings/order-update-email', { token })
+  return data.template
+}
+
+export async function updateOrderUpdateEmailTemplate(token, payload) {
+  const data = await apiRequest('/settings/order-update-email', {
+    method: 'PUT',
+    token,
+    body: payload,
+  })
+  return data.template
 }
 
 // Catalog
@@ -339,6 +391,14 @@ export async function fetchCatalogCarts(token, params = {}) {
   return data.carts
 }
 
+export async function sendCartOfferEmailRequest(token, id, payload) {
+  return apiRequest(`/catalog/carts/${id}/offer-email`, {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+}
+
 export async function updateCartRequest(token, id, payload) {
   const data = await apiRequest(`/catalog/carts/${id}`, {
     method: 'PATCH',
@@ -352,7 +412,7 @@ export async function deleteCartRequest(token, id) {
   return apiRequest(`/catalog/carts/${id}`, { method: 'DELETE', token })
 }
 
-export async function uploadCatalogImage(token, file) {
+export async function uploadCatalogImage(token, file, { requirePublic = false } = {}) {
   const formData = new FormData()
   formData.append('image', file)
   const response = await fetch(`${API_BASE}/catalog/upload`, {
@@ -362,7 +422,8 @@ export async function uploadCatalogImage(token, file) {
   })
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(body.message || 'Upload failed')
-  return body.data.url
+  const url = body.data.url
+  return requirePublic && !url.startsWith('/uploads/') ? resolveMediaUrl(url) : url
 }
 
 export async function generateCatalogImageRequest(token, { title, description, kind }) {
@@ -375,9 +436,9 @@ export async function generateCatalogImageRequest(token, { title, description, k
 }
 
 function apiOrigin() {
-  return API_BASE.startsWith('http')
-    ? API_BASE.replace(/\/api\/?$/, '')
-    : BACKEND_ORIGIN
+  if (API_BASE.startsWith('http')) return API_BASE.replace(/\/api\/?$/, '')
+  if (import.meta.env.VITE_API_ORIGIN) return BACKEND_ORIGIN
+  return import.meta.env.DEV ? BACKEND_ORIGIN : window.location.origin
 }
 
 export function resolveMediaUrl(path) {

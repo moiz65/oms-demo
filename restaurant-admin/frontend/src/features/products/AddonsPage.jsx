@@ -130,6 +130,12 @@ export default function AddonsPage() {
     }
   }
 
+  const handleBulkStatusChange = async (addon, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateAddonRequest(token, addon.id, { status })
+    dispatch(updateAddon(updated))
+  }
+
   const columns = [
     {
       header: 'Addon',
@@ -193,7 +199,16 @@ export default function AddonsPage() {
         actionLabel={canEdit ? 'Add Addon' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={addons} columns={columns} searchKey="name" />
+      <DataTable
+        data={addons}
+        columns={columns}
+        searchKey="name"
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
       <FormDialog
         open={open}
         onOpenChange={handleOpenChange}

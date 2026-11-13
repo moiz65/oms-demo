@@ -60,6 +60,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addOrder, setOrders, updateOrderStatus, updateOrder, deleteOrder } from '@/store/slices/ordersSlice'
 import { addDemoOrder, updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
 import {
+  selectAccessibleBranches,
   selectAccessibleActiveBranches,
   selectBranchAddons,
   selectAuth,
@@ -73,7 +74,7 @@ import {
   selectSelectedBranchId,
   selectWriteBranchId,
 } from '@/store/selectors'
-import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
+import { formatCurrency, formatDate, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { BranchBadge } from '@/components/shared/BranchBadge'
 import {
@@ -108,6 +109,51 @@ const TAB_STATUSES = {
   accepted: ['confirmed', 'preparing'],
   rejected: ['rejected', 'cancelled'],
   delivered: ['delivered'],
+}
+
+const businessDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Karachi',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function parseClockToMinutes(value) {
+  const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/)
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+function orderBusinessDate(order, branchesById) {
+  if (!order?.createdAt) return ''
+  const createdAt = new Date(order.createdAt)
+  if (!Number.isFinite(createdAt.getTime())) return ''
+
+  const parts = Object.fromEntries(
+    businessDateFormatter.formatToParts(createdAt).map(({ type, value }) => [type, value]),
+  )
+  const branch = branchesById.get(order.branchId)
+  const openMins = parseClockToMinutes(branch?.opensAt)
+  const closeMins = parseClockToMinutes(branch?.closesAt)
+  const orderMins = Number(parts.hour) * 60 + Number(parts.minute)
+  let year = Number(parts.year)
+  let month = Number(parts.month)
+  let day = Number(parts.day)
+
+  if (openMins != null && closeMins != null && openMins > closeMins && orderMins < closeMins) {
+    const previousDay = new Date(Date.UTC(year, month - 1, day - 1))
+    year = previousDay.getUTCFullYear()
+    month = previousDay.getUTCMonth() + 1
+    day = previousDay.getUTCDate()
+  }
+
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 function isWalkInOrder(order) {
@@ -192,6 +238,7 @@ export default function OrdersPage() {
   const catalogAddons = useAppSelector(selectBranchAddons)
   const branchNames = useAppSelector(selectBranchNameById)
   const branches = useAppSelector(selectAccessibleActiveBranches)
+  const businessDayBranches = useAppSelector(selectAccessibleBranches)
   const { token } = useAppSelector(selectAuth)
   const { canManage, permissions } = usePermission()
   const canEdit = canManage('orders')
@@ -253,6 +300,10 @@ export default function OrdersPage() {
     () => menuItemsForPicker(products, drinks),
     [products, drinks],
   )
+  const branchesById = useMemo(
+    () => new Map(businessDayBranches.map((branch) => [branch.id, branch])),
+    [businessDayBranches],
+  )
 
   const tabCounts = useMemo(() => {
     const counts = { all: orders.length, pending: 0, accepted: 0, rejected: 0, delivered: 0 }
@@ -269,9 +320,6 @@ export default function OrdersPage() {
     const q = search.trim().toLowerCase()
     const min = minTotal !== '' ? Number(minTotal) : null
     const max = maxTotal !== '' ? Number(maxTotal) : null
-    const fromTs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null
-    const toTs = dateTo ? new Date(`${dateTo}T23:59:59`).getTime() : null
-
     return [...orders]
       .filter((o) => matchesTab(o, activeTab))
       .filter((o) => {
@@ -290,9 +338,9 @@ export default function OrdersPage() {
           if (!pay.includes(paymentFilter)) return false
         }
 
-        const created = o.createdAt ? new Date(o.createdAt).getTime() : NaN
-        if (fromTs != null && Number.isFinite(created) && created < fromTs) return false
-        if (toTs != null && Number.isFinite(created) && created > toTs) return false
+        const businessDate = orderBusinessDate(o, branchesById)
+        if (dateFrom && businessDate && businessDate < dateFrom) return false
+        if (dateTo && businessDate && businessDate > dateTo) return false
 
         const total = Number(o.total) || 0
         if (min != null && Number.isFinite(min) && total < min) return false
@@ -325,6 +373,7 @@ export default function OrdersPage() {
     paymentFilter,
     dateFrom,
     dateTo,
+    branchesById,
     minTotal,
     maxTotal,
   ])
@@ -417,6 +466,7 @@ export default function OrdersPage() {
       'Delivery',
       'Payment',
       'Rejection Reason',
+      'Business Date',
       'Created',
     ]
     const rows = filteredOrders.map((o) => {
@@ -438,6 +488,7 @@ export default function OrdersPage() {
         notes.deliveryType || o.deliveryType || '',
         notes.payment || '',
         o.rejectionReason || '',
+        orderBusinessDate(o, branchesById),
         o.createdAt ? formatDateTime(o.createdAt) : '',
       ].map(csvEscape)
     })
@@ -466,6 +517,7 @@ export default function OrdersPage() {
       'Tax',
       'Discount',
       'Total Revenue',
+      'Business Date',
       'Delivered Date',
     ]
     const rows = delivered.map((o) =>
@@ -480,6 +532,7 @@ export default function OrdersPage() {
         o.taxAmount || 0,
         o.couponDiscount || 0,
         o.total,
+        orderBusinessDate(o, branchesById),
         o.createdAt ? formatDateTime(o.createdAt) : '',
       ].map(csvEscape),
     )
@@ -546,6 +599,23 @@ export default function OrdersPage() {
     } catch (err) {
       toast.error(err.message || 'Failed to update order')
     }
+  }
+
+  const handleBulkStatusChange = async (order, status) => {
+    if (!getUpcomingStatusOptions(order.status).some((option) => option.value === status)) {
+      throw new Error(`Cannot change an order from ${order.status} to ${status}`)
+    }
+    if (isDemoRecord(order)) {
+      dispatch(updateDemoOrderStatus({ id: order.id, status, rejectionReason: null }))
+      return
+    }
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateOrderStatusRequest(token, order.id, status)
+    dispatch(updateOrderStatus({
+      id: order.id,
+      status,
+      rejectionReason: updated.rejectionReason ?? null,
+    }))
   }
 
   const handleStatusChange = (order, status) => {
@@ -926,8 +996,15 @@ export default function OrdersPage() {
         ]
       : []),
     {
-      header: activeTab === 'delivered' ? 'Date Delivered' : 'Date',
-      render: (r) => formatDateTime(r.createdAt),
+      header: 'Business Date',
+      render: (r) => {
+        const businessDate = orderBusinessDate(r, branchesById)
+        return (
+          <span title={r.createdAt ? `Created ${formatDateTime(r.createdAt)}` : undefined}>
+            {businessDate ? formatDate(businessDate) : '—'}
+          </span>
+        )
+      },
     },
     {
       header: 'Actions',
@@ -1196,11 +1273,11 @@ export default function OrdersPage() {
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-[150px] space-y-1">
-            <Label className="text-xs text-muted-foreground">From date</Label>
+            <Label className="text-xs text-muted-foreground">From business date</Label>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-9" />
           </div>
           <div className="w-[150px] space-y-1">
-            <Label className="text-xs text-muted-foreground">To date</Label>
+            <Label className="text-xs text-muted-foreground">To business date</Label>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-9" />
           </div>
           <div className="w-[120px] space-y-1">
@@ -1371,6 +1448,11 @@ export default function OrdersPage() {
         <DataTable
           data={filteredOrders}
           columns={columns}
+          bulkStatusOptions={canEdit
+            ? MANUAL_ORDER_STATUS_OPTIONS.filter((option) => option.value !== 'pending')
+            : undefined}
+          bulkStatusCanSelect={(order) => canInlineStatus(order.status)}
+          onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
           emptyMessage="No orders match this tab and filters."
         />
       )}
@@ -1512,12 +1594,13 @@ export default function OrdersPage() {
             <div className="flex gap-2">
               <Input
                 value={form.couponCode}
+                maxLength={10}
                 onChange={(e) => {
-                  setForm({ ...form, couponCode: e.target.value.toUpperCase() })
+                  setForm({ ...form, couponCode: e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10) })
                   setCouponMsg('')
                   setCouponDiscount(0)
                 }}
-                placeholder="e.g. WELCOME10"
+                placeholder="COUPON8716"
               />
               <Button type="button" variant="outline" onClick={applyCoupon}>
                 Apply

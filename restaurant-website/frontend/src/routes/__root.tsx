@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -11,6 +11,32 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
+import { fetchPublicAppearance } from "@/lib/api";
+
+const WEBSITE_THEME_VARIABLES = {
+  background: "--background",
+  foreground: "--foreground",
+  heading: "--heading",
+  surface: "--surface",
+  card: "--card",
+  cardForeground: "--card-foreground",
+  popover: "--popover",
+  popoverForeground: "--popover-foreground",
+  primary: "--primary",
+  primaryGlow: "--primary-glow",
+  primaryForeground: "--primary-foreground",
+  secondary: "--secondary",
+  secondaryForeground: "--secondary-foreground",
+  muted: "--muted",
+  mutedForeground: "--muted-foreground",
+  accent: "--accent",
+  accentForeground: "--accent-foreground",
+  destructive: "--destructive",
+  destructiveForeground: "--destructive-foreground",
+  border: "--border",
+  input: "--input",
+  ring: "--ring",
+} as const;
 
 function NotFoundComponent() {
   return (
@@ -117,8 +143,38 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <WebsiteThemeSync />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
     </QueryClientProvider>
   );
+}
+
+function WebsiteThemeSync() {
+  const { data: theme, error } = useQuery({
+    queryKey: ["public-appearance"],
+    queryFn: fetchPublicAppearance,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+
+  useEffect(() => {
+    if (error) console.error("Unable to load public website theme", error);
+  }, [error]);
+
+  useEffect(() => {
+    if (!theme) return;
+    const root = document.documentElement;
+    Object.values(WEBSITE_THEME_VARIABLES).forEach((variable) => {
+      root.style.removeProperty(variable);
+    });
+    for (const [key, variable] of Object.entries(WEBSITE_THEME_VARIABLES)) {
+      const color = theme[key as keyof typeof WEBSITE_THEME_VARIABLES];
+      if (typeof color === "string" && /^#[\da-f]{6}$/i.test(color)) {
+        root.style.setProperty(variable, color);
+      }
+    }
+  }, [theme]);
+
+  return null;
 }

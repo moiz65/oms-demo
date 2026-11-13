@@ -39,6 +39,13 @@ const emptyCoupon = {
   branchScope: 'all',
 }
 
+function couponStatus(coupon) {
+  const expiryTime = coupon.expiry ? new Date(coupon.expiry).getTime() : Number.NaN
+  if (Number.isFinite(expiryTime) && expiryTime < Date.now()) return 'expired'
+  if (coupon.maxUses > 0 && coupon.usedCount >= coupon.maxUses) return 'inactive'
+  return coupon.active ? 'active' : 'inactive'
+}
+
 export default function CouponsPage() {
   const dispatch = useAppDispatch()
   const coupons = useAppSelector(selectBranchCoupons)
@@ -51,6 +58,7 @@ export default function CouponsPage() {
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyCoupon)
   const [saving, setSaving] = useState(false)
+  const [statusFilter, setStatusFilter] = useState('all')
 
   const resetAndClose = () => {
     setOpen(false)
@@ -86,6 +94,10 @@ export default function CouponsPage() {
   const handleSave = async () => {
     if (!form.code.trim() || !token) {
       toast.error('Code is required')
+      return
+    }
+    if (!/^COUPON\d{4}$/i.test(form.code.trim())) {
+      toast.error('Coupon code must be COUPON followed by 4 digits (for example, COUPON8716).')
       return
     }
     setSaving(true)
@@ -130,13 +142,19 @@ export default function CouponsPage() {
     }
   }
 
+  const handleBulkStatusChange = async (coupon, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateCouponRequest(token, coupon.id, { active: status === 'active' })
+    dispatch(updateCoupon(updated))
+  }
+
   const columns = [
     { header: 'Code', key: 'code', render: (r) => <span className="font-mono font-bold">{r.code}</span> },
     { header: 'Type', key: 'type' },
     { header: 'Value', render: (r) => r.type === 'percentage' ? `${r.value}%` : formatCurrency(r.value) },
     { header: 'Usage', render: (r) => `${r.usedCount}/${r.maxUses}` },
     { header: 'Expires', render: (r) => formatDate(r.expiry) },
-    { header: 'Status', render: (r) => <StatusBadge status={r.active ? 'active' : 'inactive'} /> },
+    { header: 'Status', render: (r) => <StatusBadge status={couponStatus(r)} /> },
     ...(canEdit
       ? [{
           header: 'Actions',
@@ -150,6 +168,10 @@ export default function CouponsPage() {
       : []),
   ]
 
+  const filteredCoupons = statusFilter === 'all'
+    ? coupons
+    : coupons.filter((coupon) => couponStatus(coupon) === statusFilter)
+
   return (
     <div>
       <PageHeader
@@ -158,7 +180,32 @@ export default function CouponsPage() {
         actionLabel={canEdit ? 'Create Coupon' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={coupons} columns={columns} searchKey="code" />
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Label htmlFor="coupon-status-filter">Filter by status</Label>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger id="coupon-status-filter" className="w-[180px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+              <SelectItem value="expired">Expired</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <DataTable
+          data={filteredCoupons}
+          columns={columns}
+          searchKey="code"
+          bulkStatusOptions={canEdit ? [
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+          ] : undefined}
+          onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+        />
+      </div>
       <FormDialog
         open={open}
         onOpenChange={handleOpenChange}
@@ -174,7 +221,7 @@ export default function CouponsPage() {
           value={form.branchScope}
           onChange={(v) => setForm({ ...form, branchScope: v })}
         />
-        <div className="grid gap-2"><Label>Code</Label><Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} /></div>
+        <div className="grid gap-2"><Label>Code</Label><Input value={form.code} maxLength={10} onChange={(e) => setForm({ ...form, code: e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10) })} placeholder="COUPON8716" /></div>
         <div className="grid grid-cols-2 gap-4">
           <div className="grid gap-2"><Label>Type</Label>
             <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>

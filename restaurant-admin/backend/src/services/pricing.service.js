@@ -196,9 +196,12 @@ export function calcCouponDiscount(coupon, subtotalAfterOffer) {
 }
 
 export async function validateCouponCode(code, subtotal = 0) {
-  const trimmed = String(code || '').trim()
+  const trimmed = String(code || '').trim().toUpperCase()
   if (!trimmed) {
     return { valid: false, discount: 0, message: 'Coupon code is required', coupon: null }
+  }
+  if (!/^COUPON\d{4}$/.test(trimmed)) {
+    return { valid: false, discount: 0, message: 'Coupon code must be COUPON followed by 4 digits', coupon: null }
   }
   const coupon = await catalog.findCouponByCode(trimmed)
   if (!coupon) {
@@ -298,6 +301,7 @@ function buildAppliedOfferSummary(offer, productMap) {
 export async function quoteCart({
   items = [],
   couponCode = null,
+  branchId = null,
   trustClientPrices = false,
   deliveryType = 'delivery',
   shippingMethodId = null,
@@ -307,7 +311,7 @@ export async function quoteCart({
   if (!rawItems.length) throw new ApiError(400, 'At least one item is required')
 
   const [activeOffers, products, deals, shippingMethods, deliverySettings] = await Promise.all([
-    catalog.findActiveOffers(),
+    catalog.findActiveOffers({ branchId }),
     catalog.findAllProducts(),
     catalog.findAllDeals(),
     catalog.findEnabledShippingMethods(),
@@ -482,7 +486,13 @@ export async function quoteCart({
   let freeDeliveryMessage = breakdown?.freeDeliveryReason || null
   let freeDeliveryOffer = null
 
-  const fdOffer = pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
+  const isAbandonedCartCoupon =
+    Number(appliedCoupon?.maxUses) === 1 &&
+    Number(appliedCoupon?.minOrder) === 0 &&
+    Boolean(appliedCoupon?.branchId)
+  const fdOffer = isAbandonedCartCoupon
+    ? null
+    : pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
   if (fdOffer && shippingFee > 0) {
     shippingFee = 0
     freeDeliveryApplied = true

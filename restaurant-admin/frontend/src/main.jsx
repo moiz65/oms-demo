@@ -9,6 +9,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppLoader } from '@/components/shared/AppLoader'
 import { DataSeeder } from '@/components/DataSeeder'
 import { AuthSession } from '@/components/auth/AuthSession'
+import { AppearanceProvider } from '@/components/layout/AppearanceProvider'
 import App from './App'
 import './index.css'
 
@@ -17,14 +18,16 @@ createRoot(document.getElementById('root')).render(
     <Provider store={store}>
       <PersistGate loading={<AppLoader />} persistor={persistor}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider>
-            <DataSeeder>
-              <AuthSession>
-                <App />
-              </AuthSession>
-              <Toaster richColors position="bottom-right" closeButton />
-            </DataSeeder>
-          </TooltipProvider>
+          <AppearanceProvider>
+            <TooltipProvider>
+              <DataSeeder>
+                <AuthSession>
+                  <App />
+                </AuthSession>
+                <Toaster richColors position="bottom-right" closeButton />
+              </DataSeeder>
+            </TooltipProvider>
+          </AppearanceProvider>
         </ThemeProvider>
       </PersistGate>
     </Provider>

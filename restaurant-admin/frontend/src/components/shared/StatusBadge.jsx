@@ -10,6 +10,7 @@ const statusConfig = {
   cancelled: { label: 'Cancelled', tone: 'neutral' },
   active: { label: 'Active', tone: 'success' },
   inactive: { label: 'Inactive', tone: 'neutral' },
+  expired: { label: 'Expired', tone: 'danger' },
   live: { label: 'Live', tone: 'success' },
   scheduled: { label: 'Scheduled', tone: 'info' },
   ended: { label: 'Ended', tone: 'neutral' },

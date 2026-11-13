@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
@@ -203,6 +203,7 @@ export async function fetchCheckoutQuote(
   couponCode?: string | null,
   options?: {
     deliveryType?: string;
+    branchId?: string | null;
     shippingMethodId?: string | null;
     deliveryAreaId?: string | null;
   },
@@ -218,6 +219,7 @@ export async function fetchCheckoutQuote(
         items,
         couponCode: couponCode || null,
         deliveryType: options?.deliveryType || "delivery",
+        branchId: options?.branchId || null,
         shippingMethodId: options?.shippingMethodId || null,
         deliveryAreaId: options?.deliveryAreaId || null,
       }),
@@ -432,6 +434,41 @@ export async function fetchTrackingSettings(): Promise<TrackingSettings> {
   return data.settings;
 }
 
+export type PublicWebsiteTheme = Partial<
+  Record<
+    | "background"
+    | "foreground"
+    | "heading"
+    | "surface"
+    | "card"
+    | "cardForeground"
+    | "popover"
+    | "popoverForeground"
+    | "primary"
+    | "primaryGlow"
+    | "primaryForeground"
+    | "secondary"
+    | "secondaryForeground"
+    | "muted"
+    | "mutedForeground"
+    | "accent"
+    | "accentForeground"
+    | "destructive"
+    | "destructiveForeground"
+    | "border"
+    | "input"
+    | "ring",
+    string
+  >
+>;
+
+export async function fetchPublicAppearance(): Promise<PublicWebsiteTheme> {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/appearance`, { cache: "no-store" }),
+  );
+  return data.theme;
+}
+
 export async function fetchPublicOrder(orderId: string, phone?: string): Promise<PublicOrder> {
   const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
   const data = await parseResponse(await fetch(`${API_BASE}/public/orders/${orderId}${query}`));
@@ -532,7 +569,7 @@ export function isMenuItemAvailable(item: {
 }
 
 function apiOrigin() {
-  const base = import.meta.env.VITE_API_URL || "https://orange-raccoon-906628.hostingersite.com/api";
+  const base = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
   if (base.startsWith("http")) {
     return base.replace(/\/api\/?$/, "");
   }
@@ -540,7 +577,7 @@ function apiOrigin() {
   if (configuredOrigin?.startsWith("http")) {
     return configuredOrigin.replace(/\/$/, "");
   }
-  return "https://orange-raccoon-906628.hostingersite.com";
+  return "http://localhost:5000";
 }
 
 export function resolveMediaUrl(path?: string | null) {
@@ -766,4 +803,3 @@ export async function fetchPublicPaymentGateways(): Promise<PublicPaymentGateway
   const data = await parseResponse(await fetch(`${API_BASE}/public/payment-gateways`));
   return data.paymentGateways || [];
 }
-

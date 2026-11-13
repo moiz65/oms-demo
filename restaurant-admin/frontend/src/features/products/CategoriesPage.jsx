@@ -136,6 +136,14 @@ export default function CategoriesPage() {
     }
   }
 
+  const handleBulkStatusChange = async (category, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateCategoryRequest(token, category.id, {
+      isVisible: status === 'visible',
+    })
+    dispatch(updateCategory(updated))
+  }
+
   const columns = [
     {
       header: '',
@@ -182,7 +190,16 @@ export default function CategoriesPage() {
         actionLabel={canEdit ? 'Add Category' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={categories} columns={columns} searchKey="name" />
+      <DataTable
+        data={categories}
+        columns={columns}
+        searchKey="name"
+        bulkStatusOptions={canEdit ? [
+          { value: 'visible', label: 'Visible' },
+          { value: 'hidden', label: 'Hidden' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
       <FormDialog
         open={open}
         onOpenChange={handleOpenChange}

@@ -6,6 +6,9 @@ import * as reviewController from '../controllers/review.controller.js'
 
 const router = Router()
 
+router.get('/appearance', authenticate, requirePermission('settings.view'), settingsController.getAppearanceSettings)
+router.put('/appearance', authenticate, requirePermission('settings.manage'), settingsController.updateAppearanceSettings)
+
 router.get('/tracking', authenticate, requirePermission('settings.view'), settingsController.getTrackingSettings)
 router.patch('/tracking', authenticate, requirePermission('settings.manage'), settingsController.updateTrackingSettings)
 
@@ -49,5 +52,29 @@ router.delete(
 
 router.get('/reviews', authenticate, requirePermission('settings.view'), reviewController.getReviewSettings)
 router.patch('/reviews', authenticate, requirePermission('settings.manage'), reviewController.updateReviewSettings)
+router.get(
+  '/abandoned-cart-email',
+  authenticate,
+  requirePermission('settings.view'),
+  settingsController.getAbandonedCartEmailTemplate,
+)
+router.put(
+  '/abandoned-cart-email',
+  authenticate,
+  requirePermission('settings.manage'),
+  settingsController.updateAbandonedCartEmailTemplate,
+)
+router.get(
+  '/order-update-email',
+  authenticate,
+  requirePermission('settings.view'),
+  settingsController.getOrderUpdateEmailTemplate,
+)
+router.put(
+  '/order-update-email',
+  authenticate,
+  requirePermission('settings.manage'),
+  settingsController.updateOrderUpdateEmailTemplate,
+)
 
 export default router

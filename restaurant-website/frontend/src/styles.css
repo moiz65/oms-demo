@@ -119,6 +119,7 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
+    color: var(--heading, var(--color-foreground));
   }
 }
 
@@ -158,5 +159,4 @@
 @keyframes shimmer {
   100% { transform: translateX(100%); }
 }
-
 
