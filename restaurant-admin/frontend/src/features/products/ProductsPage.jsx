@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowDownUp, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { ArrowDownUp, FileSpreadsheet, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -51,10 +51,20 @@ import {
   createProductRequest,
   updateProductRequest,
   deleteProductRequest,
+  fetchCatalogAddons,
+  fetchCatalogBrands,
+  fetchCatalogCategories,
+  fetchCatalogProducts,
   resolveMediaUrl,
 } from '@/lib/api'
+import { apiBranchParams } from '@/lib/branches'
+import { setProducts } from '@/store/slices/productsSlice'
+import { setCategories } from '@/store/slices/categoriesSlice'
+import { setBrands } from '@/store/slices/brandsSlice'
+import { setAddons } from '@/store/slices/addonsSlice'
 import { useCatalogForBranchScope } from '@/hooks/useCatalogForBranchScope'
 import { usePermission } from '@/hooks/usePermission'
+import { ProductImportDialog } from '@/features/products/ProductImportDialog'
 
 /** Backend uses -1 for unlimited stock (shown as ∞) */
 const UNLIMITED_STOCK = -1
@@ -130,6 +140,7 @@ export default function ProductsPage() {
   const allMode = useAppSelector(selectIsAllBranches)
   const defaultBranchScope = useDefaultBranchScope()
   const [open, setOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
   const [form, setForm] = useState(emptyForm)
@@ -432,9 +443,44 @@ export default function ProductsPage() {
     <div>
       <PageHeader
         title="All Products"
-        description="Manage your menu items and products"
-        actionLabel={canEdit ? 'Add Product' : undefined}
-        onAction={canEdit ? openCreate : undefined}
+        description="Manage your menu items and products — add one by one or bulk import from Excel"
+        action={
+          canEdit ? (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Import Excel
+              </Button>
+              <Button type="button" onClick={openCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Product
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
+
+      <ProductImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        token={token}
+        onImported={async () => {
+          try {
+            const branchParams = apiBranchParams(selectedBranchId)
+            const [products, categories, brands, addons] = await Promise.all([
+              fetchCatalogProducts(token, branchParams),
+              fetchCatalogCategories(token, branchParams),
+              fetchCatalogBrands(token, branchParams),
+              fetchCatalogAddons(token, branchParams),
+            ])
+            dispatch(setProducts(products))
+            dispatch(setCategories(categories))
+            dispatch(setBrands(brands))
+            dispatch(setAddons(addons))
+          } catch (err) {
+            toast.error(err.message || 'Imported, but failed to refresh product list')
+          }
+        }}
       />
 
       <div className="mb-4 rounded-md border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground">

@@ -182,7 +182,7 @@ function DealCard({
             type="button"
             onClick={() => onAdd(deal)}
             disabled={justAdded}
-            className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition disabled:opacity-70"
+            className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-primary text-primary-foreground px-4 py-2.5 text-sm font-semibold hover:opacity-90 transition disabled:opacity-70"
           >
             {justAdded ? (
               <>
@@ -401,28 +401,28 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
   return (
     <section
       id="deals"
-      className="py-8 lg:py-12 scroll-mt-28 md:scroll-mt-[7.25rem]"
+      className="theme-section-pad theme-scroll-clear"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Same category-style banner as Breakfast / Menu sections */}
-        <div className="relative rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-red-950 p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-primary/40 p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="relative z-10">
-            <span className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-white/15 text-white border border-white/20 mb-2 inline-block">
+            <span className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-primary-foreground/15 text-primary-foreground border border-primary-foreground/20 mb-2 inline-block">
               CATEGORY SELECTION
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display text-white">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display text-primary-foreground">
               DEALS RANGE
             </h2>
-            <p className="text-xs sm:text-sm text-white/80 mt-1 max-w-xl">
+            <p className="text-xs sm:text-sm text-primary-foreground/80 mt-1 max-w-xl">
               Limited-time combo meals — pick your drink and extras, then add to cart.
             </p>
           </div>
           <div className="relative z-10 shrink-0 flex items-center gap-2">
-            <span className="text-xs font-bold bg-white text-primary px-3 py-1.5 rounded-full shadow-md">
+            <span className="text-xs font-bold bg-primary-foreground text-primary px-3 py-1.5 rounded-full shadow-md">
               {loading ? "…" : `${visible.length} ${visible.length === 1 ? "Deal" : "Deals"}`}
             </span>
           </div>
-          <Percent className="absolute -right-4 -bottom-6 h-36 w-36 text-white/10 pointer-events-none" />
+          <Percent className="absolute -right-4 -bottom-6 h-36 w-36 text-primary-foreground/10 pointer-events-none" />
         </div>
 
         {loading ? (
@@ -647,7 +647,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
-                        className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full shadow-lg font-medium text-sm"
+                        className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-gradient-primary text-primary-foreground px-6 py-3 rounded-full shadow-lg font-medium text-sm"
                       >
                         Added to cart!
                       </motion.div>

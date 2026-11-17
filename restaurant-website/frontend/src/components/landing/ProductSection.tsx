@@ -154,7 +154,7 @@ export function ProductSection({
 
   return (
     <>
-      <section className={showHeader ? "py-10 lg:py-14" : "py-4 lg:py-6"}>
+      <section className={showHeader ? "theme-section-pad" : "py-4 lg:py-6"}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {showHeader && <SectionHeader eyebrow={eyebrow} title={title} subtitle={subtitle} />}
           <div className={`${showHeader ? "mt-12" : "mt-6"} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6`}>
@@ -416,7 +416,7 @@ export function ProductSection({
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
-                        className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-full shadow-lg font-medium text-sm"
+                        className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-gradient-primary text-primary-foreground px-6 py-3 rounded-full shadow-lg font-medium text-sm"
                       >
                         Added to cart!
                       </motion.div>

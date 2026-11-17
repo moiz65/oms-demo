@@ -464,7 +464,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   };
 
   return (
-    <div className="min-h-screen bg-surface/30 pt-10 pb-16">
+    <div className="min-h-screen bg-background theme-section-pad">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Header with Logo */}
         <div className="flex items-center justify-between mb-8">
@@ -477,7 +477,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           </button>
           
           <div className="flex items-center gap-3">
-            <img src={logo} alt="Studio 7teas" className="h-12 w-12 rounded-full object-contain bg-black p-1" />
+            <img src={logo} alt="Studio 7teas" className="h-12 w-12 rounded-full object-contain bg-card p-1 border border-border" />
           </div>
           
           <div className="w-20" />
@@ -532,7 +532,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       <select
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                        className="theme-field w-full px-4 py-3 border focus:outline-none transition-colors text-sm"
                       >
                         <option value="Mr.">Mr.</option>
                         <option value="Ms.">Miss.</option>
@@ -548,7 +548,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Enter your full name"
-                          className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                          className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                         />
                       </div>
                     </div>
@@ -565,7 +565,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                           value={mobileNumber}
                           onChange={(e) => setMobileNumber(e.target.value)}
                           placeholder="03XX-XXXXXXX"
-                          className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                          className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                         />
                       </div>
                     </div>
@@ -578,7 +578,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                           value={alternateMobile}
                           onChange={(e) => setAlternateMobile(e.target.value)}
                           placeholder="03XX-XXXXXXX"
-                          className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                          className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                         />
                       </div>
                     </div>
@@ -594,7 +594,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         value={emailAddress}
                         onChange={(e) => setEmailAddress(e.target.value)}
                         placeholder="your@email.com"
-                        className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                        className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                       />
                     </div>
                   </div>
@@ -609,7 +609,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="House #, Street, Area"
-                        className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                        className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                       />
                     </div>
                   </div>
@@ -624,7 +624,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         value={nearestLandmark}
                         onChange={(e) => setNearestLandmark(e.target.value)}
                         placeholder="Nearby mosque, school, or market"
-                        className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                        className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                       />
                     </div>
                   </div>
@@ -669,7 +669,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       <select
                         value={branchId}
                         onChange={(e) => setBranchId(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm"
+                        className="theme-field w-full px-4 py-3 border focus:outline-none transition-colors text-sm"
                       >
                         <option value="">Select a branch</option>
                         {branches.map((b) => (
@@ -690,7 +690,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         value={deliveryInstructions}
                         onChange={(e) => setDeliveryInstructions(e.target.value)}
                         placeholder="Any special delivery instructions..."
-                        className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-surface focus:outline-none focus:border-primary transition-colors text-sm resize-none"
+                        className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm resize-none"
                         rows={2}
                       />
                     </div>
@@ -795,7 +795,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 
                 <div className="space-y-4">
                   {/* Customer Info */}
-                  <div className="p-4 rounded-xl bg-surface/50 space-y-2">
+                  <div className="theme-card p-4 rounded-xl border border-border bg-card space-y-2">
                     <div className="flex items-center gap-2">
                       <User className="h-4 w-4 text-primary" />
                       <span className="text-sm font-medium">{title} {fullName}</span>
@@ -824,7 +824,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
 
                   {/* Delivery Info */}
-                  <div className="flex items-start gap-3 p-3 rounded-xl bg-surface/50">
+                  <div className="theme-card flex items-start gap-3 p-3 rounded-xl border border-border bg-card">
                     {deliveryType === "delivery" ? (
                       <Truck className="h-5 w-5 text-primary mt-0.5" />
                     ) : (
@@ -841,7 +841,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
 
                   {/* Payment Method */}
-                  <div className="flex items-start gap-3 p-3 rounded-xl bg-surface/50">
+                  <div className="theme-card flex items-start gap-3 p-3 rounded-xl border border-border bg-card">
                     <CreditCard className="h-5 w-5 text-primary mt-0.5" />
                     <div>
                       <p className="text-sm font-medium">Payment Method</p>
@@ -850,7 +850,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
 
                   {/* Items Summary with Images */}
-                  <div className="p-4 rounded-xl bg-surface/50">
+                  <div className="theme-card p-4 rounded-xl border border-border bg-card">
                     <p className="text-sm font-medium mb-3">Order Items</p>
                     <div className="space-y-3">
                       {items.map((item) => (
@@ -891,17 +891,17 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 </div>
 
                 {restaurantClosed ? (
-                  <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-4 text-sm text-amber-950 dark:text-amber-100">
-                    <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <div className="theme-warn-soft mt-6 flex items-start gap-3 rounded-2xl border px-4 py-4 text-sm">
+                    <Clock className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
                     <div className="min-w-0 space-y-1">
                       <p className="font-semibold">Restaurant is closed</p>
-                      <p className="text-amber-900/80 dark:text-amber-100/80">{closedNotice}</p>
+                      <p className="text-muted-foreground">{closedNotice}</p>
                       {orderingBranch?.hours ? (
-                        <p className="text-xs text-amber-900/70 dark:text-amber-100/70">
+                        <p className="text-xs text-muted-foreground">
                           Hours: {orderingBranch.hours}
                         </p>
                       ) : null}
-                      <p className="pt-1 text-xs text-amber-900/80 dark:text-amber-100/80">
+                      <p className="pt-1 text-xs text-muted-foreground">
                         {closedLeadSaved || savingClosedLead
                           ? savingClosedLead
                             ? "Saving your details for follow-up…"
@@ -924,7 +924,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     <button
                       onClick={saveClosedShiftLead}
                       disabled={savingClosedLead || closedLeadSaved}
-                      className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-amber-600 text-white font-medium shadow-sm hover:bg-amber-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <CheckCircle className="h-4 w-4" />
                       {closedLeadSaved
@@ -955,7 +955,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           <div className="lg:col-span-1 mt-8 lg:mt-0">
             <div className="sticky top-24 lg:top-28 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-elegant">
               <div className="flex items-center gap-3 mb-5">
-                <img src={logo} alt="Studio 7teas" className="h-10 w-10 rounded-full object-contain bg-black p-1" />
+                <img src={logo} alt="Studio 7teas" className="h-10 w-10 rounded-full object-contain bg-background p-1 border border-border" />
                 <div>
                   <h3 className="text-lg font-semibold leading-tight">Order Summary</h3>
                   <p className="text-xs text-muted-foreground">{items.length} item{items.length === 1 ? "" : "s"}</p>
@@ -996,14 +996,14 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                       placeholder="e.g. WELCOME10"
-                      className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-border bg-surface text-sm font-mono uppercase focus:outline-none focus:border-primary"
+                      className="theme-field flex-1 min-w-0 px-3 py-2 border text-sm font-mono uppercase focus:outline-none"
                       disabled={Boolean(appliedCoupon)}
                     />
                     {appliedCoupon ? (
                       <button
                         type="button"
                         onClick={clearCoupon}
-                        className="shrink-0 px-3 py-2 rounded-lg border border-border text-sm hover:bg-muted cursor-pointer"
+                        className="shrink-0 px-3 py-2 rounded-full border border-border text-sm hover:bg-muted cursor-pointer"
                       >
                         Remove
                       </button>
@@ -1012,20 +1012,20 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         type="button"
                         onClick={applyCoupon}
                         disabled={couponBusy}
-                        className="shrink-0 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                        className="shrink-0 px-3 py-2 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-60 cursor-pointer"
                       >
                         {couponBusy ? "…" : "Apply"}
                       </button>
                     )}
                   </div>
                   {couponMsg ? (
-                    <p className={`text-xs ${appliedCoupon && couponDiscount > 0 ? "text-green-500" : "text-muted-foreground"}`}>
+                    <p className={`text-xs ${appliedCoupon && couponDiscount > 0 ? "theme-success" : "text-muted-foreground"}`}>
                       {couponMsg}
                     </p>
                   ) : null}
                 </div>
                 {(offerDiscount > 0 || appliedOfferTitle) ? (
-                  <div className="flex flex-col gap-0.5 text-green-600 dark:text-green-400">
+                  <div className="theme-success flex flex-col gap-0.5">
                     <div className="flex justify-between">
                       <span className="truncate pr-2">
                         {appliedOfferTitle || "Offer"} discount
@@ -1040,7 +1040,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
                 ) : null}
                 {couponDiscount > 0 ? (
-                  <div className="flex justify-between text-green-600 dark:text-green-400">
+                  <div className="theme-success flex justify-between">
                     <span>Coupon {appliedCoupon ? `(${appliedCoupon})` : ""}</span>
                     <span className="tabular-nums">−{items[0]?.currency || "Rs "}{formatAmount(couponDiscount)}</span>
                   </div>
@@ -1050,7 +1050,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   <span className="tabular-nums">{deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + formatAmount(deliveryFee)}</span>
                 </div>
                 {freeDeliveryMessage ? (
-                  <p className="text-xs text-green-600 dark:text-green-400">{freeDeliveryMessage}</p>
+                  <p className="theme-success text-xs">{freeDeliveryMessage}</p>
                 ) : null}
                 {tax > 0 ? (
                   <div className="flex justify-between">

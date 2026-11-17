@@ -39,7 +39,7 @@ function Landing() {
       <HotDeals />
       <OffersMenu />
       <FeaturedProducts />
-      <div id="reviews" className="scroll-mt-28 md:scroll-mt-[7.25rem]">
+      <div id="reviews" className="theme-scroll-clear">
         <Reviews />
       </div>
       <Footer />

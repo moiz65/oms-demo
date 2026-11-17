@@ -41,8 +41,8 @@ const baseDarkChrome = {
   accentForeground: 'oklch(0.985 0 0)',
   destructive: 'oklch(0.62 0.24 27)',
   destructiveForeground: 'oklch(0.985 0 0)',
-  border: 'oklch(1 0 0 / 8%)',
-  input: 'oklch(1 0 0 / 12%)',
+  border: 'color-mix(in oklab, oklch(0.985 0 0) 12%, transparent)',
+  input: 'color-mix(in oklab, oklch(0.985 0 0) 16%, transparent)',
 }
 
 /** @type {Record<string, { id: string, name: string, vibe: string, tokens: object, layout: object }>} */

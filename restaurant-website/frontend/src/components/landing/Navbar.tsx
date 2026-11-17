@@ -151,7 +151,7 @@ export function Navbar() {
             {/* Center: logo */}
             <div className="absolute left-1/2 -translate-x-1/2 shrink-0 pointer-events-none">
               <Link to="/" className="flex items-center justify-center pointer-events-auto">
-                <div className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[80px] lg:w-[80px] rounded-full bg-black flex items-center justify-center overflow-hidden">
+                <div className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[80px] lg:w-[80px] rounded-full bg-card border border-border flex items-center justify-center overflow-hidden">
                   <img
                     src={logo}
                     alt="Studio 7teas"
