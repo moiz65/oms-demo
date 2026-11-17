@@ -53,7 +53,7 @@ import {
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { addOrder } from '@/store/slices/ordersSlice'
 import { setCustomers } from '@/store/slices/customersSlice'
-import { createOrder, fetchCustomers } from '@/lib/api'
+import { createOrder, fetchCustomers, resolveMediaUrl } from '@/lib/api'
 import { formatCurrency, formatOrderId } from '@/lib/formatters'
 import { usePermission } from '@/hooks/usePermission'
 import { getPosExitPath } from '@/lib/permissions'
@@ -216,6 +216,8 @@ export default function PosPage() {
     () => (products || []).filter(isSellable).length,
     [products],
   )
+
+  
 
   const visibleProducts = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -1192,7 +1194,7 @@ export default function PosPage() {
                       <div className="relative aspect-[4/3] overflow-hidden bg-muted/40">
                         {product.image ? (
                           <img
-                            src={product.image}
+                            src={resolveMediaUrl(product.image)}
                             alt=""
                             className="h-full w-full object-cover"
                           />
