@@ -206,8 +206,8 @@ export async function createOrder(payload) {
   }
 
   const source = payload.source || 'admin'
-  // Website orders always start unreceived; admin must receive/confirm them.
-  const status = source === 'website' ? 'pending' : payload.status || 'pending'
+  // Website orders always start unreceived; admin/import default to delivered when omitted.
+  const status = source === 'website' ? 'pending' : payload.status || 'delivered'
   if (!VALID_STATUSES.includes(status)) {
     throw new ApiError(400, 'Invalid order status')
   }

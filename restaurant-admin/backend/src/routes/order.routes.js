@@ -2,11 +2,35 @@ import { Router } from 'express'
 import * as orderController from '../controllers/order.controller.js'
 import { authorizeRequest } from '../middleware/authorizeRequest.js'
 import { requirePermission } from '../middleware/requirePermission.js'
+import { uploadExcel } from '../middleware/upload.js'
 
 const router = Router()
 
 router.get('/', authorizeRequest, requirePermission('orders.view'), orderController.list)
 router.get('/sales', authorizeRequest, requirePermission('orders.view'), orderController.listSales)
+router.get(
+  '/import-template',
+  authorizeRequest,
+  requirePermission('orders.manage'),
+  orderController.downloadImportTemplate,
+)
+router.get(
+  '/export',
+  authorizeRequest,
+  requirePermission('orders.view', 'orders.manage'),
+  orderController.exportExcel,
+)
+router.post(
+  '/import',
+  authorizeRequest,
+  requirePermission('orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return orderController.importExcel(req, res, next)
+    })
+  },
+)
 router.get('/:id', authorizeRequest, requirePermission('orders.view'), orderController.getById)
 router.post('/', authorizeRequest, requirePermission('orders.manage', 'pos.manage'), orderController.create)
 router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage'), orderController.updateStatus)

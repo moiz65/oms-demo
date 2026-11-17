@@ -102,7 +102,7 @@ export function OrderReviewForm({ order, phone }: OrderReviewFormProps) {
 
   if (eligibilityQuery.isLoading) {
     return (
-      <div className="rounded-2xl border border-border p-5 flex items-center justify-center gap-2 text-muted-foreground">
+      <div className="theme-card rounded-2xl border border-border bg-card p-5 flex items-center justify-center gap-2 text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
         <span className="text-sm">Loading review…</span>
       </div>
@@ -111,8 +111,8 @@ export function OrderReviewForm({ order, phone }: OrderReviewFormProps) {
 
   if (submitted || eligibilityQuery.data?.hasReview) {
     return (
-      <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-5 flex items-start gap-3">
-        <div className="h-10 w-10 rounded-full bg-green-500/10 text-green-600 flex items-center justify-center shrink-0">
+      <div className="theme-success-soft theme-card rounded-2xl border p-5 flex items-start gap-3">
+        <div className="h-10 w-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
           <Check className="h-5 w-5" />
         </div>
         <div>

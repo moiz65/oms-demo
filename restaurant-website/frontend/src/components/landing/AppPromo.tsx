@@ -3,7 +3,7 @@ import { Apple, Play, Smartphone } from "lucide-react";
 
 export function AppPromo() {
   return (
-    <section className="py-20 lg:py-28">
+    <section className="theme-section-pad">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-[2rem] sm:rounded-[2.5rem] bg-gradient-to-br from-card via-surface to-card border border-border p-8 sm:p-12 lg:p-16 grid lg:grid-cols-2 gap-10 items-center">
           <div

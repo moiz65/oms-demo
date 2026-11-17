@@ -101,7 +101,7 @@ function ProductGridCard({
       className={`rounded-2xl border overflow-hidden transition-all ${
         selected
           ? free
-            ? "border-emerald-500/60 ring-1 ring-emerald-500/30"
+            ? "border-primary/60 ring-1 ring-primary/30"
             : "border-primary/60 ring-1 ring-primary/30"
           : "border-border/70 hover:border-primary/35"
       } bg-card`}
@@ -115,7 +115,7 @@ function ProductGridCard({
           </div>
         )}
         {free ? (
-          <span className="absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-500 text-white">
+          <span className="absolute top-2 left-2 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-gradient-primary text-primary-foreground">
             Free
           </span>
         ) : null}
@@ -130,7 +130,7 @@ function ProductGridCard({
           <p className="text-sm font-semibold truncate">{product.name}</p>
           <p className="text-xs text-muted-foreground mt-0.5">
             {free ? (
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Included free</span>
+              <span className="theme-success font-medium">Included free</span>
             ) : (
               <span>Rs {formatAmount(price)}</span>
             )}
@@ -371,7 +371,7 @@ function BogoOfferBuilder({
               onClick={() => setTab("get")}
               className={`flex-1 h-10 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
                 tab === "get"
-                  ? "bg-emerald-600 text-white shadow-md"
+                  ? "bg-gradient-primary text-primary-foreground shadow-md"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -422,7 +422,7 @@ function BogoOfferBuilder({
                 <>
                   {" "}
                   · Save ~{" "}
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-semibold theme-success">
                     Rs {formatAmount(freeValue)}
                   </span>
                 </>
@@ -524,7 +524,7 @@ function BogoOfferCard({
           <span className="text-[11px] px-2.5 py-1 rounded-full bg-surface border border-border text-muted-foreground">
             Buy · {buyProducts.length}
           </span>
-          <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
+          <span className="theme-success-soft text-[11px] px-2.5 py-1 rounded-full border">
             Free · {getProducts.length}
           </span>
         </div>
@@ -654,7 +654,7 @@ export function OffersMenu({ onSelectOffer }: { onSelectOffer?: (offer: PublicOf
   return (
     <section
       id="offers"
-      className="py-10 lg:py-16 scroll-mt-28 md:scroll-mt-[7.25rem] bg-surface/30 border-y border-border/40"
+      className="theme-section-pad theme-scroll-clear bg-surface/20 border-y border-border/40"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
