@@ -5,6 +5,7 @@
     "": {
       "name": "tanstack_start_ts",
       "dependencies": {
+        "@adkit/meta-pixel": "^1.2.2",
         "@fontsource/inter": "^5.2.8",
         "@fontsource/space-grotesk": "^5.2.10",
         "@hookform/resolvers": "^5.2.2",
@@ -83,6 +84,8 @@
     },
   },
   "packages": {
+    "@adkit/meta-pixel": ["@adkit/meta-pixel@1.2.2", "https://registry.npmjs.org/@adkit/meta-pixel/-/meta-pixel-1.2.2.tgz", {}, "sha512-0m8qJ3zdMixwKBHhBxjD7jNOsSy6GK9Qu84whPY9eVbFGLkq8DkpYdqnlQMcetkOZJS9Tr0BgZJp3tETOo1VLw=="],
+
     "@alloc/quick-lru": ["@alloc/quick-lru@5.2.0", "", {}, "sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.0", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.28.5", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-9NhCeYjq9+3uxgdtp20LSiJXJvN0FeCtNGpJxuMFZ1Kv3cWUNb6DOhJwUvcVCzKGR66cw4njwM6hrJLqgOwbcw=="],

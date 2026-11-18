@@ -13,6 +13,7 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@adkit/meta-pixel": "^1.2.2",
     "@fontsource/dm-sans": "^5.3.0",
     "@fontsource/inter": "^5.2.8",
     "@fontsource/outfit": "^5.3.0",

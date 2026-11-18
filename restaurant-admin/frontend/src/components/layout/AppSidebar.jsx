@@ -83,12 +83,14 @@ const navItems = [
       { title: 'Coupons', href: '/marketing/coupons' },
       { title: 'Discounts', href: '/marketing/discounts' },
       { title: 'Offers', href: '/marketing/offers' },
+      { title: 'Integrations', href: '/marketing/integrations' },
     ],
   },
   {
     title: 'Settings',
     icon: Settings,
     children: [
+      { title: 'Integration Settings', href: '/settings/integrations' },
       { title: 'Payment Gateways', href: '/settings/payment' },
       { title: 'Delivery Charges', href: '/settings/shipping' },
       { title: 'Tax Codes', href: '/settings/tax-codes' },

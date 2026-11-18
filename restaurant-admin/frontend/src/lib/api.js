@@ -1,7 +1,7 @@
 // All hosts come from restaurant-admin/.env (VITE_API_URL / VITE_API_ORIGIN).
 // Dev default: Vite proxy (/api → localhost:5000).
-const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'https://orange-raccoon-906628.hostingersite.com'
-const API_BASE = import.meta.env.VITE_API_URL || 'https://orange-raccoon-906628.hostingersite.com/api'
+const BACKEND_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5000'
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -147,6 +147,41 @@ export async function updateTrackingSettings(token, payload) {
   return data.settings
 }
 
+export async function fetchMetaPixelIntegration(token) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', { token })
+  return data.integration
+}
+
+export async function connectMetaPixel(token, payload) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', {
+    method: 'PUT',
+    token,
+    body: payload,
+  })
+  return data.integration
+}
+
+export async function setMetaPixelEnabled(token, enabled) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', {
+    method: 'PATCH',
+    token,
+    body: { enabled },
+  })
+  return data.integration
+}
+
+export async function disconnectMetaPixel(token) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', {
+    method: 'DELETE',
+    token,
+  })
+  return data.integration
+}
+
+export async function fetchEnabledIntegrations(token) {
+  const data = await apiRequest('/settings/integrations/enabled', { token })
+  return data.integrations
+}
 export async function fetchThemeSettings(token) {
   const data = await apiRequest('/settings/theme', { token })
   return data.settings

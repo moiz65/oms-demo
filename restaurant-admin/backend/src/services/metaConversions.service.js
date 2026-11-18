@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import config from '../config/index.js'
+import { getEnabledMetaCredentials } from './integration.service.js'
 
 function sha256(value) {
   const normalized = String(value || '').trim().toLowerCase()
@@ -24,8 +25,12 @@ function resolveAccessToken() {
  * Uses the same event_id as the browser Pixel (order.id) for deduplication.
  */
 export async function sendPurchaseEvent(order, extras = {}) {
-  const pixelId = config.meta.pixelId
-  const accessToken = resolveAccessToken()
+  const integration = await getEnabledMetaCredentials()
+  if (integration?.disabled) {
+    return { skipped: true, reason: 'Meta Pixel integration is disabled' }
+  }
+  const pixelId = integration?.pixelId || config.meta.pixelId
+  const accessToken = integration?.accessToken || resolveAccessToken()
   if (!pixelId || !accessToken) {
     return { skipped: true, reason: 'Meta CAPI not configured' }
   }

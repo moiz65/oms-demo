@@ -1,4 +1,8 @@
-/** Meta Pixel — Events Manager standard ecommerce helpers */
+import META, {
+  type EventData,
+  type EventMetaData,
+  type StandardEvent,
+} from "@adkit/meta-pixel";
 
 export const META_PIXEL_ID =
   (import.meta.env.VITE_META_PIXEL_ID as string | undefined)?.trim() ||
@@ -6,57 +10,118 @@ export const META_PIXEL_ID =
 
 export const META_CURRENCY = "PKR";
 
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
-    _fbq?: (...args: unknown[]) => void;
-  }
-}
-
 export type MetaContentItem = {
   id: string;
   quantity: number;
   item_price?: number;
 };
 
-function fbqReady() {
-  return typeof window !== "undefined" && typeof window.fbq === "function";
+type PendingEvent = {
+  event: StandardEvent;
+  data?: EventData;
+  eventMetaData?: EventMetaData;
+};
+
+const pendingEvents: PendingEvent[] = [];
+let initializationStarted = false;
+let initializationFinished = false;
+let trackingEnabled = false;
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+async function initializeMetaPixel() {
+  if (initializationStarted || typeof window === "undefined") return;
+  initializationStarted = true;
+
+  let pixelId = META_PIXEL_ID;
+  let integrationConfigured = false;
+  try {
+    const response = await fetch(`${API_BASE}/public/integrations/meta-pixel`);
+    if (!response.ok) {
+      throw new Error(`Integration status request failed (${response.status})`);
+    }
+    const body = await response.json();
+    const integration = body?.data?.integration;
+    integrationConfigured = Boolean(integration?.configured);
+    if (integrationConfigured) {
+      pixelId = integration.enabled ? String(integration.pixelId || "") : "";
+    }
+  } catch (error) {
+    console.warn("[meta-pixel] Could not load integration status", error);
+  }
+
+  if (pixelId) {
+    META.init({
+      pixelIds: pixelId,
+      autoTrackPageView: false,
+      enableLocalhost: true,
+    });
+    trackingEnabled = META.isInitialized();
+  }
+
+  if (trackingEnabled) {
+    META.track("PageView");
+    for (const queued of pendingEvents) {
+      META.track(queued.event, queued.data, queued.eventMetaData);
+    }
+  }
+  pendingEvents.length = 0;
+  initializationFinished = true;
 }
+
+function track(
+  event: StandardEvent,
+  data?: EventData,
+  eventMetaData?: EventMetaData,
+) {
+  if (typeof window === "undefined") return;
+  if (!initializationFinished) {
+    pendingEvents.push({ event, data, eventMetaData });
+    void initializeMetaPixel();
+    return;
+  }
+  if (!trackingEnabled || !META.isInitialized()) return;
+  META.track(event, data, eventMetaData);
+}
+
+if (typeof window !== "undefined") void initializeMetaPixel();
 
 function toContents(items?: MetaContentItem[]) {
   if (!items?.length) return undefined;
   return items
-    .filter((c) => c.id)
-    .map((c) => ({
-      id: String(c.id),
-      quantity: Math.max(1, Number(c.quantity) || 1),
-      ...(Number.isFinite(Number(c.item_price))
-        ? { item_price: Number(c.item_price) }
+    .filter((item) => item.id)
+    .map((item) => ({
+      id: String(item.id),
+      quantity: Math.max(1, Number(item.quantity) || 1),
+      ...(Number.isFinite(Number(item.item_price))
+        ? { item_price: Number(item.item_price) }
         : {}),
     }));
 }
 
 function contentIds(items?: MetaContentItem[]) {
-  const ids = (items || []).map((c) => String(c.id)).filter(Boolean);
+  const ids = (items || []).map((item) => String(item.id)).filter(Boolean);
   return ids.length ? ids : undefined;
 }
 
 export function trackPageView() {
-  if (!fbqReady()) return;
-  window.fbq!("track", "PageView");
+  track("PageView");
 }
 
 export function trackViewContent(params: {
-  id: string;
+  id?: string;
+  ids?: string[];
   name?: string;
   value?: number;
   currency?: string;
-  contentType?: string;
+  contentType?: "product" | "product_group";
 }) {
-  if (!fbqReady() || !params.id) return;
+  const ids = [...new Set([...(params.ids || []), ...(params.id ? [params.id] : [])])]
+    .map(String)
+    .filter(Boolean);
   const value = Number(params.value);
-  window.fbq!("track", "ViewContent", {
-    content_ids: [String(params.id)],
+  track("ViewContent", {
+    content_ids: ids.length ? ids : undefined,
     content_name: params.name || undefined,
     content_type: params.contentType || "product",
     value: Number.isFinite(value) && value >= 0 ? value : undefined,
@@ -70,22 +135,27 @@ export function trackAddToCart(params: {
   value?: number;
   quantity?: number;
   currency?: string;
+  contents?: MetaContentItem[];
 }) {
-  if (!fbqReady() || !params.id) return;
-  const qty = Math.max(1, Number(params.quantity) || 1);
-  const unit = Number(params.value);
-  const lineValue = Number.isFinite(unit) ? unit * qty : undefined;
-  window.fbq!("track", "AddToCart", {
-    content_ids: [String(params.id)],
+  const quantity = Math.max(1, Number(params.quantity) || 1);
+  const unitPrice = Number(params.value);
+  const lineValue = Number.isFinite(unitPrice)
+    ? unitPrice * quantity
+    : undefined;
+  const contents = toContents(params.contents) || (params.id ? [
+    {
+      id: String(params.id),
+      quantity,
+      ...(Number.isFinite(unitPrice) ? { item_price: unitPrice } : {}),
+    },
+  ] : []);
+  if (!contents.length) return;
+
+  track("AddToCart", {
+    content_ids: contentIds(contents),
     content_name: params.name || undefined,
     content_type: "product",
-    contents: [
-      {
-        id: String(params.id),
-        quantity: qty,
-        ...(Number.isFinite(unit) ? { item_price: unit } : {}),
-      },
-    ],
+    contents,
     value: lineValue,
     currency: params.currency || META_CURRENCY,
   });
@@ -97,10 +167,9 @@ export function trackInitiateCheckout(params: {
   currency?: string;
   contents?: MetaContentItem[];
 }) {
-  if (!fbqReady()) return;
   const value = Number(params.value);
   const contents = toContents(params.contents);
-  window.fbq!("track", "InitiateCheckout", {
+  track("InitiateCheckout", {
     value: Number.isFinite(value) && value >= 0 ? value : 0,
     currency: params.currency || META_CURRENCY,
     num_items: Math.max(0, Number(params.numItems) || 0),
@@ -117,12 +186,10 @@ export function trackPurchase(params: {
   contents?: MetaContentItem[];
   numItems?: number;
 }) {
-  if (!fbqReady()) return;
   const value = Number(params.value);
   if (!Number.isFinite(value) || value < 0) return;
   const contents = toContents(params.contents);
-  window.fbq!(
-    "track",
+  track(
     "Purchase",
     {
       value,
@@ -135,17 +202,3 @@ export function trackPurchase(params: {
     params.orderId ? { eventID: params.orderId } : undefined,
   );
 }
-
-/** Inline bootstrap Meta asks to paste in <head> (init + first PageView). */
-export const META_PIXEL_BOOTSTRAP = `
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '${META_PIXEL_ID}');
-fbq('track', 'PageView');
-`.trim();

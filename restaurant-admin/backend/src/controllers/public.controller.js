@@ -3,6 +3,8 @@ import * as themeService from '../services/theme.service.js'
 import * as catalogService from '../services/catalog.service.js'
 import * as pricingService from '../services/pricing.service.js'
 import * as orderService from '../services/order.service.js'
+import { getMetaCatalogFeed } from '../services/metaCatalog.service.js'
+import * as integrationService from '../services/integration.service.js'
 import { sendSuccess } from '../utils/response.js'
 
 export async function getTrackingSettings(req, res, next) {
@@ -60,6 +62,30 @@ export async function getPublicMenu(req, res, next) {
   try {
     const menu = await catalogService.getPublicMenu(req.query)
     sendSuccess(res, menu)
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getPublicMetaPixelConfig(_req, res, next) {
+  try {
+    sendSuccess(res, { integration: await integrationService.getPublicMetaPixelConfig() })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getMetaCatalogFeedCsv(req, res, next) {
+  try {
+    const protocol = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim()
+    const host = String(req.get('x-forwarded-host') || req.get('host')).split(',')[0].trim()
+    const requestOrigin = host ? `${protocol}://${host}` : undefined
+    const csv = await getMetaCatalogFeed({ requestOrigin })
+    res
+      .type('text/csv')
+      .set('Content-Disposition', 'attachment; filename="meta-products.csv"')
+      .set('Cache-Control', 'no-store')
+      .send(csv)
   } catch (err) {
     next(err)
   }

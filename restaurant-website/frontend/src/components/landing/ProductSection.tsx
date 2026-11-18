@@ -7,7 +7,7 @@ import { useCartStore } from "../../store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
 import { resolveMediaUrl, type DisplayProduct, type MenuAddon, type MenuDrink, type ProductVariation } from "@/lib/api";
 import { formatAmount, formatPrice } from "@/lib/formatters";
-import { trackViewContent } from "@/lib/metaPixel";
+import { META_CURRENCY, trackViewContent } from "@/lib/metaPixel";
 
 type ProductSectionProps = {
   title?: string;
@@ -447,6 +447,8 @@ function ProductCard({
 
   return (
     <motion.article
+      itemScope
+      itemType="https://schema.org/Product"
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
@@ -467,6 +469,7 @@ function ProductCard({
           <img
             src={p.src}
             alt={p.name}
+            itemProp="image"
             className={`relative z-10 h-full w-full object-cover transition-transform duration-500 ${
               unavailable ? "opacity-55 grayscale" : "group-hover:scale-105"
             }`}
@@ -493,10 +496,19 @@ function ProductCard({
 
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="min-w-0">
-          <h3 className="line-clamp-2 text-base leading-snug font-bold">{p.name}</h3>
-          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          <h3
+            itemProp="name"
+            className="line-clamp-2 text-base leading-snug font-bold"
+          >
+            {p.name}
+          </h3>
+          <p
+            itemProp="description"
+            className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground"
+          >
             {p.desc || "Prepared fresh with signature ingredients."}
           </p>
+          <meta itemProp="sku" content={p.id} />
         </div>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-1">
@@ -515,6 +527,14 @@ function ProductCard({
                   {formatAmount(p.price)}
                 </span>
               ) : null}
+            </div>
+            <div itemProp="offers" itemScope itemType="https://schema.org/Offer">
+              <meta itemProp="price" content={String(currentPrice)} />
+              <meta itemProp="priceCurrency" content={META_CURRENCY} />
+              <link
+                itemProp="availability"
+                href={`https://schema.org/${unavailable ? "OutOfStock" : "InStock"}`}
+              />
             </div>
           </div>
 
