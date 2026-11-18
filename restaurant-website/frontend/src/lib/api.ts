@@ -434,7 +434,11 @@ export async function fetchTrackingSettings(): Promise<TrackingSettings> {
   return data.settings;
 }
 
-export type PublicWebsiteTheme = Partial<
+/**
+ * Flat theme-token map returned by /public/appearance.
+ * Used only by `fetchPublicAppearance()` below.
+ */
+export type PublicAppearanceTheme = Partial<
   Record<
     | "background"
     | "foreground"
@@ -462,7 +466,7 @@ export type PublicWebsiteTheme = Partial<
   >
 >;
 
-export async function fetchPublicAppearance(): Promise<PublicWebsiteTheme> {
+export async function fetchPublicAppearance(): Promise<PublicAppearanceTheme> {
   const data = await parseResponse(
     await fetch(`${API_BASE}/public/appearance`, { cache: "no-store" }),
   );
@@ -711,6 +715,10 @@ export async function fetchWebsiteSections(
   };
 }
 
+/**
+ * Structured theme from /public/theme — preset + tokens + layout.
+ * Used by `fetchWebsiteTheme()` below.
+ */
 export type PublicWebsiteTheme = {
   presetId: string;
   tokens: Record<string, string>;

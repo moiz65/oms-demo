@@ -4,7 +4,6 @@ import * as deliveryChargeService from '../services/deliveryCharge.service.js'
 import * as deliveryAreaService from '../services/deliveryArea.service.js'
 import * as abandonedCartEmailService from '../services/abandonedCartEmail.service.js'
 import * as appearanceService from '../services/appearance.service.js'
-import { sendSuccess } from '../utils/response.js'
 import * as integrationService from '../services/integration.service.js'
 import { sendSuccess } from '../utils/response.js'
 
@@ -16,7 +15,6 @@ export async function getAppearanceSettings(_req, res, next) {
     next(err)
   }
 }
-
 
 export async function getMetaPixelIntegration(_req, res, next) {
   try {
