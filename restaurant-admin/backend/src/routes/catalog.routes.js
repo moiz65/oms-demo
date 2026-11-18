@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { authorizeRequest } from '../middleware/authorizeRequest.js'
 import { requirePermission } from '../middleware/requirePermission.js'
-import { uploadImage } from '../middleware/upload.js'
+import { uploadExcel, uploadImage } from '../middleware/upload.js'
 import * as catalog from '../controllers/catalog.controller.js'
 
 const router = Router()
@@ -47,6 +47,26 @@ router.patch('/drinks/:id', requirePermission('products.manage'), catalog.update
 router.delete('/drinks/:id', requirePermission('products.manage'), catalog.removeDrink)
 
 router.get('/products', requirePermission('products.view', 'pos.view'), catalog.listProducts)
+router.get(
+  '/products/import-template',
+  requirePermission('products.manage'),
+  catalog.downloadProductImportTemplate,
+)
+router.get(
+  '/products/export',
+  requirePermission('products.view', 'products.manage'),
+  catalog.exportProductsExcel,
+)
+router.post(
+  '/products/import',
+  requirePermission('products.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.importProductsExcel(req, res, next)
+    })
+  },
+)
 router.post('/products', requirePermission('products.manage'), catalog.createProduct)
 router.patch('/products/:id', requirePermission('products.manage'), catalog.updateProduct)
 router.delete('/products/:id', requirePermission('products.manage'), catalog.removeProduct)

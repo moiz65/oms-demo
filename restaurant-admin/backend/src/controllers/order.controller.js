@@ -64,3 +64,54 @@ export async function transfer(req, res, next) {
     next(err)
   }
 }
+
+export async function downloadImportTemplate(req, res, next) {
+  try {
+    const { buildOrderTemplateWorkbook } = await import('../services/orderImport.service.js')
+    const buffer = await buildOrderTemplateWorkbook()
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="order-import-template.xlsx"',
+    )
+    res.send(Buffer.from(buffer))
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function exportExcel(req, res, next) {
+  try {
+    const { buildOrderExportWorkbook } = await import('../services/orderImport.service.js')
+    const buffer = await buildOrderExportWorkbook()
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="orders-export-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+    )
+    res.send(Buffer.from(buffer))
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function importExcel(req, res, next) {
+  try {
+    if (!req.file?.buffer) {
+      const err = new Error('Excel file is required')
+      err.statusCode = 400
+      throw err
+    }
+    const { importOrdersFromExcel } = await import('../services/orderImport.service.js')
+    const result = await importOrdersFromExcel(req.file.buffer)
+    sendSuccess(res, result)
+  } catch (err) {
+    next(err)
+  }
+}

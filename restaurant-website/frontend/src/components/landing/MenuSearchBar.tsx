@@ -23,7 +23,7 @@ export function MenuSearchBar() {
   };
 
   return (
-    <div id="search-bar" className="scroll-mt-28 md:scroll-mt-[7.25rem] py-6 lg:py-8 border-b border-border/40 bg-background">
+    <div id="search-bar" className="theme-scroll-clear py-6 lg:py-8 border-b border-border/40 bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-xl mx-auto">
           <div className="relative flex items-center rounded-full border-2 border-primary bg-card p-1.5 shadow-lg">

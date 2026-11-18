@@ -11,7 +11,7 @@ const categories = [
 
 export function Categories() {
   return (
-    <section id="categories" className="py-20 lg:py-28 bg-surface/40">
+    <section id="categories" className="theme-section-pad bg-surface/40">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
           eyebrow="Browse"

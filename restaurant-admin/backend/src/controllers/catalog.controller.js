@@ -78,6 +78,50 @@ export const removeProduct = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeProduct(req.params.id))
 })
 
+export const downloadProductImportTemplate = wrap(async (_req, res) => {
+  const { buildProductTemplateWorkbook } = await import('../services/productImport.service.js')
+  const buffer = await buildProductTemplateWorkbook()
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="product-import-template.xlsx"',
+  )
+  res.send(Buffer.from(buffer))
+})
+
+export const exportProductsExcel = wrap(async (_req, res) => {
+  const { buildProductExportWorkbook } = await import('../services/productImport.service.js')
+  const buffer = await buildProductExportWorkbook()
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="products-export-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+  )
+  res.send(Buffer.from(buffer))
+})
+
+export const importProductsExcel = wrap(async (req, res) => {
+  if (!req.file?.buffer) {
+    const err = new Error('Excel file is required')
+    err.statusCode = 400
+    throw err
+  }
+  const updateExisting =
+    String(req.body?.updateExisting || req.query?.updateExisting || '')
+      .toLowerCase() === 'true' ||
+    String(req.body?.updateExisting || req.query?.updateExisting || '') === '1'
+
+  const { importProductsFromExcel } = await import('../services/productImport.service.js')
+  const result = await importProductsFromExcel(req.file.buffer, { updateExisting })
+  sendSuccess(res, result)
+})
+
 export const uploadCatalogImage = wrap(async (req, res) => {
   if (!req.file) {
     const err = new Error('Image file is required')

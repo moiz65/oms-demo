@@ -10,7 +10,7 @@ const stats = [
 
 export function Stats() {
   return (
-    <section className="py-20 lg:py-24 relative overflow-hidden">
+    <section className="theme-section-pad relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-transparent" />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl bg-card border border-border p-8 sm:p-12 grid grid-cols-2 lg:grid-cols-4 gap-8">

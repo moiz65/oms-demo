@@ -16,6 +16,7 @@ import {
   Receipt,
   Package,
   ArrowRightLeft,
+  FileSpreadsheet,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
@@ -52,7 +53,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { updateOrderStatus, deleteOrder } from '@/store/slices/ordersSlice'
+import { updateOrderStatus, deleteOrder, setOrders } from '@/store/slices/ordersSlice'
 import { updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
 import {
   selectAccessibleBranches,
@@ -63,17 +64,21 @@ import {
   selectIsAllBranches,
   selectOrders,
   selectSalesMetrics,
+  selectSelectedBranchId,
 } from '@/store/selectors'
 import { formatCurrency, formatDate, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { BranchBadge } from '@/components/shared/BranchBadge'
 import {
   deleteOrderRequest,
+  fetchOrders,
   updateOrderStatusRequest,
 } from '@/lib/api'
+import { apiBranchParams } from '@/lib/branches'
 import { getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
+import { OrderImportDialog } from '@/features/orders/OrderImportDialog'
 
 const ORDER_TABS = [
   { id: 'all', label: 'All Orders' },
@@ -210,6 +215,8 @@ export default function OrdersPage() {
   // Exact key only — orders.manage must NOT imply sales delete
   const canDeleteDelivered = permissions.includes('sales.delete')
   const allMode = useAppSelector(selectIsAllBranches)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
+  const [importOpen, setImportOpen] = useState(false)
   const [selected, setSelected] = useState(null)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
@@ -787,12 +794,37 @@ export default function OrdersPage() {
               </DropdownMenuContent>
             </DropdownMenu>
             {canEdit ? (
-              <Button type="button" onClick={() => navigate('/orders/new')}>
-                Add Manual Order
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => setImportOpen(true)}
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Import Excel
+                </Button>
+                <Button type="button" onClick={() => navigate('/orders/new')}>
+                  Add Manual Order
+                </Button>
+              </>
             ) : null}
           </div>
         }
+      />
+
+      <OrderImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        token={token}
+        onImported={async () => {
+          try {
+            const next = await fetchOrders(token, apiBranchParams(selectedBranchId))
+            dispatch(setOrders(next))
+          } catch (err) {
+            toast.error(err.message || 'Imported, but failed to refresh orders')
+          }
+        }}
       />
 
       <div className="flex flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1">

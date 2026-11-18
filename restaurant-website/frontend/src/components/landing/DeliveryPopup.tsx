@@ -204,10 +204,10 @@ export function DeliveryPopup() {
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="relative bg-card rounded-3xl max-w-md w-full max-h-[90vh] overflow-hidden border border-border shadow-2xl flex flex-col"
+            className="relative bg-card rounded-3xl max-w-md w-full max-h-[90vh] overflow-hidden border border-white/10 shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 border-b border-border shrink-0 bg-card/95 backdrop-blur z-10">
+            <div className="p-6 border-b border-white/10 shrink-0 bg-card/95 backdrop-blur z-10">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <Store className="h-6 w-6 text-primary" />
                 <h2 className="text-2xl font-bold text-center">
@@ -222,7 +222,7 @@ export function DeliveryPopup() {
             </div>
 
             <div className="p-6 pb-0 shrink-0">
-              <div className="grid grid-cols-2 gap-2 bg-surface rounded-xl p-1 border border-border">
+              <div className="grid grid-cols-2 gap-2 bg-surface/80 rounded-xl p-1 border border-white/10">
                 <button
                   onClick={() => {
                     setActiveTab("delivery");
@@ -257,7 +257,7 @@ export function DeliveryPopup() {
     <div className="relative">
       <button
         onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-        className="w-full flex items-center justify-between p-3 rounded-xl border border-border bg-surface hover:border-primary/50 transition-colors cursor-pointer"
+        className="w-full flex items-center justify-between p-3 rounded-xl border border-white/10 bg-surface/80 hover:border-primary/40 transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2 min-w-0">
           <MapPin className="h-4 w-4 text-primary shrink-0" />
@@ -278,9 +278,9 @@ export function DeliveryPopup() {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-2 w-full bg-card border border-border rounded-xl shadow-elegant overflow-hidden"
+          className="mt-2 w-full bg-card/95 border border-white/10 rounded-xl shadow-elegant overflow-hidden"
         >
-          <div className="relative p-2 border-b border-border">
+          <div className="relative p-2 border-b border-white/10">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input
               ref={branchSearchRef}
@@ -288,7 +288,7 @@ export function DeliveryPopup() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search branches..."
-              className="w-full pl-9 pr-8 py-2 rounded-lg bg-surface border border-border focus:outline-none focus:border-primary text-sm transition-colors"
+              className="w-full pl-9 pr-8 py-2 rounded-lg bg-background/70 border border-white/10 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-sm transition-colors"
             />
             {searchTerm && (
               <button
@@ -316,7 +316,7 @@ export function DeliveryPopup() {
                     setIsDropdownOpen(false);
                     setSearchTerm("");
                   }}
-                  className="w-full flex items-center justify-between p-2.5 hover:bg-surface/80 transition-colors border-b border-border/50 last:border-0 cursor-pointer"
+                  className="w-full flex items-center justify-between p-2.5 hover:bg-surface/80 transition-colors border-b border-white/5 last:border-0 cursor-pointer"
                 >
                   <div className="flex flex-col items-start text-left">
                     <span className="text-sm font-medium">{branch.name}</span>
@@ -342,8 +342,8 @@ export function DeliveryPopup() {
   </div>
 
   {activeTab === "delivery" && (
-    <div className="rounded-xl border border-border overflow-hidden bg-surface/40">
-      <div className="px-3 py-2.5 border-b border-border">
+    <div className="rounded-xl border border-white/10 overflow-hidden bg-background/40">
+      <div className="px-3 py-2.5 border-b border-white/10">
         <p className="text-[11px] font-semibold tracking-wide uppercase text-muted-foreground">
           Please select your location
         </p>
@@ -359,7 +359,7 @@ export function DeliveryPopup() {
               setIsAreaListOpen(true);
             }}
             placeholder="Search area (A–Z)…"
-            className="w-full pl-9 pr-8 py-2 rounded-lg bg-card border border-border focus:outline-none focus:border-primary text-sm"
+            className="w-full pl-9 pr-8 py-2 rounded-lg bg-card/80 border border-white/10 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-sm"
           />
           {areaSearch && (
             <button
@@ -375,7 +375,7 @@ export function DeliveryPopup() {
         </div>
       </div>
       {isAreaListOpen && (
-        <div className="max-h-56 overflow-y-auto bg-card">
+        <div className="max-h-56 overflow-y-auto bg-card/60">
           {loadingAreas ? (
             <p className="p-4 text-center text-sm text-muted-foreground">Loading areas…</p>
           ) : filteredAreas.length === 0 ? (
@@ -390,10 +390,10 @@ export function DeliveryPopup() {
                   setAreaSearch("");
                   setIsAreaListOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-4 py-3 text-left border-b border-border/60 last:border-0 transition-colors cursor-pointer ${
+                className={`w-full flex items-center justify-between px-4 py-3 text-left border-b border-white/5 last:border-0 transition-colors cursor-pointer ${
                   selectedAreaId === area.id
                     ? "bg-primary/10 text-foreground"
-                    : "hover:bg-muted/60"
+                    : "hover:bg-muted/40"
                 }`}
               >
                 <span className="text-sm font-medium">{area.name}</span>
@@ -432,7 +432,7 @@ export function DeliveryPopup() {
   )}
 </div>
 
-            <div className="p-6 border-t border-border shrink-0 bg-card/95 backdrop-blur">
+            <div className="p-6 border-t border-white/10 shrink-0 bg-card/95 backdrop-blur">
               <button
                 onClick={handleConfirm}
                 disabled={!canConfirm}
