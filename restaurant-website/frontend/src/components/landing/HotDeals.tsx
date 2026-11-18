@@ -7,6 +7,7 @@ import { formatAmount } from "@/lib/formatters";
 import { DrinkChoicePicker } from "./DrinkChoicePicker";
 import { useCartStore } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
+import { trackViewContent } from "@/lib/metaPixel";
 
 const DEALS_POLL_MS = 20_000;
 
@@ -159,7 +160,7 @@ function DealCard({
               Rs {formatAmount(deal.price)}
             </p>
             {hasCompare ? (
-              <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+              <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
                 Rs {formatAmount(deal.originalPrice)}
               </span>
             ) : null}
@@ -265,6 +266,13 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
     setSpecialInstructions("");
     setShowSuccess(false);
     document.body.style.overflow = "hidden";
+    trackViewContent({
+      id: `deal:${deal.id}`,
+      name: deal.title,
+      value: Number(deal.price) || 0,
+      currency: "PKR",
+      contentType: "product",
+    });
   };
 
   const closeDealModal = () => {
@@ -500,7 +508,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                         Rs {formatAmount(dealTotalPrice())}
                       </span>
                       {hasCompare ? (
-                        <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+                        <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
                           Rs {formatAmount(Number(selectedDeal.originalPrice) * quantity)}
                         </span>
                       ) : null}

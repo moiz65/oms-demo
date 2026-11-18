@@ -1,8 +1,11 @@
 import * as trackingService from '../services/tracking.service.js'
+import * as themeService from '../services/theme.service.js'
 import * as catalogService from '../services/catalog.service.js'
 import * as pricingService from '../services/pricing.service.js'
 import * as orderService from '../services/order.service.js'
 import * as appearanceService from '../services/appearance.service.js'
+import { getMetaCatalogFeed } from '../services/metaCatalog.service.js'
+import * as integrationService from '../services/integration.service.js'
 import { sendSuccess } from '../utils/response.js'
 
 export async function getPublicAppearance(req, res, next) {
@@ -23,6 +26,15 @@ export async function getTrackingSettings(req, res, next) {
   }
 }
 
+export async function getPublicTheme(req, res, next) {
+  try {
+    const theme = await themeService.getPublicTheme()
+    sendSuccess(res, { theme })
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function getPublicOrder(req, res, next) {
   try {
     const order = await trackingService.getPublicOrder(req.params.id, req.query.phone)
@@ -38,6 +50,18 @@ export async function createPublicOrder(req, res, next) {
       ...req.body,
       source: 'website',
     })
+    // Soft-fail Meta CAPI — never block checkout
+    const eventSourceUrl =
+      req.get('origin') ||
+      req.get('referer') ||
+      undefined
+    import('../services/metaConversions.service.js')
+      .then(({ sendPurchaseEvent }) =>
+        sendPurchaseEvent(order, { eventSourceUrl }),
+      )
+      .catch((err) => {
+        console.warn('[meta-capi] skipped', err?.message || err)
+      })
     sendSuccess(res, { order }, 201)
   } catch (err) {
     next(err)
@@ -53,10 +77,43 @@ export async function getPublicMenu(req, res, next) {
   }
 }
 
+export async function getPublicMetaPixelConfig(_req, res, next) {
+  try {
+    sendSuccess(res, { integration: await integrationService.getPublicMetaPixelConfig() })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getMetaCatalogFeedCsv(req, res, next) {
+  try {
+    const protocol = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim()
+    const host = String(req.get('x-forwarded-host') || req.get('host')).split(',')[0].trim()
+    const requestOrigin = host ? `${protocol}://${host}` : undefined
+    const csv = await getMetaCatalogFeed({ requestOrigin })
+    res
+      .type('text/csv')
+      .set('Content-Disposition', 'attachment; filename="meta-products.csv"')
+      .set('Cache-Control', 'no-store')
+      .send(csv)
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function getPublicDeals(req, res, next) {
   try {
     const deals = await catalogService.getPublicDeals(req.query)
     sendSuccess(res, { deals })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getPublicWebsiteSections(req, res, next) {
+  try {
+    const sections = await catalogService.getPublicWebsiteSections(req.query)
+    sendSuccess(res, sections)
   } catch (err) {
     next(err)
   }

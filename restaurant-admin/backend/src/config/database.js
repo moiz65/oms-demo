@@ -48,7 +48,14 @@ export async function collectDatabaseSnapshot() {
     for (const { name } of tableRows) {
       try {
         const [rows] = await pool.query(`SELECT * FROM \`${name}\``)
-        const entries = rows.map(serializeRow)
+        const safeRows =
+          name === 'integration_settings'
+            ? rows.map(({ access_token_encrypted, ...row }) => ({
+                ...row,
+                access_token_encrypted: access_token_encrypted ? '[redacted]' : '',
+              }))
+            : rows
+        const entries = safeRows.map(serializeRow)
         tables.push({ name, rowCount: entries.length })
         data[name] = entries
       } catch (err) {

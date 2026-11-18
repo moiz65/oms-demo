@@ -57,6 +57,11 @@ export async function fetchOrders(token, params = {}) {
   return data.orders
 }
 
+export async function fetchOrderById(token, id) {
+  const data = await apiRequest(`/orders/${encodeURIComponent(id)}`, { token })
+  return data.order
+}
+
 /** Daily shift closing: per-branch + combined for a Pakistan business date. */
 export async function fetchShiftClosing(token, params = {}) {
   const query = new URLSearchParams(
@@ -180,6 +185,20 @@ export async function updateAbandonedCartEmailTemplate(token, payload) {
   return data.template
 }
 
+export async function fetchMetaPixelIntegration(token) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', { token })
+  return data.integration
+}
+
+export async function connectMetaPixel(token, payload) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', {
+    method: 'PUT',
+    token,
+    body: payload,
+  })
+  return data.integration
+}
+
 export async function fetchOrderUpdateEmailTemplate(token) {
   const data = await apiRequest('/settings/order-update-email', { token })
   return data.template
@@ -192,6 +211,41 @@ export async function updateOrderUpdateEmailTemplate(token, payload) {
     body: payload,
   })
   return data.template
+}
+
+export async function setMetaPixelEnabled(token, enabled) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', {
+    method: 'PATCH',
+    token,
+    body: { enabled },
+  })
+  return data.integration
+}
+
+export async function disconnectMetaPixel(token) {
+  const data = await apiRequest('/settings/integrations/meta-pixel', {
+    method: 'DELETE',
+    token,
+  })
+  return data.integration
+}
+
+export async function fetchEnabledIntegrations(token) {
+  const data = await apiRequest('/settings/integrations/enabled', { token })
+  return data.integrations
+}
+export async function fetchThemeSettings(token) {
+  const data = await apiRequest('/settings/theme', { token })
+  return data.settings
+}
+
+export async function updateThemeSettings(token, payload) {
+  const data = await apiRequest('/settings/theme', {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.settings
 }
 
 // Catalog
@@ -382,6 +436,27 @@ export async function updateDealRequest(token, id, payload) {
 
 export async function deleteDealRequest(token, id) {
   return apiRequest(`/catalog/deals/${id}`, { method: 'DELETE', token })
+}
+
+export async function fetchCatalogWebsiteSections(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/sections?${query}` : '/catalog/sections'
+  const data = await apiRequest(path, { token })
+  return data.sections
+}
+
+export async function createWebsiteSectionRequest(token, payload) {
+  const data = await apiRequest('/catalog/sections', { method: 'POST', token, body: payload })
+  return data.section
+}
+
+export async function updateWebsiteSectionRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/sections/${id}`, { method: 'PATCH', token, body: payload })
+  return data.section
+}
+
+export async function deleteWebsiteSectionRequest(token, id) {
+  return apiRequest(`/catalog/sections/${id}`, { method: 'DELETE', token })
 }
 
 export async function fetchCatalogCarts(token, params = {}) {

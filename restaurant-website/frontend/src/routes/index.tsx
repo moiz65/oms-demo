@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Navbar } from "@/components/landing/Navbar";
 import { Hero } from "@/components/landing/Hero";
+import { PromoPopup } from "@/components/landing/PromoPopup";
 import { Categories } from "@/components/landing/CategoriesBar";
 import { MenuSearchBar } from "@/components/landing/MenuSearchBar";
 import { HotDeals } from "@/components/landing/HotDeals";
@@ -32,6 +33,7 @@ function Landing() {
       <CatalogLiveSync />
       <Navbar />
       <Hero />
+      <PromoPopup />
       <Categories sticky />
       <MenuSearchBar />
       <HotDeals />

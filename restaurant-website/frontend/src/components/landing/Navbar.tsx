@@ -9,6 +9,8 @@ import { useCartStore } from "../../store/CartStore";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
 import { fetchTrackingSettings } from "@/lib/api";
+import { useWebsiteTheme } from "@/components/ThemeProvider";
+import { cn } from "@/lib/utils";
 
 const links = [
   { label: "Deals", href: "#deals" },
@@ -27,6 +29,11 @@ export function Navbar() {
   const [phone, setPhone] = useState("");
   const { items, updateQuantity, removeItem } = useCartStore();
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
+  const { layout } = useWebsiteTheme();
+  const navStyle = layout.navStyle || "tall";
+  const compactNav = navStyle === "compact" || navStyle === "minimal";
+  const comfortableNav = navStyle === "comfortable";
+  const minimalNav = navStyle === "minimal";
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -93,10 +100,31 @@ export function Navbar() {
         initial={{ y: -24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
-        className="fixed top-0 inset-x-0 z-50 backdrop-blur-xl bg-background/90 border-b border-border/60"
+        className={cn(
+          "fixed top-0 inset-x-0 z-50 border-b border-border/60",
+          minimalNav
+            ? "backdrop-blur-md bg-background/75"
+            : "backdrop-blur-xl bg-background/90",
+        )}
       >
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6 lg:pt-8 pb-3 sm:pb-6 lg:pb-8">
-          <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3 relative">
+        <div
+          className={cn(
+            "mx-auto max-w-7xl px-3 sm:px-6 lg:px-8",
+            minimalNav
+              ? "py-1.5 sm:py-2"
+              : compactNav
+                ? "pt-2 sm:pt-3 lg:pt-3 pb-2 sm:pb-3 lg:pb-3"
+                : comfortableNav
+                  ? "pt-2.5 sm:pt-4 lg:pt-5 pb-2.5 sm:pb-4 lg:pb-5"
+                  : "pt-3 sm:pt-6 lg:pt-8 pb-3 sm:pb-6 lg:pb-8",
+          )}
+        >
+          <div
+            className={cn(
+              "flex items-center justify-between gap-2 sm:gap-3 relative",
+              minimalNav ? "h-11 sm:h-11" : compactNav ? "h-12 sm:h-12" : "h-14 sm:h-16",
+            )}
+          >
             {/* Left: phone + branch */}
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
               {phone ? (
@@ -163,7 +191,7 @@ export function Navbar() {
                 <ShoppingCart className="h-4 w-4" />
                 <span className="hidden sm:inline">Cart</span>
                 {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 w-4 sm:h-5 sm:w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 h-4 w-4 sm:h-5 sm:w-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                     {totalItems > 99 ? "99+" : totalItems}
                   </span>
                 )}

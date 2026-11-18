@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { useMenuStore } from "@/store/MenuStore";
 import { useCartStore } from "@/store/CartStore";
+import { trackViewContent } from "@/lib/metaPixel";
 import { SectionHeader } from "./HotDeals";
 
 const OFFERS_POLL_MS = 20_000;
@@ -178,6 +179,27 @@ function BogoOfferBuilder({
   const [buyQty, setBuyQty] = useState<Record<string, number>>({});
   const [getQty, setGetQty] = useState<Record<string, number>>({});
   const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    const catalogProductIds = [
+      ...(offer.products || []),
+      ...(offer.buyProducts || []),
+      ...(offer.getProducts || []),
+    ].map((product) => product.id);
+    trackViewContent({
+      ids: catalogProductIds,
+      name: offer.title,
+      value: 0,
+      currency: "PKR",
+      contentType: "product",
+    });
+  }, [
+    offer.id,
+    offer.title,
+    offer.products,
+    offer.buyProducts,
+    offer.getProducts,
+  ]);
 
   const buyCount = selectionTotal(buyQty);
   const getCount = selectionTotal(getQty);

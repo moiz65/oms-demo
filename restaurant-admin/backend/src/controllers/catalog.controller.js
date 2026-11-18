@@ -177,6 +177,21 @@ export const removeDeal = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeDeal(req.params.id))
 })
 
+export const listWebsiteSections = wrap(async (req, res) => {
+  sendSuccess(res, { sections: await catalogService.listWebsiteSections(req.query) })
+})
+export const createWebsiteSection = wrap(async (req, res) => {
+  sendSuccess(res, { section: await catalogService.createWebsiteSection(req.body) }, 201)
+})
+export const updateWebsiteSection = wrap(async (req, res) => {
+  sendSuccess(res, {
+    section: await catalogService.updateWebsiteSection(req.params.id, req.body),
+  })
+})
+export const removeWebsiteSection = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.removeWebsiteSection(req.params.id))
+})
+
 export const listPaymentGateways = wrap(async (_req, res) => {
   sendSuccess(res, { paymentGateways: await catalogService.listPaymentGateways() })
 })

@@ -1,4 +1,4 @@
-@import "tailwindcss" source(none);
+@import "tailwindcss";
 @source "../src";
 @import "tw-animate-css";
 @import "@fontsource/space-grotesk/400.css";
@@ -8,6 +8,13 @@
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
+@import "@fontsource/outfit/400.css";
+@import "@fontsource/outfit/500.css";
+@import "@fontsource/outfit/600.css";
+@import "@fontsource/outfit/700.css";
+@import "@fontsource/dm-sans/400.css";
+@import "@fontsource/dm-sans/500.css";
+@import "@fontsource/dm-sans/600.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -37,6 +44,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-glow: var(--primary-glow);
+  --color-background-glow: var(--background-glow);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -70,6 +78,7 @@
   --primary: oklch(0.585 0.245 27);            /* #ff0000-ish vivid red */
   --primary-foreground: oklch(0.985 0 0);
   --primary-glow: oklch(0.68 0.22 25);         /* #ff4444 accent */
+  --background-glow: oklch(0.45 0.22 27);      /* atmospheric page wash */
 
   --secondary: oklch(0.22 0.008 17);
   --secondary-foreground: oklch(0.985 0 0);
@@ -111,6 +120,25 @@
 
   body {
     background-color: var(--color-background);
+    background-image:
+      radial-gradient(
+        ellipse 90% 55% at 50% -15%,
+        color-mix(in oklab, var(--background-glow, var(--primary)) 34%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        ellipse 55% 45% at 100% 100%,
+        color-mix(in oklab, var(--background-glow, var(--primary)) 16%, transparent),
+        transparent 55%
+      ),
+      radial-gradient(
+        ellipse 40% 35% at 0% 70%,
+        color-mix(in oklab, var(--primary) 10%, transparent),
+        transparent 50%
+      );
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    min-height: 100vh;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -159,4 +187,110 @@
 @keyframes shimmer {
   100% { transform: translateX(100%); }
 }
+
+/* Theme layout personality (set by ThemeProvider on <html>) */
+html[data-font-scale="xs"] {
+  font-size: 14px;
+}
+html[data-font-scale="sm"] {
+  font-size: 15px;
+}
+html[data-font-scale="md"] {
+  font-size: 16px;
+}
+html[data-font-scale="lg"] {
+  font-size: 17.5px;
+}
+html[data-font-scale="xl"] {
+  font-size: 18.5px;
+}
+html[data-font-scale="2xl"] {
+  font-size: 20px;
+}
+
+html[data-density="dense"] .theme-section-pad {
+  padding-block: 1.5rem;
+}
+html[data-density="compact"] .theme-section-pad {
+  padding-block: 2.25rem;
+}
+html[data-density="comfortable"] .theme-section-pad {
+  padding-block: 3.5rem;
+}
+html[data-density="airy"] .theme-section-pad {
+  padding-block: 4.5rem;
+}
+html[data-density="spacious"] .theme-section-pad {
+  padding-block: 5.5rem;
+}
+
+html[data-heading-weight="regular"] h1,
+html[data-heading-weight="regular"] h2,
+html[data-heading-weight="regular"] h3 {
+  font-weight: 400;
+}
+html[data-heading-weight="medium"] h1,
+html[data-heading-weight="medium"] h2,
+html[data-heading-weight="medium"] h3 {
+  font-weight: 500;
+}
+html[data-heading-weight="semibold"] h1,
+html[data-heading-weight="semibold"] h2,
+html[data-heading-weight="semibold"] h3 {
+  font-weight: 600;
+}
+html[data-heading-weight="bold"] h1,
+html[data-heading-weight="bold"] h2,
+html[data-heading-weight="bold"] h3 {
+  font-weight: 700;
+}
+html[data-heading-weight="black"] h1,
+html[data-heading-weight="black"] h2,
+html[data-heading-weight="black"] h3 {
+  font-weight: 800;
+}
+
+html[data-button-style="soft"] .rounded-full.bg-gradient-primary,
+html[data-button-style="soft"] button.rounded-full.bg-gradient-primary,
+html[data-button-style="soft"] a.rounded-full.bg-gradient-primary {
+  border-radius: calc(var(--radius) + 0.85rem) !important;
+}
+html[data-button-style="rounded"] .rounded-full.bg-gradient-primary,
+html[data-button-style="rounded"] button.rounded-full.bg-gradient-primary,
+html[data-button-style="rounded"] a.rounded-full.bg-gradient-primary {
+  border-radius: calc(var(--radius) + 0.35rem) !important;
+}
+html[data-button-style="square"] .rounded-full.bg-gradient-primary,
+html[data-button-style="square"] button.rounded-full.bg-gradient-primary,
+html[data-button-style="square"] a.rounded-full.bg-gradient-primary {
+  border-radius: 0.35rem !important;
+}
+html[data-button-style="sharp"] .rounded-full.bg-gradient-primary,
+html[data-button-style="sharp"] button.rounded-full.bg-gradient-primary,
+html[data-button-style="sharp"] a.rounded-full.bg-gradient-primary {
+  border-radius: 0.15rem !important;
+}
+
+html[data-card-style="flat"] .bg-card {
+  box-shadow: none !important;
+}
+html[data-card-style="soft"] .bg-card {
+  box-shadow: 0 10px 28px -18px color-mix(in oklab, var(--foreground) 35%, transparent) !important;
+}
+html[data-card-style="outline"] .bg-card {
+  box-shadow: none !important;
+  border-width: 1px;
+  border-color: color-mix(in oklab, var(--border) 160%, transparent);
+}
+html[data-card-style="glass"] .bg-card {
+  background: color-mix(in oklab, var(--card) 78%, transparent) !important;
+  backdrop-filter: blur(14px);
+  box-shadow: none !important;
+  border-width: 1px;
+  border-color: color-mix(in oklab, var(--border) 140%, transparent);
+}
+html[data-card-style="elevated"] .bg-card {
+  box-shadow: var(--shadow-elegant);
+}
+
 

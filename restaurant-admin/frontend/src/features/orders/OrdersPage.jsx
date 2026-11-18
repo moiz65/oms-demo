@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   MoreHorizontal,
   Eye,
-  Plus,
   Trash2,
   Download,
   X,
@@ -23,20 +22,16 @@ import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ProductSearchSelect } from '@/components/shared/ProductSearchSelect'
-import { CustomerSearchSelect } from '@/components/shared/CustomerSearchSelect'
 import {
   OrderStatusSelect,
   getUpcomingStatusOptions,
-  MANUAL_ORDER_STATUS_OPTIONS,
 } from '@/components/shared/OrderStatusSelect'
-import { FormDialog, FormSection } from '@/components/shared/FormDialog'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -57,41 +52,28 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { addOrder, setOrders, updateOrderStatus, updateOrder, deleteOrder } from '@/store/slices/ordersSlice'
-import { addDemoOrder, updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
+import { updateOrderStatus, deleteOrder } from '@/store/slices/ordersSlice'
+import { updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
 import {
   selectAccessibleBranches,
   selectAccessibleActiveBranches,
   selectBranchAddons,
   selectAuth,
-  selectBranchDrinks,
-  selectBranchProducts,
   selectBranchNameById,
-  selectCustomers,
   selectIsAllBranches,
   selectOrders,
   selectSalesMetrics,
-  selectSelectedBranchId,
-  selectWriteBranchId,
 } from '@/store/selectors'
 import { formatCurrency, formatDate, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
+import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
+import { isDemoRecord } from '@/lib/branches'
 import { BranchBadge } from '@/components/shared/BranchBadge'
 import {
-  createOrder,
   deleteOrderRequest,
-  fetchOrders,
-  transferOrderRequest,
   updateOrderStatusRequest,
-  validateCouponRequest,
 } from '@/lib/api'
-import {
-  calcAddonsTotal,
-  getAddonNames,
-  menuItemsForPicker,
-  resolveOrderAddons,
-} from '@/lib/orderAddons'
-import { buildManualOrderNotes, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
+import { getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
 
@@ -182,27 +164,6 @@ function csvEscape(value) {
   return s
 }
 
-const emptyItem = {
-  productId: '',
-  name: '',
-  qty: '1',
-  price: '',
-  basePrice: '',
-  addons: [],
-  itemNote: '',
-}
-
-const emptyForm = {
-  customerId: '',
-  customerName: '',
-  customerEmail: '',
-  customerPhone: '',
-  status: 'pending',
-  notes: '',
-  couponCode: '',
-  items: [{ ...emptyItem }],
-}
-
 function DetailRow({ label, value, mono = false, capitalize = false }) {
   if (value == null || value === '') return null
   return (
@@ -230,12 +191,9 @@ function DetailSection({ title, children }) {
 
 export default function OrdersPage() {
   const dispatch = useAppDispatch()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const orders = useAppSelector(selectOrders)
-  const customers = useAppSelector(selectCustomers)
-  const products = useAppSelector(selectBranchProducts)
-  const drinks = useAppSelector(selectBranchDrinks)
-  const catalogAddons = useAppSelector(selectBranchAddons)
   const branchNames = useAppSelector(selectBranchNameById)
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const businessDayBranches = useAppSelector(selectAccessibleBranches)
@@ -245,22 +203,11 @@ export default function OrdersPage() {
   // Exact key only — orders.manage must NOT imply sales delete
   const canDeleteDelivered = permissions.includes('sales.delete')
   const allMode = useAppSelector(selectIsAllBranches)
-  const writeBranchId = useAppSelector(selectWriteBranchId)
-  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const [selected, setSelected] = useState(null)
-  const [open, setOpen] = useState(false)
-  const [form, setForm] = useState(emptyForm)
-  const [saving, setSaving] = useState(false)
-  const [couponMsg, setCouponMsg] = useState('')
-  const [couponDiscount, setCouponDiscount] = useState(0)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectTarget, setRejectTarget] = useState(null)
   const [deleteId, setDeleteId] = useState(null)
-  const [transferOrder, setTransferOrder] = useState(null)
-  const [transferBranchId, setTransferBranchId] = useState('')
-  const [transferNote, setTransferNote] = useState('')
-  const [transferring, setTransferring] = useState(false)
   const [search, setSearch] = useState('')
   const [sourceFilter, setSourceFilter] = useState('all')
   const [channelFilter, setChannelFilter] = useState('all')
@@ -566,11 +513,6 @@ export default function OrdersPage() {
   const canInlineStatus = (status) =>
     ['pending', 'confirmed', 'preparing'].includes(status)
 
-  const refreshOrders = async () => {
-    const data = await fetchOrders(token, apiBranchParams(selectedBranchId))
-    dispatch(setOrders(data))
-  }
-
   const handleStatus = async (id, status, rejectionReason) => {
     const existing = orders.find((o) => o.id === id) || filteredOrders.find((o) => o.id === id)
     if (existing && isDemoRecord(existing)) {
@@ -674,236 +616,7 @@ export default function OrdersPage() {
       toast.error('Only pending orders can be transferred')
       return
     }
-    setTransferOrder(order)
-    setTransferBranchId('')
-    setTransferNote('')
-  }
-
-  const transferTargets = useMemo(() => {
-    const fromId = transferOrder?.branchId || null
-    return (branches || []).filter((b) => b.id !== fromId)
-  }, [branches, transferOrder])
-
-  const confirmTransfer = async () => {
-    if (!transferOrder || !canEdit) return
-    if (!transferBranchId) {
-      toast.error('Select the branch to transfer to')
-      return
-    }
-    if (isDemoRecord(transferOrder)) {
-      toast.error('Demo orders cannot be transferred')
-      return
-    }
-    setTransferring(true)
-    try {
-      const data = await transferOrderRequest(token, transferOrder.id, {
-        branchId: transferBranchId,
-        note: transferNote.trim() || undefined,
-      })
-      const order = data.order
-      const toName = data.transfer?.toBranchName || branchNames[transferBranchId] || 'branch'
-      // If viewing a single branch and order left it, drop from local list; else update.
-      if (!allMode && order.branchId && order.branchId !== selectedBranchId && order.branchId !== writeBranchId) {
-        dispatch(deleteOrder(order.id))
-      } else {
-        dispatch(updateOrder(order))
-      }
-      if (selected?.id === order.id) setSelected(order)
-      toast.success(`Order transferred to ${toName}`)
-      setTransferOrder(null)
-      setTransferBranchId('')
-      setTransferNote('')
-    } catch (err) {
-      toast.error(err.message || 'Failed to transfer order')
-    } finally {
-      setTransferring(false)
-    }
-  }
-
-  const syncItemPrice = (item, next = {}) => {
-    const merged = { ...item, ...next }
-    const base = parseFloat(merged.basePrice) || 0
-    const addonsTotal = calcAddonsTotal(catalogAddons, merged.addons || [])
-    return {
-      ...merged,
-      price: String(base + addonsTotal),
-    }
-  }
-
-  const updateItem = (index, field, value) => {
-    setForm((prev) => ({
-      ...prev,
-      items: prev.items.map((item, i) => {
-        if (i !== index) return item
-        if (field === 'price') {
-          return { ...item, price: value, basePrice: value, addons: [] }
-        }
-        if (field === 'name') {
-          return { ...item, name: value, productId: '', itemKind: '' }
-        }
-        return { ...item, [field]: value }
-      }),
-    }))
-  }
-
-  const handleProductSelect = (index, product) => {
-    const unit =
-      product.discountedPrice != null ? product.discountedPrice : product.price
-    setForm((prev) => ({
-      ...prev,
-      items: prev.items.map((item, i) => {
-        if (i !== index) return item
-        return syncItemPrice(item, {
-          productId: product.id,
-          name: product.name,
-          basePrice: String(unit ?? 0),
-          itemKind: product.kind || product.itemType || 'product',
-          addons: [],
-        })
-      }),
-    }))
-  }
-
-  const toggleAddon = (index, addonId) => {
-    setForm((prev) => ({
-      ...prev,
-      items: prev.items.map((item, i) => {
-        if (i !== index) return item
-        const addons = item.addons.includes(addonId)
-          ? item.addons.filter((id) => id !== addonId)
-          : [...item.addons, addonId]
-        return syncItemPrice(item, { addons })
-      }),
-    }))
-  }
-
-  const availableAddonsForItem = (item) => {
-    const selectedMenuItem = menuItems.find((p) => p.id === item.productId) || null
-    return resolveOrderAddons(catalogAddons, selectedMenuItem)
-  }
-
-  const addItemRow = () => {
-    setForm((prev) => ({ ...prev, items: [...prev.items, { ...emptyItem }] }))
-  }
-
-  const removeItemRow = (index) => {
-    setForm((prev) => ({
-      ...prev,
-      items: prev.items.length > 1 ? prev.items.filter((_, i) => i !== index) : prev.items,
-    }))
-  }
-
-  const handleCustomerPick = (customer) => {
-    setForm((prev) => ({
-      ...prev,
-      customerId: customer.id,
-      customerName: customer.name || '',
-      customerEmail: customer.email || '',
-      customerPhone: customer.phone || '',
-    }))
-  }
-
-  const handleCustomerClear = () => {
-    setForm((prev) => ({
-      ...prev,
-      customerId: '',
-      customerName: '',
-      customerEmail: '',
-      customerPhone: '',
-    }))
-  }
-
-  const itemsSubtotal = form.items.reduce((sum, item) => {
-    const qty = parseInt(item.qty, 10) || 1
-    const price = parseFloat(item.price) || 0
-    return sum + qty * price
-  }, 0)
-
-  const applyCoupon = async () => {
-    const code = form.couponCode.trim()
-    if (!code) {
-      setCouponMsg('')
-      setCouponDiscount(0)
-      return
-    }
-    try {
-      const result = await validateCouponRequest(token, { code, subtotal: itemsSubtotal })
-      if (result.valid) {
-        setCouponDiscount(Number(result.discount) || 0)
-        setCouponMsg(result.message || 'Coupon applied')
-        toast.success('Coupon valid')
-      } else {
-        setCouponDiscount(0)
-        setCouponMsg(result.message || 'Invalid coupon')
-        toast.error(result.message || 'Invalid coupon')
-      }
-    } catch (err) {
-      setCouponDiscount(0)
-      setCouponMsg(err.message || 'Validation failed')
-      toast.error(err.message || 'Failed to validate coupon')
-    }
-  }
-
-  const handleSave = async () => {
-    const prepared = form.items
-      .filter((item) => item.name.trim())
-      .map((item) => ({
-        productId: item.productId || undefined,
-        name: item.name.trim(),
-        qty: parseInt(item.qty, 10) || 1,
-        price: parseFloat(item.price) || 0,
-        addonNames: getAddonNames(catalogAddons, item.addons),
-        itemNote: item.itemNote,
-      }))
-
-    if (!prepared.length) {
-      toast.error('Add at least one item')
-      return
-    }
-
-    if (!form.customerId && !form.customerName.trim()) {
-      toast.error('Select a customer or enter a customer name')
-      return
-    }
-
-    setSaving(true)
-    try {
-      const notes = buildManualOrderNotes({
-        freeNotes: form.notes,
-        items: prepared,
-      })
-
-      const payload = {
-        customerId: form.customerId || undefined,
-        customerName: form.customerName.trim(),
-        customerEmail: form.customerEmail.trim() || undefined,
-        customerPhone: form.customerPhone.trim() || undefined,
-        status: form.status,
-        notes,
-        couponCode: form.couponCode.trim() || undefined,
-        source: 'admin',
-        branchId: writeBranchId,
-        items: prepared.map(({ productId, name, qty, price }) => ({
-          productId,
-          name,
-          qty,
-          price,
-        })),
-      }
-
-      const order = await createOrder(token, payload)
-      dispatch(addOrder(order))
-      await refreshOrders()
-      toast.success('Manual order created')
-      setOpen(false)
-      setForm(emptyForm)
-      setCouponMsg('')
-      setCouponDiscount(0)
-    } catch (err) {
-      toast.error(err.message || 'Failed to create order')
-    } finally {
-      setSaving(false)
-    }
+    navigate(`/orders/${encodeURIComponent(order.id)}/transfer`)
   }
 
   const columns = [
@@ -1071,15 +784,7 @@ export default function OrdersPage() {
               </DropdownMenuContent>
             </DropdownMenu>
             {canEdit ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  setForm(emptyForm)
-                  setCouponMsg('')
-                  setCouponDiscount(0)
-                  setOpen(true)
-                }}
-              >
+              <Button type="button" onClick={() => navigate('/orders/new')}>
                 Add Manual Order
               </Button>
             ) : null}
@@ -1819,96 +1524,6 @@ export default function OrdersPage() {
         confirmLabel="Delete"
         onConfirm={handleDeleteDelivered}
       />
-
-      <FormDialog
-        open={!!transferOrder}
-        onOpenChange={(o) => {
-          if (!o) {
-            setTransferOrder(null)
-            setTransferBranchId('')
-            setTransferNote('')
-          }
-        }}
-        title="Transfer order"
-        description="Move this pending order to another branch. Status stays Pending."
-        size="sm"
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setTransferOrder(null)}
-              disabled={transferring}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={confirmTransfer}
-              disabled={transferring || !transferBranchId || transferTargets.length === 0}
-            >
-              {transferring ? 'Transferring…' : 'Transfer'}
-            </Button>
-          </>
-        }
-      >
-        <FormSection title="Order">
-          <div className="space-y-1 text-sm">
-            <p>
-              <span className="text-muted-foreground">Track ID: </span>
-              <span className="font-mono font-semibold">
-                {transferOrder ? formatOrderId(transferOrder.id) : '—'}
-              </span>
-            </p>
-            <p>
-              <span className="text-muted-foreground">Customer: </span>
-              {transferOrder?.customerName || '—'}
-            </p>
-            <p>
-              <span className="text-muted-foreground">Current branch: </span>
-              <span className="font-medium">
-                {transferOrder?.branchId
-                  ? branchNames[transferOrder.branchId] || transferOrder.branchId
-                  : 'Unassigned'}
-              </span>
-            </p>
-          </div>
-        </FormSection>
-        <FormSection title="Transfer to">
-          <div className="grid gap-2">
-            <Label>Destination branch</Label>
-            {transferTargets.length ? (
-              <Select value={transferBranchId || undefined} onValueChange={setTransferBranchId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select branch…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {transferTargets.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.name}
-                      {b.city ? ` · ${b.city}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No other active branches available to transfer to.
-              </p>
-            )}
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="transfer-note">Note (optional)</Label>
-            <Input
-              id="transfer-note"
-              value={transferNote}
-              onChange={(e) => setTransferNote(e.target.value)}
-              placeholder="Reason for transfer"
-              maxLength={500}
-            />
-          </div>
-        </FormSection>
-      </FormDialog>
     </div>
   )
 }

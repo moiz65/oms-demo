@@ -1,8 +1,11 @@
 import * as trackingService from '../services/tracking.service.js'
+import * as themeService from '../services/theme.service.js'
 import * as deliveryChargeService from '../services/deliveryCharge.service.js'
 import * as deliveryAreaService from '../services/deliveryArea.service.js'
 import * as abandonedCartEmailService from '../services/abandonedCartEmail.service.js'
 import * as appearanceService from '../services/appearance.service.js'
+import { sendSuccess } from '../utils/response.js'
+import * as integrationService from '../services/integration.service.js'
 import { sendSuccess } from '../utils/response.js'
 
 export async function getAppearanceSettings(_req, res, next) {
@@ -14,10 +17,55 @@ export async function getAppearanceSettings(_req, res, next) {
   }
 }
 
+
+export async function getMetaPixelIntegration(_req, res, next) {
+  try {
+    sendSuccess(res, { integration: await integrationService.getMetaPixelIntegration() })
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function updateAppearanceSettings(req, res, next) {
   try {
     const settings = await appearanceService.updateAppearanceSettings(req.body)
     sendSuccess(res, { settings })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function listEnabledIntegrations(_req, res, next) {
+  try {
+    const integrations = await integrationService.listEnabledIntegrations()
+    sendSuccess(res, { integrations })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function connectMetaPixel(req, res, next) {
+  try {
+    const integration = await integrationService.connectMetaPixel(req.body || {})
+    sendSuccess(res, { integration })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateMetaPixelEnabled(req, res, next) {
+  try {
+    const integration = await integrationService.updateMetaPixelEnabled(req.body?.enabled)
+    sendSuccess(res, { integration })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function disconnectMetaPixel(_req, res, next) {
+  try {
+    const integration = await integrationService.disconnectMetaPixel()
+    sendSuccess(res, { integration })
   } catch (err) {
     next(err)
   }
@@ -35,6 +83,24 @@ export async function getTrackingSettings(req, res, next) {
 export async function updateTrackingSettings(req, res, next) {
   try {
     const settings = await trackingService.updateTrackingSettings(req.body)
+    sendSuccess(res, { settings })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function getThemeSettings(req, res, next) {
+  try {
+    const settings = await themeService.getThemeSettings()
+    sendSuccess(res, { settings })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateThemeSettings(req, res, next) {
+  try {
+    const settings = await themeService.updateThemeSettings(req.body || {})
     sendSuccess(res, { settings })
   } catch (err) {
     next(err)

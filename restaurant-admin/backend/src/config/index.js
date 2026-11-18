@@ -55,6 +55,19 @@ const config = {
     password: process.env.SMTP_PASSWORD || '',
     from: process.env.SMTP_FROM || '',
   },
+  meta: {
+    pixelId: process.env.META_PIXEL_ID || '',
+    appId: process.env.META_APP_ID || '',
+    appSecret: process.env.META_APP_SECRET || '',
+    /** Preferred: Events Manager → Conversions API → Generate access token */
+    accessToken: process.env.META_CAPI_ACCESS_TOKEN || process.env.META_ACCESS_TOKEN || '',
+    credentialsEncryptionKey: process.env.META_CREDENTIALS_ENCRYPTION_KEY || '',
+    eventSourceUrl: process.env.META_EVENT_SOURCE_URL || '',
+    catalogWebsiteUrl: process.env.META_CATALOG_WEBSITE_URL || process.env.META_EVENT_SOURCE_URL || '',
+    catalogMediaBaseUrl: process.env.META_CATALOG_MEDIA_BASE_URL || process.env.VITE_API_ORIGIN || '',
+    testEventCode: process.env.META_TEST_EVENT_CODE || '',
+    apiVersion: process.env.META_GRAPH_API_VERSION || 'v27.0',
+  },
 }
 
 const RUNTIME_TZ = 'Asia/Karachi'

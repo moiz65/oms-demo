@@ -1067,6 +1067,126 @@ export async function removeDeal(id) {
   return { id }
 }
 
+// Website sections
+const SECTION_TYPES = new Set(['hero_banner', 'promo_popup'])
+
+function normalizeSectionType(value) {
+  const type = String(value || '').trim()
+  if (!SECTION_TYPES.has(type)) {
+    throw new ApiError(400, 'type must be hero_banner or promo_popup')
+  }
+  return type
+}
+
+function normalizeOptionalString(value) {
+  if (value === undefined || value === null) return ''
+  return String(value).trim()
+}
+
+function validateSectionPayload({ title, image, ctaLabel, ctaUrl }) {
+  requireString(title, 'title')
+  const imageValue = normalizeOptionalString(image)
+  if (!imageValue) throw new ApiError(400, 'image is required')
+
+  // CTA label and URL are both optional. Label alone closes/acknowledges;
+  // URL (with or without label) makes the button navigate.
+  return {
+    image: imageValue,
+    ctaLabel: normalizeOptionalString(ctaLabel),
+    ctaUrl: normalizeOptionalString(ctaUrl),
+  }
+}
+
+export async function listWebsiteSections(query = {}) {
+  return catalog.findAllWebsiteSections({ branchId: parseBranchId(query) })
+}
+
+export async function getPublicWebsiteSections(query = {}) {
+  const branchId = parseBranchId(query)
+  const sections = await catalog.findActiveScheduledWebsiteSections({ branchId })
+  const heroBanners = sections.filter((s) => s.type === 'hero_banner')
+  const popups = sections.filter((s) => s.type === 'promo_popup')
+  // Prefer a branch-specific popup over a global one when both match.
+  const promoPopup =
+    (branchId && popups.find((s) => s.branchId === branchId)) || popups[0] || null
+  return { heroBanners, promoPopup }
+}
+
+export async function createWebsiteSection(body) {
+  const type = normalizeSectionType(body.type)
+  const title = requireString(body.title, 'title')
+  const { image, ctaLabel, ctaUrl } = validateSectionPayload({
+    type,
+    title,
+    image: body.image,
+    ctaLabel: body.ctaLabel,
+    ctaUrl: body.ctaUrl,
+  })
+  const startAt = normalizeDateTime(body.startAt)
+  const endAt = normalizeDateTime(body.endAt)
+  if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
+    throw new ApiError(400, 'End time must be after start time')
+  }
+
+  const id = body.id || newId('sec')
+  await catalog.insertWebsiteSection({
+    id,
+    type,
+    title,
+    image,
+    ctaLabel,
+    ctaUrl,
+    sortOrder: Number(body.sortOrder ?? 0),
+    active: body.active === false ? 0 : 1,
+    startAt,
+    endAt,
+    branchId: resolveBranchId(body),
+  })
+  return catalog.findWebsiteSectionById(id)
+}
+
+export async function updateWebsiteSection(id, body) {
+  const existing = await catalog.findWebsiteSectionById(id)
+  if (!existing) throw new ApiError(404, 'Section not found')
+
+  // type is immutable after create
+  const type = existing.type
+  const title = requireString(body.title ?? existing.title, 'title')
+  const { image, ctaLabel, ctaUrl } = validateSectionPayload({
+    type,
+    title,
+    image: body.image !== undefined ? body.image : existing.image,
+    ctaLabel: body.ctaLabel !== undefined ? body.ctaLabel : existing.ctaLabel,
+    ctaUrl: body.ctaUrl !== undefined ? body.ctaUrl : existing.ctaUrl,
+  })
+  const startAt = body.startAt !== undefined ? normalizeDateTime(body.startAt) : existing.startAt
+  const endAt = body.endAt !== undefined ? normalizeDateTime(body.endAt) : existing.endAt
+  if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
+    throw new ApiError(400, 'End time must be after start time')
+  }
+
+  await catalog.updateWebsiteSectionRecord(id, {
+    title,
+    image,
+    ctaLabel,
+    ctaUrl,
+    sortOrder: Number(body.sortOrder ?? existing.sortOrder),
+    active:
+      body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
+    startAt,
+    endAt,
+    branchId: resolveBranchId(body, existing),
+  })
+  return catalog.findWebsiteSectionById(id)
+}
+
+export async function removeWebsiteSection(id) {
+  if (!(await catalog.deleteWebsiteSectionRecord(id))) {
+    throw new ApiError(404, 'Section not found')
+  }
+  return { id }
+}
+
 // Payment
 export async function listPaymentGateways() {
   return catalog.findAllPaymentGateways()

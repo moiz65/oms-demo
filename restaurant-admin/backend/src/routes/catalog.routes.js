@@ -76,6 +76,11 @@ router.post('/deals', requirePermission('marketing.manage'), catalog.createDeal)
 router.patch('/deals/:id', requirePermission('marketing.manage'), catalog.updateDeal)
 router.delete('/deals/:id', requirePermission('marketing.manage'), catalog.removeDeal)
 
+router.get('/sections', requirePermission('marketing.view'), catalog.listWebsiteSections)
+router.post('/sections', requirePermission('marketing.manage'), catalog.createWebsiteSection)
+router.patch('/sections/:id', requirePermission('marketing.manage'), catalog.updateWebsiteSection)
+router.delete('/sections/:id', requirePermission('marketing.manage'), catalog.removeWebsiteSection)
+
 router.get('/payment-gateways', requirePermission('settings.view'), catalog.listPaymentGateways)
 router.post('/payment-gateways', requirePermission('settings.manage'), catalog.createPaymentGateway)
 router.patch('/payment-gateways/:id', requirePermission('settings.manage'), catalog.updatePaymentGateway)

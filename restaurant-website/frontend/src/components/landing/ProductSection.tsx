@@ -7,6 +7,7 @@ import { useCartStore } from "../../store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
 import { resolveMediaUrl, type DisplayProduct, type MenuAddon, type MenuDrink, type ProductVariation } from "@/lib/api";
 import { formatAmount, formatPrice } from "@/lib/formatters";
+import { META_CURRENCY, trackViewContent } from "@/lib/metaPixel";
 
 type ProductSectionProps = {
   title?: string;
@@ -62,6 +63,16 @@ export function ProductSection({
     setSelectedDrinkId("");
     setShowSuccess(false);
     document.body.style.overflow = "hidden";
+    const viewPrice =
+      product.discountedPrice != null && Number(product.discountedPrice) > 0
+        ? Number(product.discountedPrice)
+        : Number(product.price) || 0;
+    trackViewContent({
+      id: product.id,
+      name: product.name,
+      value: viewPrice,
+      currency: "PKR",
+    });
   };
 
   const closePopup = () => {
@@ -196,7 +207,7 @@ export function ProductSection({
                     />
                   ) : null}
                   {selectedProduct.outOfStock ? (
-                    <span className="absolute top-3 left-3 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow">
+                    <span className="absolute top-3 left-3 rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground shadow-glow">
                       Out of stock
                     </span>
                   ) : null}
@@ -220,7 +231,7 @@ export function ProductSection({
                       : selectedProduct.discountedPrice != null &&
                         selectedProduct.discountedPrice > 0 &&
                         selectedProduct.discountedPrice < selectedProduct.price)) && (
-                        <span className="text-sm font-semibold text-red-500 line-through decoration-red-500/80 decoration-2">
+                        <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
                           {selectedProduct.currency}
                           {formatAmount(getOriginalTotalPrice())}
                         </span>
@@ -366,7 +377,7 @@ export function ProductSection({
 
                   <div className="border-t border-border pt-4 mt-auto">
                     {selectedProduct.outOfStock ? (
-                      <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm font-medium text-red-700 dark:text-red-300">
+                      <div className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
                         This item is out of stock and cannot be added to the cart.
                       </div>
                     ) : (
@@ -436,6 +447,8 @@ function ProductCard({
 
   return (
     <motion.article
+      itemScope
+      itemType="https://schema.org/Product"
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
@@ -456,6 +469,7 @@ function ProductCard({
           <img
             src={p.src}
             alt={p.name}
+            itemProp="image"
             className={`relative z-10 h-full w-full object-cover transition-transform duration-500 ${
               unavailable ? "opacity-55 grayscale" : "group-hover:scale-105"
             }`}
@@ -465,7 +479,7 @@ function ProductCard({
         )}
 
         {unavailable ? (
-          <span className="absolute top-3 left-3 z-20 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white uppercase shadow">
+          <span className="absolute top-3 left-3 z-20 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary-foreground uppercase shadow-glow">
             Out of stock
           </span>
         ) : hasDiscount ? (
@@ -482,10 +496,19 @@ function ProductCard({
 
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="min-w-0">
-          <h3 className="line-clamp-2 text-base leading-snug font-bold">{p.name}</h3>
-          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          <h3
+            itemProp="name"
+            className="line-clamp-2 text-base leading-snug font-bold"
+          >
+            {p.name}
+          </h3>
+          <p
+            itemProp="description"
+            className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground"
+          >
             {p.desc || "Prepared fresh with signature ingredients."}
           </p>
+          <meta itemProp="sku" content={p.id} />
         </div>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-1">
@@ -505,10 +528,18 @@ function ProductCard({
                 </span>
               ) : null}
             </div>
+            <div itemProp="offers" itemScope itemType="https://schema.org/Offer">
+              <meta itemProp="price" content={String(currentPrice)} />
+              <meta itemProp="priceCurrency" content={META_CURRENCY} />
+              <link
+                itemProp="availability"
+                href={`https://schema.org/${unavailable ? "OutOfStock" : "InStock"}`}
+              />
+            </div>
           </div>
 
           {unavailable ? (
-            <span className="inline-flex h-11 shrink-0 items-center rounded-full border border-red-500/30 bg-red-500/10 px-3 text-[11px] font-semibold tracking-wide text-red-700 uppercase dark:text-red-300">
+            <span className="inline-flex h-11 shrink-0 items-center rounded-full border border-primary/30 bg-primary/10 px-3 text-[11px] font-semibold tracking-wide text-primary uppercase">
               Unavailable
             </span>
           ) : (

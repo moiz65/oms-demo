@@ -12,6 +12,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { fetchPublicAppearance } from "@/lib/api";
+import { MetaPixelSpaPageViews } from "@/components/MetaPixel";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 const WEBSITE_THEME_VARIABLES = {
   background: "--background",
@@ -38,6 +40,7 @@ const WEBSITE_THEME_VARIABLES = {
   ring: "--ring",
 } as const;
 
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -60,7 +63,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -98,31 +101,32 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#0a0a0a" },
-      { title: "Studio 7teas — Premium Ordering Management" },
-      { name: "description", content: "Premium red & black ordering management system for modern restaurants. Lightning-fast catalog, real-time orders, and beautiful dashboards." },
-      { property: "og:title", content: "Studio 7teas — Premium Ordering Management" },
-      { property: "og:description", content: "Premium red & black ordering management system for modern restaurants." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-    ],
-  }),
-  shellComponent: RootShell,
-  component: RootComponent,
-  notFoundComponent: NotFoundComponent,
-  errorComponent: ErrorComponent,
-});
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+  {
+    head: () => ({
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "theme-color", content: "#0a0a0a" },
+        { title: "Studio 7teas — Premium Ordering Management" },
+        { name: "description", content: "Premium red & black ordering management system for modern restaurants. Lightning-fast catalog, real-time orders, and beautiful dashboards." },
+        { property: "og:title", content: "Studio 7teas — Premium Ordering Management" },
+        { property: "og:description", content: "Premium red & black ordering management system for modern restaurants." },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [
+        {
+          rel: "stylesheet",
+          href: appCss,
+        },
+      ],
+    }),
+    shellComponent: RootShell,
+    component: RootComponent,
+    notFoundComponent: NotFoundComponent,
+    errorComponent: ErrorComponent,
+  });
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -146,6 +150,11 @@ function RootComponent() {
       <WebsiteThemeSync />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <ThemeProvider>
+        <MetaPixelSpaPageViews />
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

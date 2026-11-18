@@ -681,6 +681,60 @@ export async function fetchPublicDeals(branchId?: string | null): Promise<Public
   return data.deals || [];
 }
 
+export type WebsiteSection = {
+  id: string;
+  type: "hero_banner" | "promo_popup" | string;
+  title: string;
+  image?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  sortOrder?: number;
+  active?: boolean;
+  startAt?: string | null;
+  endAt?: string | null;
+  branchId?: string | null;
+};
+
+export type WebsiteSectionsResponse = {
+  heroBanners: WebsiteSection[];
+  promoPopup: WebsiteSection | null;
+};
+
+export async function fetchWebsiteSections(
+  branchId?: string | null,
+): Promise<WebsiteSectionsResponse> {
+  const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+  const data = await parseResponse(await fetch(`${API_BASE}/public/sections${query}`));
+  return {
+    heroBanners: Array.isArray(data.heroBanners) ? data.heroBanners : [],
+    promoPopup: data.promoPopup || null,
+  };
+}
+
+export type PublicWebsiteTheme = {
+  presetId: string;
+  tokens: Record<string, string>;
+  layout: {
+    heroStyle?: "inset" | "fullBleed" | "framed" | "cinematic" | "compact" | string;
+    navStyle?: "tall" | "comfortable" | "compact" | "minimal" | string;
+    density?: "dense" | "comfortable" | "compact" | "airy" | "spacious" | string;
+    fontScale?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | string;
+    buttonStyle?: "pill" | "soft" | "rounded" | "square" | "sharp" | string;
+    cardStyle?: "elevated" | "soft" | "flat" | "outline" | "glass" | string;
+    headingWeight?: "regular" | "medium" | "semibold" | "bold" | "black" | string;
+  };
+};
+
+export async function fetchWebsiteTheme(): Promise<PublicWebsiteTheme> {
+  const data = await parseResponse(await fetch(`${API_BASE}/public/theme`));
+  const theme = data.theme || data;
+  return {
+    presetId: theme.presetId || "midnight_ember",
+    tokens: theme.tokens || {},
+    layout: theme.layout || {},
+  };
+}
+
 export type PublicOffer = {
   id: string;
   title: string;

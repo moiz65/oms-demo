@@ -79,19 +79,23 @@ const navItems = [
     icon: Megaphone,
     children: [
       { title: 'Deals', href: '/marketing/deals' },
+      { title: 'Sections', href: '/marketing/sections' },
       { title: 'Coupons', href: '/marketing/coupons' },
       { title: 'Discounts', href: '/marketing/discounts' },
       { title: 'Offers', href: '/marketing/offers' },
+      { title: 'Integrations', href: '/marketing/integrations' },
     ],
   },
   {
     title: 'Settings',
     icon: Settings,
     children: [
+      { title: 'Integration Settings', href: '/settings/integrations' },
       { title: 'Payment Gateways', href: '/settings/payment' },
       { title: 'Delivery Charges', href: '/settings/shipping' },
       { title: 'Tax Codes', href: '/settings/tax-codes' },
       { title: 'Order Tracking', href: '/settings/tracking' },
+      { title: 'Website Theme', href: '/settings/theme' },
       { title: 'Review Invites', href: '/settings/reviews' },
       { title: 'Abandoned Cart Email', href: '/settings/abandoned-cart-email' },
       { title: 'Order Update Email', href: '/settings/order-update-email' },
