@@ -242,8 +242,8 @@ const reviews = [
 ]
 
 const coupons = [
-  { id: 'coup_1', code: 'WELCOME10', type: 'percentage', value: 10, min_order: 20, max_uses: 100, used_count: 45, expiry: daysFromNow(30), active: 1 },
-  { id: 'coup_2', code: 'FLAT5', type: 'fixed', value: 5, min_order: 15, max_uses: 200, used_count: 89, expiry: daysFromNow(15), active: 1 },
+  { id: 'coup_1', code: 'COUPON1010', type: 'percentage', value: 10, min_order: 20, max_uses: 100, used_count: 45, expiry: daysFromNow(30), active: 1 },
+  { id: 'coup_2', code: 'COUPON5005', type: 'fixed', value: 5, min_order: 15, max_uses: 200, used_count: 89, expiry: daysFromNow(15), active: 1 },
 ]
 
 const discounts = [
@@ -376,7 +376,7 @@ async function seed() {
         connection,
         `INSERT INTO coupons (id, code, type, value, min_order, max_uses, used_count, expiry, active)
          VALUES (:id, :code, :type, :value, :min_order, :max_uses, :used_count, :expiry, :active)
-         ON DUPLICATE KEY UPDATE value = VALUES(value), active = VALUES(active)`,
+         ON DUPLICATE KEY UPDATE code = VALUES(code), value = VALUES(value), active = VALUES(active)`,
         c
       )
     }

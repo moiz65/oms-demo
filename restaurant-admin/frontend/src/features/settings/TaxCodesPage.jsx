@@ -103,6 +103,12 @@ export default function TaxCodesPage() {
     }
   }
 
+  const handleBulkStatusChange = async (taxCode, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateTaxCodeRequest(token, taxCode.id, { active: status === 'active' })
+    dispatch(updateTaxCode(updated))
+  }
+
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Code', key: 'code' },
@@ -135,7 +141,17 @@ export default function TaxCodesPage() {
         description="Define tax rates and attach them to products, deals, and offers as included or separate"
         action={canEdit ? <Button onClick={openCreate}>Add Tax Code</Button> : undefined}
       />
-      <DataTable data={taxCodes} columns={columns} searchKey="name" searchPlaceholder="Search tax codes..." />
+      <DataTable
+        data={taxCodes}
+        columns={columns}
+        searchKey="name"
+        searchPlaceholder="Search tax codes..."
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
 
       <FormDialog
         open={open}

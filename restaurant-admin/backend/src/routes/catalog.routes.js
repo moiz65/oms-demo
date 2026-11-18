@@ -118,6 +118,12 @@ router.delete('/branches/:id', requirePermission('branches.manage'), catalog.rem
 
 router.get('/carts', requirePermission('abandoned_carts.view'), catalog.listCarts)
 router.post('/carts', requirePermission('abandoned_carts.manage'), catalog.createCart)
+router.post(
+  '/carts/:id/offer-email',
+  requirePermission('abandoned_carts.manage'),
+  requirePermission('marketing.manage'),
+  catalog.sendCartOfferEmail,
+)
 router.patch('/carts/:id', requirePermission('abandoned_carts.manage'), catalog.updateCart)
 router.delete('/carts/:id', requirePermission('abandoned_carts.manage'), catalog.removeCart)
 

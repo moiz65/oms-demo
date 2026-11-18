@@ -1,11 +1,13 @@
 import { ApiError } from '../utils/response.js'
 import { findAllOrders } from '../models/order.model.js'
-import { findAllBranches } from '../models/catalog.model.js'
+import { findAllBranches, findAllCarts } from '../models/catalog.model.js'
+import { findAllCustomers } from '../models/customer.model.js'
 import { findAllExpenses } from '../models/expense.model.js'
 import {
   getShiftWindowForDate,
   karachiDateString,
   formatHoursRange,
+  getBusinessDateForOrder,
 } from '../utils/branchHours.js'
 
 function num(v) {
@@ -287,4 +289,291 @@ export async function getShiftClosing(query = {}, actor = null) {
     branches: closings,
     combined,
   }
+}
+
+const REPORT_TYPES = new Set([
+  'sales',
+  'top-products',
+  'best-customers',
+  'pos-sales',
+  'customers',
+  'abandoned-carts',
+])
+
+function parseReportDate(value, field) {
+  if (!value) return null
+  const date = String(value).trim()
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!match) throw new ApiError(400, `${field} must be YYYY-MM-DD`)
+  const [, year, month, day] = match.map(Number)
+  const parsed = new Date(Date.UTC(year, month - 1, day))
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    throw new ApiError(400, `${field} must be a valid date`)
+  }
+  return date
+}
+
+function nextDate(date) {
+  if (!date) return null
+  const next = new Date(`${date}T00:00:00.000Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
+function dateQuery(query) {
+  const dateFrom = parseReportDate(query.dateFrom, 'dateFrom')
+  const dateTo = parseReportDate(query.dateTo, 'dateTo')
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    throw new ApiError(400, 'dateFrom must not be after dateTo')
+  }
+  return {
+    dateFrom,
+    dateTo,
+    from: dateFrom ? `${dateFrom} 00:00:00` : undefined,
+    // Include the following calendar day for orders after midnight in an overnight business day.
+    to: dateTo ? `${nextDate(nextDate(dateTo))} 00:00:00` : undefined,
+  }
+}
+
+async function reportBranchIds(query, actor) {
+  const branches = (await findAllBranches()).filter((branch) => branch.status !== 'inactive')
+  const requestedId = query.branchId && query.branchId !== 'all'
+    ? String(query.branchId)
+    : null
+  const assignedIds = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const unrestricted = !actor || actor.role === 'admin' || assignedIds.length === 0
+  const availableBranches = unrestricted
+    ? branches
+    : branches.filter((branch) => assignedIds.includes(branch.id))
+
+  if (requestedId) {
+    const branch = availableBranches.find((item) => item.id === requestedId)
+    if (!branch) throw new ApiError(404, 'Branch not found or not accessible')
+    return { branchIds: [requestedId], branches: [branch], unrestricted: false }
+  }
+
+  return {
+    branchIds: availableBranches.map((branch) => branch.id),
+    branches: availableBranches,
+    unrestricted,
+  }
+}
+
+async function fetchScopedRows(fetchRows, scope) {
+  if (scope.unrestricted) return fetchRows()
+  const batches = await Promise.all(
+    scope.branchIds.map((branchId) => fetchRows(branchId)),
+  )
+  return batches.flat()
+}
+
+function inReportDateRange(value, dateFrom, dateTo) {
+  if (!value) return false
+  const date = value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10)
+  return (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo)
+}
+
+function orderCustomer(order) {
+  return {
+    id: order.customerId || order.customerEmail || order.customerPhone || order.customerName,
+    name: order.customerName || 'Unknown customer',
+    email: order.customerEmail || '',
+    phone: order.customerPhone || '',
+  }
+}
+
+function makeReport(type, query, summary, rows) {
+  return {
+    type,
+    dateFrom: query.dateFrom,
+    dateTo: query.dateTo,
+    generatedAt: new Date().toISOString(),
+    summary,
+    rows,
+  }
+}
+
+export async function getReportData(type, query = {}, actor = null) {
+  if (!REPORT_TYPES.has(type)) throw new ApiError(404, 'Report not found')
+  const period = dateQuery(query)
+  const branchScope = await reportBranchIds(query, actor)
+  const orderFilters = { from: period.from, to: period.to }
+  const orders = await fetchScopedRows(
+    (branchId) => findAllOrders({ ...orderFilters, ...(branchId ? { branchId } : {}) }),
+    branchScope,
+  )
+  const branchesById = new Map(branchScope.branches.map((branch) => [branch.id, branch]))
+  const businessDateOrders = period.dateFrom || period.dateTo
+    ? orders.filter((order) => {
+        const branch = branchesById.get(order.branchId)
+        const date = getBusinessDateForOrder(order.createdAt, branch?.opensAt, branch?.closesAt)
+        return inReportDateRange(date, period.dateFrom, period.dateTo)
+      })
+    : orders
+  const delivered = businessDateOrders.filter((order) => order.status === 'delivered')
+
+  if (type === 'sales') {
+    const days = new Map()
+    for (const order of businessDateOrders) {
+      const branch = branchesById.get(order.branchId)
+      const date = getBusinessDateForOrder(order.createdAt, branch?.opensAt, branch?.closesAt)
+      if (!date) continue
+      if (!days.has(date)) days.set(date, { date, orders: 0, deliveredOrders: 0, revenue: 0 })
+      const day = days.get(date)
+      day.orders += 1
+      if (order.status === 'delivered') {
+        day.deliveredOrders += 1
+        day.revenue += num(order.total)
+      }
+    }
+    const revenue = delivered.reduce((sum, order) => sum + num(order.total), 0)
+    const report = makeReport(type, period, {
+      orders: businessDateOrders.length,
+      deliveredOrders: delivered.length,
+      revenue,
+      averageOrderValue: delivered.length ? revenue / delivered.length : 0,
+    }, [...days.values()].sort((a, b) => a.date.localeCompare(b.date)))
+    report.sales = delivered.map((order) => ({
+      id: order.id,
+      businessDate: getBusinessDateForOrder(
+        order.createdAt,
+        branchesById.get(order.branchId)?.opensAt,
+        branchesById.get(order.branchId)?.closesAt,
+      ),
+      createdAt: order.createdAt,
+      customer: order.customerName || 'Guest',
+      items: (order.items || [])
+        .map((item) => `${num(item.qty) || 1} × ${item.name || 'Item'}`)
+        .join(', '),
+      subtotal: num(order.subtotal),
+      discounts: num(order.offerDiscount) + num(order.couponDiscount),
+      tax: num(order.taxAmount),
+      shipping: num(order.shippingFee),
+      total: num(order.total),
+      status: order.status,
+    }))
+    return report
+  }
+
+  if (type === 'top-products') {
+    const products = new Map()
+    for (const order of delivered) {
+      for (const item of order.items || []) {
+        const key = item.productId || item.name || 'unknown'
+        if (!products.has(key)) {
+          products.set(key, { id: key, name: item.name || 'Unknown product', quantity: 0, revenue: 0, orders: 0 })
+        }
+        const product = products.get(key)
+        const quantity = num(item.qty) || 1
+        product.quantity += quantity
+        product.revenue += quantity * num(item.price)
+        product.orders += 1
+      }
+    }
+    const rows = [...products.values()].sort((a, b) => b.quantity - a.quantity)
+    return makeReport(type, period, {
+      products: rows.length,
+      quantitySold: rows.reduce((sum, row) => sum + row.quantity, 0),
+      revenue: rows.reduce((sum, row) => sum + row.revenue, 0),
+    }, rows)
+  }
+
+  if (type === 'best-customers') {
+    const ordersByCustomer = new Map()
+    const eligibleOrders = delivered.filter((order) => order.customerId)
+    for (const order of eligibleOrders) {
+      const customer = orderCustomer(order)
+      if (!ordersByCustomer.has(customer.id)) {
+        ordersByCustomer.set(customer.id, { ...customer, orders: 0, spent: 0, lastOrderAt: order.createdAt })
+      }
+      const row = ordersByCustomer.get(customer.id)
+      row.orders += 1
+      if (order.status === 'delivered') row.spent += num(order.total)
+      if (String(order.createdAt) > String(row.lastOrderAt)) row.lastOrderAt = order.createdAt
+    }
+    const rows = [...ordersByCustomer.values()].sort((a, b) =>
+      b.spent - a.spent,
+    )
+    return makeReport(type, period, {
+      customers: rows.length,
+      orders: rows.reduce((sum, row) => sum + row.orders, 0),
+      revenue: rows.reduce((sum, row) => sum + row.spent, 0),
+    }, rows)
+  }
+
+  if (type === 'pos-sales') {
+    const posOrders = businessDateOrders.filter((order) =>
+      String(order.source || '').toLowerCase() === 'pos' ||
+      !order.customerId ||
+      /source:\s*pos|walk-?in/i.test(String(order.notes || '')),
+    )
+    const posDelivered = posOrders.filter((order) => order.status === 'delivered')
+    const revenue = posDelivered.reduce((sum, order) => sum + num(order.total), 0)
+    return makeReport(type, period, {
+      orders: posOrders.length,
+      deliveredOrders: posDelivered.length,
+      revenue,
+      averageOrderValue: posDelivered.length ? revenue / posDelivered.length : 0,
+    }, posOrders.map((order) => ({
+      id: order.id,
+      date: getBusinessDateForOrder(
+        order.createdAt,
+        branchesById.get(order.branchId)?.opensAt,
+        branchesById.get(order.branchId)?.closesAt,
+      ),
+      createdAt: order.createdAt,
+      customer: order.customerName || 'Walk-in',
+      status: order.status,
+      total: num(order.total),
+      source: !order.customerId ? 'POS' : order.source || 'POS',
+    })))
+  }
+
+  if (type === 'customers') {
+    const customerScope = branchScope
+    const customers = await fetchScopedRows(
+      (branchId) => findAllCustomers(branchId ? { branchId } : {}),
+      customerScope,
+    )
+    const rows = customers.filter((customer) =>
+      inReportDateRange(customer.joinedAt, period.dateFrom, period.dateTo),
+    ).map((customer) => ({
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      phone: customer.phone,
+      orders: customer.totalOrders,
+      spent: customer.spent,
+      joinedAt: customer.joinedAt,
+    }))
+    return makeReport(type, period, {
+      customers: rows.length,
+      orders: rows.reduce((sum, row) => sum + num(row.orders), 0),
+      revenue: rows.reduce((sum, row) => sum + num(row.spent), 0),
+    }, rows)
+  }
+
+  const carts = await fetchScopedRows(
+    (branchId) => findAllCarts(branchId ? { branchId } : {}),
+    branchScope,
+  )
+  const rows = carts
+    .filter((cart) => inReportDateRange(cart.abandonedAt, period.dateFrom, period.dateTo))
+    .map((cart) => ({
+      id: cart.id,
+      customer: cart.customerName || 'Guest',
+      email: cart.email,
+      phone: cart.phone,
+      items: (cart.items || []).map((item) => `${num(item.qty) || 1} × ${item.name || 'Item'}`).join(', '),
+      value: num(cart.value),
+      abandonedAt: cart.abandonedAt,
+    }))
+  return makeReport(type, period, {
+    carts: rows.length,
+    potentialRevenue: rows.reduce((sum, row) => sum + row.value, 0),
+  }, rows)
 }

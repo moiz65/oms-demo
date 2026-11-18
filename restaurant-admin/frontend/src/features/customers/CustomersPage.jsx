@@ -189,6 +189,16 @@ export default function CustomersPage() {
     }
   }
 
+  const handleBulkDelete = async (customer) => {
+    if (isDemoRecord(customer)) {
+      dispatch(deleteDemoCustomer(customer.id))
+      return
+    }
+    if (!token) throw new Error('Please sign in again')
+    await deleteCustomerRequest(token, customer.id)
+    dispatch(deleteCustomer(customer.id))
+  }
+
   const columns = [
     { header: 'Name', key: 'name' },
     ...(allMode
@@ -305,6 +315,7 @@ export default function CustomersPage() {
         data={filteredCustomers}
         columns={columns}
         emptyMessage={hasActiveFilters ? 'No customers match your filters.' : 'No customers yet.'}
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
       />
 
       <FormDialog

@@ -498,6 +498,12 @@ export default function DealsPage() {
     }
   }
 
+  const handleBulkStatusChange = async (deal, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateDealRequest(token, deal.id, { active: status === 'active' })
+    dispatch(updateDeal(updated))
+  }
+
   const columns = [
     {
       header: 'Deal',
@@ -608,7 +614,16 @@ export default function DealsPage() {
         actionLabel={canEdit ? 'Create Deal' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={deals} columns={columns} searchKey="title" />
+      <DataTable
+        data={deals}
+        columns={columns}
+        searchKey="title"
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
 
       <FormDialog
         open={open}

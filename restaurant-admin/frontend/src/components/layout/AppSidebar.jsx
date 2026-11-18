@@ -69,7 +69,7 @@ const navItems = [
     title: 'Reports',
     icon: BarChart3,
     children: [
-      { title: 'Branch reports', href: '/reports' },
+      { title: 'All reports', href: '/reports' },
       { title: 'Combined report', href: '/reports/combined' },
       { title: 'Shift closing', href: '/reports/shift-closing' },
     ],
@@ -97,9 +97,12 @@ const navItems = [
       { title: 'Order Tracking', href: '/settings/tracking' },
       { title: 'Website Theme', href: '/settings/theme' },
       { title: 'Review Invites', href: '/settings/reviews' },
+      { title: 'Abandoned Cart Email', href: '/settings/abandoned-cart-email' },
+      { title: 'Order Update Email', href: '/settings/order-update-email' },
       { title: 'Users & Roles', href: '/settings/users' },
       { title: 'Roles', href: '/settings/roles' },
       { title: 'Branches', href: '/settings/branches' },
+      { title: 'Appearance', href: '/settings/appearance' },
     ],
   },
 ]

@@ -132,6 +132,14 @@ export default function ExpenseCategoriesPage() {
     }
   }
 
+  const handleBulkStatusChange = async (category, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateExpenseCategoryRequest(token, category.id, {
+      isActive: status === 'active',
+    })
+    setCategories((current) => current.map((item) => item.id === updated.id ? updated : item))
+  }
+
   const columns = [
     { header: 'Name', key: 'name' },
     {
@@ -178,6 +186,11 @@ export default function ExpenseCategoriesPage() {
         data={categories}
         columns={columns}
         searchKey="name"
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
         searchPlaceholder="Search categories..."
         emptyMessage={loading ? 'Loading…' : 'No expense categories yet'}
       />

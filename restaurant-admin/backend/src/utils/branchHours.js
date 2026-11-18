@@ -97,6 +97,33 @@ export function karachiDateString(now = new Date()) {
   }).format(now)
 }
 
+export function getBusinessDateForOrder(createdAt, opensAt, closesAt) {
+  if (!createdAt) return ''
+  const timestamp = createdAt instanceof Date ? createdAt : new Date(createdAt)
+  if (!Number.isFinite(timestamp.getTime())) return ''
+
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(timestamp).map(({ type, value }) => [type, value]),
+  )
+  const date = `${parts.year}-${parts.month}-${parts.day}`
+  const openMins = parseClockToMinutes(opensAt)
+  const closeMins = parseClockToMinutes(closesAt)
+  const orderMins = Number(parts.hour) * 60 + Number(parts.minute)
+
+  if (openMins != null && closeMins != null && openMins > closeMins && orderMins < closeMins) {
+    return addDaysToDateString(date, -1)
+  }
+  return date
+}
+
 function addDaysToDateString(dateStr, days) {
   const [y, m, d] = String(dateStr).split('-').map(Number)
   const utc = new Date(Date.UTC(y, m - 1, d + days))

@@ -7,6 +7,7 @@ const pool = mysql.createPool({
   user: config.db.user,
   password: config.db.password,
   database: config.db.database,
+  timezone: 'Z',
   waitForConnections: true,
   connectionLimit: 10,
   namedPlaceholders: true,

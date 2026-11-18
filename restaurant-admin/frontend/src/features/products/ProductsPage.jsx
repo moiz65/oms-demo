@@ -380,6 +380,18 @@ export default function ProductsPage() {
     }
   }
 
+  const handleBulkStatusChange = async (product, status) => {
+    if (!token) throw new Error('Please sign in again')
+    if (status === 'active' && Number(product.stock) === 0) {
+      throw new Error('Add stock before marking an out-of-stock product active')
+    }
+    const updated = await updateProductRequest(token, product.id, {
+      status,
+      ...(status === 'out_of_stock' ? { stock: 0 } : {}),
+    })
+    dispatch(updateProduct(updated))
+  }
+
   const columns = [
     {
       header: '',
@@ -583,6 +595,12 @@ export default function ProductsPage() {
       <DataTable
         data={filteredProducts}
         columns={columns}
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+          { value: 'out_of_stock', label: 'Out of stock' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
         emptyMessage={hasActiveFilters ? 'No products match your filters.' : 'No products yet. Add your first menu item.'}
       />
 

@@ -204,6 +204,12 @@ export default function UsersPage() {
     }
   }
 
+  const handleBulkStatusChange = async (user, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateAdminUserRequest(token, user.id, { status })
+    dispatch(updateUser(updated))
+  }
+
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Email', key: 'email' },
@@ -282,7 +288,17 @@ export default function UsersPage() {
           ) : null
         }
       />
-      <DataTable data={users} columns={columns} searchKey="name" />
+      <DataTable
+        data={users}
+        columns={columns}
+        searchKey="name"
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        bulkStatusCanSelect={(user) => user.id !== currentUser?.id}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
 
       <FormDialog
         open={open}

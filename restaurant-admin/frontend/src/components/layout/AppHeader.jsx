@@ -48,6 +48,7 @@ const routeLabels = {
   reports: 'Reports',
   combined: 'Combined report',
   branches: 'Branches',
+  appearance: 'Appearance',
   marketing: 'Marketing & Promotions',
   deals: 'Deals',
   sections: 'Sections',

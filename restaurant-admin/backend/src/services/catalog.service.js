@@ -5,6 +5,7 @@ import { newId } from '../utils/ids.js'
 import { resolveRoleId } from './rbac.service.js'
 import * as rbacService from './rbac.service.js'
 import { parseBranchId, parseBranchScope } from '../utils/branchQuery.js'
+import { sendAbandonedCartOfferEmail } from './orderNotification.service.js'
 
 function slugify(text) {
   return String(text || '')
@@ -19,6 +20,14 @@ function requireString(value, field) {
     throw new ApiError(400, `${field} is required`)
   }
   return String(value).trim()
+}
+
+function requireCouponCode(value) {
+  const code = requireString(value, 'code')
+  if (!/^COUPON\d{4}$/i.test(code)) {
+    throw new ApiError(400, 'Coupon code must be COUPON followed by 4 digits')
+  }
+  return code.toUpperCase()
 }
 
 /** Create: null = all branches. Update: keep existing when omitted. */
@@ -480,7 +489,7 @@ export async function listCoupons(query = {}) {
 export async function createCoupon(body) {
   return catalog.insertCoupon({
     id: body.id || newId('coup'),
-    code: requireString(body.code, 'code').toUpperCase(),
+    code: requireCouponCode(body.code),
     type: body.type === 'fixed' ? 'fixed' : 'percentage',
     value: Number(body.value ?? 0),
     minOrder: Number(body.minOrder ?? 0),
@@ -496,7 +505,7 @@ export async function updateCoupon(id, body) {
   const existing = await catalog.findCouponById(id)
   if (!existing) throw new ApiError(404, 'Coupon not found')
   return catalog.updateCouponRecord(id, {
-    code: requireString(body.code ?? existing.code, 'code').toUpperCase(),
+    code: body.code === undefined ? existing.code : requireCouponCode(body.code),
     type: body.type ?? existing.type,
     value: Number(body.value ?? existing.value),
     minOrder: Number(body.minOrder ?? existing.minOrder),
@@ -1408,6 +1417,45 @@ export async function removeTaxCode(id) {
 // Carts
 export async function listCarts(query = {}) {
   return catalog.findAllCarts({ branchId: parseBranchId(query) })
+}
+
+export async function sendCartOfferEmail(id, body, actor) {
+  if (!actor) throw new ApiError(403, 'A signed-in manager is required to send offer emails')
+
+  const cart = await catalog.findCartById(id)
+  if (!cart || cart.recovered) throw new ApiError(404, 'Open abandoned cart not found')
+  if (!cart.branchId) throw new ApiError(400, 'A branch assignment is required to send offers')
+  const recipient = String(cart.email || '').trim()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.toLowerCase().endsWith('@saved.local')) {
+    throw new ApiError(400, 'Customer does not have a deliverable email address')
+  }
+  if (Array.isArray(actor?.branchIds) && actor.branchIds.length && !actor.branchIds.includes(cart.branchId)) {
+    throw new ApiError(403, "You do not have access to this cart's branch")
+  }
+
+  const couponCode = requireString(body?.couponCode, 'couponCode')
+  const discountPercent = Number(body?.discountPercent)
+  if (!Number.isInteger(discountPercent) || discountPercent < 1 || discountPercent > 100) {
+    throw new ApiError(400, 'discountPercent must be a whole number between 1 and 100')
+  }
+  const expiresAt = new Date(body?.expiresAt)
+  if (!Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) {
+    throw new ApiError(400, 'A future offer expiry is required')
+  }
+
+  try {
+    const result = await sendAbandonedCartOfferEmail(cart, {
+      couponCode,
+      discountPercent,
+      expiresAt,
+    })
+    if (!result.sent) throw new ApiError(503, 'Email is not configured. Set SMTP_HOST and SMTP_FROM, then restart the API.')
+    return { sent: true, email: cart.email }
+  } catch (err) {
+    if (err instanceof ApiError) throw err
+    console.error(`[abandoned-cart-notifications] Failed to email cart ${id}`, err)
+    throw new ApiError(502, 'Offer email could not be sent. Check the SMTP settings and try again.')
+  }
 }
 
 export async function createCart(body) {
