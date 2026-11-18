@@ -1,35 +1,41 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "admin-frontend": {
-      "root": "restaurant-admin/frontend",
-      "framework": "vite"
-    },
     "admin-backend": {
       "root": "restaurant-admin/backend",
       "framework": "express"
     },
-    "website-frontend": {
-      "root": "restaurant-website/frontend",
-      "framework": "tanstack-start-lovable"
+    "admin-frontend": {
+      "root": "restaurant-admin/frontend",
+      "framework": "vite"
     },
     "website-backend": {
       "root": "restaurant-website/backend",
       "runtime": "node"
+    },
+    "website-frontend": {
+      "root": "restaurant-website/frontend",
+      "framework": "tanstack-start-lovable"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": { "service": "admin-backend" }
+      "destination": {
+        "service": "admin-backend"
+      }
     },
     {
       "source": "/admin/(.*)",
-      "destination": { "service": "admin-frontend" }
+      "destination": {
+        "service": "admin-frontend"
+      }
     },
     {
       "source": "/(.*)",
-      "destination": { "service": "website-frontend" }
+      "destination": {
+        "service": "website-frontend"
+      }
     }
   ]
 }
