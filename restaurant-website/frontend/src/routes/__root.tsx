@@ -66,13 +66,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
-function ErrorComponent({
-  error,
-  reset,
-}: {
-  error: unknown;
-  reset: () => void;
-}) {
+
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -151,8 +145,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     notFoundComponent: NotFoundComponent,
     errorComponent: ErrorComponent,
   });
-  },
-);
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
@@ -173,9 +165,6 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <WebsiteThemeSync />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
       <ThemeProvider>
         <MetaPixelSpaPageViews />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
