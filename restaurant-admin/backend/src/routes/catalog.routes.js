@@ -91,6 +91,22 @@ router.post('/offers', requirePermission('marketing.manage'), catalog.createOffe
 router.patch('/offers/:id', requirePermission('marketing.manage'), catalog.updateOffer)
 router.delete('/offers/:id', requirePermission('marketing.manage'), catalog.removeOffer)
 
+// Card offers — POS cashiers need read + match for bank BIN discounts
+router.get('/card-offers', requirePermission('marketing.view', 'pos.view'), catalog.listCardOffers)
+router.post(
+  '/card-offers/match',
+  requirePermission('marketing.view', 'pos.view'),
+  catalog.matchCardOffer,
+)
+router.get(
+  '/card-offers/:id',
+  requirePermission('marketing.view', 'pos.view'),
+  catalog.getCardOffer,
+)
+router.post('/card-offers', requirePermission('marketing.manage'), catalog.createCardOffer)
+router.patch('/card-offers/:id', requirePermission('marketing.manage'), catalog.updateCardOffer)
+router.delete('/card-offers/:id', requirePermission('marketing.manage'), catalog.removeCardOffer)
+
 router.get('/deals', requirePermission('marketing.view'), catalog.listDeals)
 router.post('/deals', requirePermission('marketing.manage'), catalog.createDeal)
 router.patch('/deals/:id', requirePermission('marketing.manage'), catalog.updateDeal)

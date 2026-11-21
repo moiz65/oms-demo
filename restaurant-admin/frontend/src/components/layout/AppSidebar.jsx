@@ -83,6 +83,7 @@ const navItems = [
       { title: 'Coupons', href: '/marketing/coupons' },
       { title: 'Discounts', href: '/marketing/discounts' },
       { title: 'Offers', href: '/marketing/offers' },
+      { title: 'Card Offers', href: '/marketing/card-offers' },
       { title: 'Integrations', href: '/marketing/integrations' },
     ],
   },

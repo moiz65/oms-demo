@@ -1,5 +1,6 @@
 import path from 'path'
 import * as catalogService from '../services/catalog.service.js'
+import * as cardOfferService from '../services/cardOffer.service.js'
 import * as aiImageService from '../services/aiImage.service.js'
 import { sendSuccess } from '../utils/response.js'
 
@@ -92,9 +93,11 @@ export const downloadProductImportTemplate = wrap(async (_req, res) => {
   res.send(Buffer.from(buffer))
 })
 
-export const exportProductsExcel = wrap(async (_req, res) => {
+export const exportProductsExcel = wrap(async (req, res) => {
   const { buildProductExportWorkbook } = await import('../services/productImport.service.js')
-  const buffer = await buildProductExportWorkbook()
+  const branchId =
+    req.query?.branchId && req.query.branchId !== 'all' ? String(req.query.branchId) : null
+  const buffer = await buildProductExportWorkbook({ branchId })
   res.setHeader(
     'Content-Type',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -116,9 +119,15 @@ export const importProductsExcel = wrap(async (req, res) => {
     String(req.body?.updateExisting || req.query?.updateExisting || '')
       .toLowerCase() === 'true' ||
     String(req.body?.updateExisting || req.query?.updateExisting || '') === '1'
+  const defaultBranchIdRaw = req.body?.branchId || req.query?.branchId || ''
+  const defaultBranchId =
+    defaultBranchIdRaw && defaultBranchIdRaw !== 'all' ? String(defaultBranchIdRaw) : null
 
   const { importProductsFromExcel } = await import('../services/productImport.service.js')
-  const result = await importProductsFromExcel(req.file.buffer, { updateExisting })
+  const result = await importProductsFromExcel(req.file.buffer, {
+    updateExisting,
+    defaultBranchId,
+  })
   sendSuccess(res, result)
 })
 
@@ -206,6 +215,27 @@ export const updateOffer = wrap(async (req, res) => {
 })
 export const removeOffer = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeOffer(req.params.id))
+})
+
+export const listCardOffers = wrap(async (req, res) => {
+  sendSuccess(res, { cardOffers: await cardOfferService.listCardOffers(req.query) })
+})
+export const getCardOffer = wrap(async (req, res) => {
+  sendSuccess(res, { cardOffer: await cardOfferService.getCardOffer(req.params.id) })
+})
+export const createCardOffer = wrap(async (req, res) => {
+  sendSuccess(res, { cardOffer: await cardOfferService.createCardOffer(req.body) }, 201)
+})
+export const updateCardOffer = wrap(async (req, res) => {
+  sendSuccess(res, {
+    cardOffer: await cardOfferService.updateCardOffer(req.params.id, req.body),
+  })
+})
+export const removeCardOffer = wrap(async (req, res) => {
+  sendSuccess(res, await cardOfferService.removeCardOffer(req.params.id))
+})
+export const matchCardOffer = wrap(async (req, res) => {
+  sendSuccess(res, await cardOfferService.matchCardOffer(req.body))
 })
 
 export const listDeals = wrap(async (req, res) => {

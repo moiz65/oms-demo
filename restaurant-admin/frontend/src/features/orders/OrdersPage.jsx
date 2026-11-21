@@ -727,6 +727,12 @@ export default function OrdersPage() {
         open={importOpen}
         onOpenChange={setImportOpen}
         token={token}
+        branchId={selectedBranchId}
+        branchLabel={
+          selectedBranchId && selectedBranchId !== 'all'
+            ? branchNames[selectedBranchId] || selectedBranchId
+            : 'All Branches'
+        }
         onImported={async () => {
           try {
             const next = await fetchOrders(token, apiBranchParams(selectedBranchId))

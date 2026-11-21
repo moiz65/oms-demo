@@ -86,7 +86,9 @@ export async function downloadImportTemplate(req, res, next) {
 export async function exportExcel(req, res, next) {
   try {
     const { buildOrderExportWorkbook } = await import('../services/orderImport.service.js')
-    const buffer = await buildOrderExportWorkbook()
+    const branchId =
+      req.query?.branchId && req.query.branchId !== 'all' ? String(req.query.branchId) : null
+    const buffer = await buildOrderExportWorkbook({ branchId })
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -108,8 +110,11 @@ export async function importExcel(req, res, next) {
       err.statusCode = 400
       throw err
     }
+    const defaultBranchIdRaw = req.body?.branchId || req.query?.branchId || ''
+    const defaultBranchId =
+      defaultBranchIdRaw && defaultBranchIdRaw !== 'all' ? String(defaultBranchIdRaw) : null
     const { importOrdersFromExcel } = await import('../services/orderImport.service.js')
-    const result = await importOrdersFromExcel(req.file.buffer)
+    const result = await importOrdersFromExcel(req.file.buffer, { defaultBranchId })
     sendSuccess(res, result)
   } catch (err) {
     next(err)

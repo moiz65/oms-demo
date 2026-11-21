@@ -13,6 +13,7 @@ import { ApiError } from '../utils/response.js'
 
 export const PRODUCT_IMPORT_COLUMNS = [
   { key: 'name', header: 'name', width: 28, required: true },
+  { key: 'branch_code', header: 'branch_code', width: 12 },
   { key: 'category_name', header: 'category_name', width: 18 },
   { key: 'brand_name', header: 'brand_name', width: 16 },
   { key: 'price', header: 'price', width: 12 },
@@ -58,6 +59,13 @@ function normalizeHeader(value) {
     .replace(/[^a-z0-9_]/g, '')
 }
 
+function normalizeBranchCode(value) {
+  const raw = cellText(value).toUpperCase()
+  if (!raw) return ''
+  if (/^\d{1,2}$/.test(raw)) return raw.padStart(2, '0')
+  return raw
+}
+
 function parseStock(value) {
   const raw = cellText(value)
   if (!raw) return -1
@@ -65,6 +73,13 @@ function parseStock(value) {
   const n = Number(raw)
   if (!Number.isFinite(n)) return -1
   return n < 0 ? -1 : n
+}
+
+function parseOptionalNumber(value, fallback = null) {
+  const raw = cellText(value)
+  if (!raw) return fallback
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : fallback
 }
 
 function parseVariations(value) {
@@ -114,6 +129,27 @@ function findByName(list, name) {
   return list.find((item) => String(item.name || '').trim().toLowerCase() === needle) || null
 }
 
+function findBranch(lookups, { code, name, id }) {
+  const codeKey = normalizeBranchCode(code)
+  if (codeKey) {
+    const byCode = lookups.branches.find(
+      (b) => normalizeBranchCode(b.code) === codeKey || String(b.code || '').toUpperCase() === codeKey,
+    )
+    if (byCode) return byCode
+  }
+  const idRaw = cellText(id)
+  if (idRaw) {
+    const byId = lookups.branches.find((b) => b.id === idRaw)
+    if (byId) return byId
+  }
+  const nameRaw = cellText(name)
+  if (nameRaw && !/^(all|every|any|\*)$/i.test(nameRaw)) {
+    const byName = findByName(lookups.branches, nameRaw)
+    if (byName) return byName
+  }
+  return null
+}
+
 function styleHeaderRow(row) {
   row.font = { bold: true, color: { argb: 'FFFFFFFF' } }
   row.fill = {
@@ -160,6 +196,9 @@ function productToRow(product, lookups) {
 
   return {
     name: product.name || '',
+    branch_code: product.branchId
+      ? normalizeBranchCode(branch?.code) || branch?.code || ''
+      : '',
     category_name: category?.name || '',
     brand_name: brand?.name || '',
     price: product.price ?? 0,
@@ -172,33 +211,66 @@ function productToRow(product, lookups) {
     sort_order: product.sortOrder ?? 0,
     image_url: product.image || '',
     tax_code: tax?.code || tax?.name || '',
-    tax_mode: product.taxMode || 'inclusive',
-    addon_mode: product.addonMode || 'all',
+    tax_mode: product.taxCodeId ? product.taxMode || 'inclusive' : '',
+    addon_mode: product.addonMode || '',
     addon_names: addonNames,
     branch_name: product.branchId ? branch?.name || '' : 'all',
     variations,
   }
 }
 
-export async function buildProductTemplateWorkbook() {
+function addExamplesSheet(workbook, branches) {
+  const sheet = workbook.addWorksheet('Examples')
+  sheet.addRow(HEADER_KEYS)
+  styleHeaderRow(sheet.getRow(1))
+  PRODUCT_IMPORT_COLUMNS.forEach((col, i) => {
+    sheet.getColumn(i + 1).width = col.width
+  })
+
+  const codeA = normalizeBranchCode(branches[0]?.code) || '01'
+  const codeB = normalizeBranchCode(branches[1]?.code) || '02'
+  const nameA = branches[0]?.name || 'Branch A'
+  const nameB = branches[1]?.name || 'Branch B'
+
+  const samples = [
+    // Minimal: name + price only, all-branches, no tax
+    ['Import Tea', '', 'Beverages', '', 250, '', 'unlimited', 'active', '', '', 'no', 0, '', '', '', 'none', '', 'all', ''],
+    // Branch-scoped with tax
+    ['Import Steak', codeA, 'Mains', 'House', 1899, 1699, 20, 'active', 'Grilled steak', 'Popular', 'yes', 1, '', 'GST', 'inclusive', 'none', '', nameA, ''],
+    // Other branch + variations
+    ['Import Pizza', codeB, 'Mains', '', 1200, '', 10, 'active', '', '', 'no', 2, '', '', '', 'selected', 'Extra Cheese', nameB, 'Small:800|Large:1200'],
+    // Inactive + exclusive tax
+    ['Import Special', codeA, 'Mains', '', 999, '', 0, 'inactive', 'Seasonal', '', 'no', 9, '', 'GST', 'exclusive', 'all', '', nameA, ''],
+  ]
+  samples.forEach((row) => sheet.addRow(row))
+  sheet.addRow([])
+  sheet.addRow(['Notes'])
+  sheet.addRow(['- Import reads the "Products" sheet only. This Examples sheet is guidance.'])
+  sheet.addRow(['- branch_code (2-digit) is preferred. Blank + selected admin branch → that branch. Blank + All Branches → all.'])
+  sheet.addRow(['- Blank price → 0. Blank tax_code → no tax (never invents tax). Blank addon_mode → none.'])
+  sheet.addRow(['- Blank stock → unlimited.'])
+}
+
+export async function buildProductTemplateWorkbook({ includeExamples = true } = {}) {
+  const lookups = await loadLookups()
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Restaurant Admin'
   workbook.created = new Date()
 
-  // Template is headers only — guidance lives in the admin Import dialog.
   const productsSheet = workbook.addWorksheet('Products')
   productsSheet.addRow(HEADER_KEYS)
   styleHeaderRow(productsSheet.getRow(1))
   PRODUCT_IMPORT_COLUMNS.forEach((col, i) => {
     productsSheet.getColumn(i + 1).width = col.width
   })
+  if (includeExamples) addExamplesSheet(workbook, lookups.branches)
 
   return workbook.xlsx.writeBuffer()
 }
 
-export async function buildProductExportWorkbook() {
+export async function buildProductExportWorkbook({ branchId = null } = {}) {
   const lookups = await loadLookups()
-  const products = await listProducts({})
+  const products = await listProducts(branchId ? { branchId } : {})
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Restaurant Admin'
   workbook.created = new Date()
@@ -213,6 +285,7 @@ export async function buildProductExportWorkbook() {
     const row = productToRow(product, lookups)
     sheet.addRow(PRODUCT_IMPORT_COLUMNS.map((c) => row[c.key] ?? ''))
   })
+  addExamplesSheet(workbook, lookups.branches)
 
   return workbook.xlsx.writeBuffer()
 }
@@ -287,7 +360,28 @@ async function ensureTaxCode(lookups, createdRelations, nameOrCode) {
   return created.id
 }
 
-async function mapRowToPayload(row, lookups, createdRelations) {
+function resolveBranchId(lookups, row, defaultBranchId) {
+  const hasExplicit =
+    cellText(row.branch_code) || cellText(row.branch_name) || cellText(row.branch_id)
+  if (!hasExplicit) return defaultBranchId || null
+
+  const nameOrCode = cellText(row.branch_name) || cellText(row.branch_code)
+  if (/^(all|every|any|\*)$/i.test(nameOrCode)) return null
+
+  const branch = findBranch(lookups, {
+    code: row.branch_code,
+    name: row.branch_name,
+    id: row.branch_id,
+  })
+  if (!branch) {
+    throw new Error(
+      `Unknown branch: ${nameOrCode || cellText(row.branch_id)}. Use a valid branch_code (e.g. 01).`,
+    )
+  }
+  return branch.id
+}
+
+async function mapRowToPayload(row, lookups, createdRelations, defaultBranchId) {
   const name = cellText(row.name)
   if (!name) throw new Error('name is required')
 
@@ -302,35 +396,28 @@ async function mapRowToPayload(row, lookups, createdRelations) {
     cellText(row.brand_name) || cellText(row.brand_id),
   )
 
-  let branchId = null
-  const branchRaw = cellText(row.branch_name) || cellText(row.branch_id)
-  if (branchRaw && !/^(all|every|any|\*)$/i.test(branchRaw)) {
-    const byId = lookups.branches.find((b) => b.id === branchRaw)
-    const byName = findByName(lookups.branches, branchRaw)
-    const branch = byId || byName
-    if (!branch) {
-      throw new Error(
-        `Unknown branch: ${branchRaw}. Create the branch in admin first (branches are not auto-created).`,
-      )
-    }
-    branchId = branch.id
-  }
+  const branchId = resolveBranchId(lookups, row, defaultBranchId)
 
-  const taxCodeId = await ensureTaxCode(
-    lookups,
-    createdRelations,
-    cellText(row.tax_code) || cellText(row.tax_code_id),
-  )
+  // Only apply tax when tax_code is present — never invent a tax.
+  const taxRaw = cellText(row.tax_code) || cellText(row.tax_code_id)
+  const taxCodeId = taxRaw ? await ensureTaxCode(lookups, createdRelations, taxRaw) : null
+  const taxModeRaw = cellText(row.tax_mode).toLowerCase()
+  const taxMode = taxCodeId
+    ? ['inclusive', 'exclusive'].includes(taxModeRaw)
+      ? taxModeRaw
+      : 'inclusive'
+    : 'inclusive'
 
-  const addonModeRaw = cellText(row.addon_mode).toLowerCase() || 'all'
-  const addonMode = ['none', 'all', 'selected'].includes(addonModeRaw) ? addonModeRaw : 'all'
+  const addonModeRaw = cellText(row.addon_mode).toLowerCase()
+  const addonMode = ['none', 'all', 'selected'].includes(addonModeRaw)
+    ? addonModeRaw
+    : 'none'
   let addonIds = []
   if (addonMode === 'selected' || cellText(row.addon_names)) {
     const names = cellText(row.addon_names)
       .split(/[;,|]/)
       .map((n) => n.trim())
       .filter(Boolean)
-    addonIds = []
     for (const n of names) {
       const id = await ensureAddon(lookups, createdRelations, n)
       if (id) addonIds.push(id)
@@ -339,43 +426,51 @@ async function mapRowToPayload(row, lookups, createdRelations) {
 
   const statusRaw = cellText(row.status).toLowerCase() || 'active'
   const status = ['active', 'inactive', 'out_of_stock'].includes(statusRaw) ? statusRaw : 'active'
-  const taxModeRaw = cellText(row.tax_mode).toLowerCase() || 'inclusive'
-  const taxMode = ['inclusive', 'exclusive'].includes(taxModeRaw) ? taxModeRaw : 'inclusive'
 
   const discountedRaw = cellText(row.discounted_price)
+  const price = parseOptionalNumber(row.price, 0)
+
   return {
     name,
     categoryId,
     brandId,
-    price: Number(cellText(row.price) || 0),
+    price: price ?? 0,
     discountedPrice: discountedRaw === '' ? null : Number(discountedRaw),
     stock: parseStock(row.stock),
     status,
     description: cellText(row.description),
     tag: cellText(row.tag),
     isFeatured: truthy(row.is_featured),
-    sortOrder: Number(cellText(row.sort_order) || 0),
+    sortOrder: parseOptionalNumber(row.sort_order, 0) ?? 0,
     image: cellText(row.image_url) || cellText(row.image) || '',
     taxCodeId,
     taxMode,
-    addonMode: addonIds.length && addonMode === 'all' ? 'selected' : addonMode,
+    addonMode: addonIds.length && addonMode === 'none' ? 'selected' : addonMode,
     addonIds,
     branchId,
     variations: parseVariations(row.variations),
   }
 }
 
-export async function importProductsFromExcel(buffer, { updateExisting = false } = {}) {
+export async function importProductsFromExcel(
+  buffer,
+  { updateExisting = false, defaultBranchId = null } = {},
+) {
   if (!buffer?.length) throw new ApiError(400, 'Excel file is required')
 
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer)
   const sheet =
     workbook.getWorksheet('Products') ||
-    workbook.worksheets.find((ws) => normalizeHeader(ws.getRow(1).getCell(1).value) === 'name') ||
+    workbook.worksheets.find((ws) => {
+      if (String(ws.name || '').toLowerCase() === 'examples') return false
+      return normalizeHeader(ws.getRow(1).getCell(1).value) === 'name'
+    }) ||
     workbook.worksheets[0]
 
-  if (!sheet) throw new ApiError(400, 'No worksheet found in Excel file')
+  if (!sheet || String(sheet.name || '').toLowerCase() === 'examples') {
+    throw new ApiError(400, 'No Products worksheet found in Excel file')
+  }
 
   const headerRow = sheet.getRow(1)
   const headerMap = {}
@@ -389,7 +484,13 @@ export async function importProductsFromExcel(buffer, { updateExisting = false }
   }
 
   const lookups = await loadLookups()
-  const existingProducts = updateExisting ? await listProducts({}) : []
+  if (defaultBranchId && !lookups.branches.some((b) => b.id === defaultBranchId)) {
+    throw new ApiError(400, 'Selected branch was not found')
+  }
+
+  const existingProducts = updateExisting
+    ? await listProducts(defaultBranchId ? { branchId: defaultBranchId } : {})
+    : []
   const created = []
   const updated = []
   const errors = []
@@ -411,15 +512,15 @@ export async function importProductsFromExcel(buffer, { updateExisting = false }
       if (value) hasAny = true
     })
     if (!hasAny) continue
+    if (/^notes?$/i.test(cellText(raw.name))) continue
 
-    // Skip leftover sample-looking empty names
     if (!cellText(raw.name)) {
       errors.push({ row: rowNumber, message: 'name is required' })
       continue
     }
 
     try {
-      const payload = await mapRowToPayload(raw, lookups, createdRelations)
+      const payload = await mapRowToPayload(raw, lookups, createdRelations, defaultBranchId)
       if (updateExisting) {
         const existing = existingProducts.find(
           (p) =>
@@ -433,7 +534,7 @@ export async function importProductsFromExcel(buffer, { updateExisting = false }
         }
       }
       const product = await createProduct(payload)
-      created.push({ row: rowNumber, id: product.id, name: product.name })
+      created.push({ row: rowNumber, id: product.id, name: product.name, branchId: product.branchId })
     } catch (err) {
       errors.push({ row: rowNumber, message: err.message || 'Failed to import row' })
     }

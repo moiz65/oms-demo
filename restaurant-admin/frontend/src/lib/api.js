@@ -233,6 +233,12 @@ async function downloadCatalogBinary(path, token, fallbackName) {
   return { filename }
 }
 
+function withBranchQuery(path, branchId) {
+  if (!branchId || branchId === 'all') return path
+  const join = path.includes('?') ? '&' : '?'
+  return `${path}${join}branchId=${encodeURIComponent(branchId)}`
+}
+
 export async function downloadProductImportTemplate(token) {
   return downloadCatalogBinary(
     '/catalog/products/import-template',
@@ -241,18 +247,23 @@ export async function downloadProductImportTemplate(token) {
   )
 }
 
-export async function exportProductsExcel(token) {
+export async function exportProductsExcel(token, { branchId } = {}) {
   return downloadCatalogBinary(
-    '/catalog/products/export',
+    withBranchQuery('/catalog/products/export', branchId),
     token,
     `products-export-${new Date().toISOString().slice(0, 10)}.xlsx`,
   )
 }
 
-export async function importProductsExcel(token, file, { updateExisting = false } = {}) {
+export async function importProductsExcel(
+  token,
+  file,
+  { updateExisting = false, branchId } = {},
+) {
   const formData = new FormData()
   formData.append('file', file)
   formData.append('updateExisting', updateExisting ? 'true' : 'false')
+  if (branchId && branchId !== 'all') formData.append('branchId', branchId)
   const response = await fetch(`${API_BASE}/catalog/products/import`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -271,17 +282,18 @@ export async function downloadOrderImportTemplate(token) {
   )
 }
 
-export async function exportOrdersExcel(token) {
+export async function exportOrdersExcel(token, { branchId } = {}) {
   return downloadCatalogBinary(
-    '/orders/export',
+    withBranchQuery('/orders/export', branchId),
     token,
     `orders-export-${new Date().toISOString().slice(0, 10)}.xlsx`,
   )
 }
 
-export async function importOrdersExcel(token, file) {
+export async function importOrdersExcel(token, file, { branchId } = {}) {
   const formData = new FormData()
   formData.append('file', file)
+  if (branchId && branchId !== 'all') formData.append('branchId', branchId)
   const response = await fetch(`${API_BASE}/orders/import`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -390,6 +402,50 @@ export async function fetchCatalogCoupons(token, params = {}) {
   const path = query ? `/catalog/coupons?${query}` : '/catalog/coupons'
   const data = await apiRequest(path, { token })
   return data.coupons
+}
+
+export async function fetchCatalogCardOffers(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/card-offers?${query}` : '/catalog/card-offers'
+  const data = await apiRequest(path, { token })
+  return data.cardOffers
+}
+
+export async function fetchCardOfferRequest(token, id) {
+  const data = await apiRequest(`/catalog/card-offers/${id}`, { token })
+  return data.cardOffer
+}
+
+export async function createCardOfferRequest(token, payload) {
+  const data = await apiRequest('/catalog/card-offers', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+  return data.cardOffer
+}
+
+export async function updateCardOfferRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/card-offers/${id}`, {
+    method: 'PATCH',
+    token,
+    body: payload,
+  })
+  return data.cardOffer
+}
+
+export async function deleteCardOfferRequest(token, id) {
+  return apiRequest(`/catalog/card-offers/${id}`, { method: 'DELETE', token })
+}
+
+/** POS: match bank offer by offerId and/or BIN prefix against amount. */
+export async function matchCardOfferRequest(token, payload) {
+  const data = await apiRequest('/catalog/card-offers/match', {
+    method: 'POST',
+    token,
+    body: payload,
+  })
+  return data
 }
 
 export async function createCouponRequest(token, payload) {

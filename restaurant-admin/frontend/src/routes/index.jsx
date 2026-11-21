@@ -24,6 +24,7 @@ import ShiftClosingPage from '@/features/reports/ShiftClosingPage'
 import CouponsPage from '@/features/marketing/CouponsPage'
 import DiscountsPage from '@/features/marketing/DiscountsPage'
 import OffersPage from '@/features/marketing/OffersPage'
+import CardOffersPage from '@/features/marketing/CardOffersPage'
 import DealsPage from '@/features/marketing/DealsPage'
 import SectionsPage from '@/features/marketing/SectionsPage'
 import PaymentPage from '@/features/settings/PaymentPage'
@@ -85,6 +86,7 @@ export const router = createBrowserRouter([
       { path: 'marketing/coupons', element: <CouponsPage /> },
       { path: 'marketing/discounts', element: <DiscountsPage /> },
       { path: 'marketing/offers', element: <OffersPage /> },
+      { path: 'marketing/card-offers', element: <CardOffersPage /> },
       { path: 'marketing/integrations', element: <EnabledIntegrationsPage /> },
       { path: 'settings/integrations', element: <IntegrationsPage /> },
       { path: 'settings/payment', element: <PaymentPage /> },

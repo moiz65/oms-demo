@@ -9,7 +9,14 @@ import {
   importOrdersExcel,
 } from '@/lib/api'
 
-export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
+export function OrderImportDialog({
+  open,
+  onOpenChange,
+  token,
+  branchId,
+  branchLabel,
+  onImported,
+}) {
   const inputRef = useRef(null)
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState('')
@@ -44,8 +51,12 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
     if (!token) return
     setBusy('export')
     try {
-      await exportOrdersExcel(token)
-      toast.success('Orders exported')
+      await exportOrdersExcel(token, { branchId })
+      toast.success(
+        branchId && branchId !== 'all'
+          ? `Orders exported for ${branchLabel || 'selected branch'}`
+          : 'Orders exported for all branches',
+      )
     } catch (err) {
       toast.error(err.message || 'Failed to export orders')
     } finally {
@@ -61,7 +72,7 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
     setBusy('import')
     setResult(null)
     try {
-      const data = await importOrdersExcel(token, file)
+      const data = await importOrdersExcel(token, file, { branchId })
       setResult(data)
       const created = data?.summary?.created || 0
       const failed = data?.summary?.failed || 0
@@ -88,7 +99,11 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
       onOpenChange={handleOpenChange}
       size="lg"
       title="Import orders from Excel"
-      description="Download the template, fill order rows, then upload the .xlsx file."
+      description={
+        branchId && branchId !== 'all'
+          ? `Scoped to ${branchLabel || 'selected branch'}. Rows without branch_code use this branch.`
+          : 'All Branches mode. Set branch_code on each row so sales map to the right branch.'
+      }
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={Boolean(busy)}>
@@ -171,17 +186,19 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {[
+                    ['branch_code', 'Preferred. 2-digit code (01, 02…). Blank uses selected admin branch.'],
                     ['customer_name', 'Optional. Use Walk-in for guest orders. Creates/links customer when email or phone is set.'],
                     ['customer_email', 'Optional. Required with phone for saving a customer (unless Walk-in).'],
                     ['customer_phone', 'Optional. Required with email for saving a customer (unless Walk-in).'],
-                    ['items', 'Required. Burger:2:500|Fries:1:200 (name:qty:price). Missing products are created.'],
-                    ['status', 'Optional. Defaults to delivered if blank. Also: pending, confirmed, preparing, rejected, cancelled.'],
-                    ['branch_name', 'Optional. Must be an existing branch, or blank for none.'],
+                    ['items', 'Required. Name:qty:price e.g. Burger:2:500|Fries:1:200. Price is required per item.'],
+                    ['status', 'Optional. Blank = delivered. Also: pending, confirmed, preparing, rejected, cancelled.'],
                     ['payment_method', 'Optional. cash / card / online — stored in notes.'],
-                    ['delivery_type', 'Optional. delivery or pickup.'],
+                    ['delivery_type', 'Optional. Blank = pickup (no delivery fee). Use delivery only when needed.'],
+                    ['shipping_fee', 'Optional. Only charged if you enter a number. Blank never invents ₹100.'],
                     ['notes', 'Optional. Free text.'],
                     ['created_at', 'Optional. Order date/time. Blank = now.'],
                     ['source', 'Optional. admin (default) or website.'],
+                    ['branch_name', 'Optional fallback if branch_code is blank.'],
                   ].map(([col, detail]) => (
                     <tr key={col}>
                       <td className="px-3 py-2 font-medium text-foreground whitespace-nowrap">{col}</td>
@@ -192,10 +209,11 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
               </table>
             </div>
             <ul className="mt-3 space-y-1 text-xs text-muted-foreground list-disc pl-4">
-              <li>Blank status is treated as delivered.</li>
-              <li>Missing product names in items are created automatically.</li>
-              <li>Customers are created when name + email/phone are provided.</li>
-              <li>Branches are not auto-created.</li>
+              <li>Export / import respect the branch selected in the admin header.</li>
+              <li>Blank status → delivered. Blank delivery_type → pickup (no auto delivery fee).</li>
+              <li>Blank shipping_fee never adds the catalog delivery amount (e.g. ₹100).</li>
+              <li>See the Examples sheet in the template for multi-scenario sample rows.</li>
+              <li>Import only reads the Orders sheet (Examples is guidance only).</li>
             </ul>
           </div>
         </div>

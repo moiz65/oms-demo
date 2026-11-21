@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addProduct, updateProduct, deleteProduct } from '@/store/slices/productsSlice'
-import { selectBranchProducts, selectCategories, selectBrands, selectAuth, selectDiscounts, selectIsAllBranches, selectSelectedBranchId } from '@/store/selectors'
+import { selectBranchProducts, selectCategories, selectBrands, selectAuth, selectDiscounts, selectIsAllBranches, selectSelectedBranchId, selectBranchNameById } from '@/store/selectors'
 import { formatCurrency } from '@/lib/formatters'
 import { filterByBranch } from '@/lib/branches'
 import {
@@ -135,6 +135,7 @@ export default function ProductsPage() {
   const allBrands = useAppSelector(selectBrands)
   const allDiscounts = useAppSelector(selectDiscounts)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
+  const branchNames = useAppSelector(selectBranchNameById)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
   const { token } = useAppSelector(selectAuth)
   const allMode = useAppSelector(selectIsAllBranches)
@@ -464,6 +465,12 @@ export default function ProductsPage() {
         open={importOpen}
         onOpenChange={setImportOpen}
         token={token}
+        branchId={selectedBranchId}
+        branchLabel={
+          selectedBranchId && selectedBranchId !== 'all'
+            ? branchNames[selectedBranchId] || selectedBranchId
+            : 'All Branches'
+        }
         onImported={async () => {
           try {
             const branchParams = apiBranchParams(selectedBranchId)
