@@ -500,25 +500,20 @@ export async function quoteCart({
     freeDeliveryMessage = freeDeliveryApplied ? 'Shipping fee overridden on import/order' : null
     freeDeliveryOffer = null
   } else {
-    const fdOffer = pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
+    // Abandoned-cart one-shot coupons should not also trigger free-delivery offers.
+    const isAbandonedCartCoupon =
+      Number(appliedCoupon?.maxUses) === 1 &&
+      Number(appliedCoupon?.minOrder) === 0 &&
+      Boolean(appliedCoupon?.branchId)
+    const fdOffer = isAbandonedCartCoupon
+      ? null
+      : pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
     if (fdOffer && shippingFee > 0) {
       shippingFee = 0
       freeDeliveryApplied = true
       freeDeliveryOffer = fdOffer
       freeDeliveryMessage = `Free delivery — ${fdOffer.title}`
     }
-  const isAbandonedCartCoupon =
-    Number(appliedCoupon?.maxUses) === 1 &&
-    Number(appliedCoupon?.minOrder) === 0 &&
-    Boolean(appliedCoupon?.branchId)
-  const fdOffer = isAbandonedCartCoupon
-    ? null
-    : pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
-  if (fdOffer && shippingFee > 0) {
-    shippingFee = 0
-    freeDeliveryApplied = true
-    freeDeliveryOffer = fdOffer
-    freeDeliveryMessage = `Free delivery — ${fdOffer.title}`
   }
 
   const itemTotal = roundMoney(afterCoupon + exclusiveExtra)
