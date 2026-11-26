@@ -3,9 +3,19 @@ import * as themeService from '../services/theme.service.js'
 import * as catalogService from '../services/catalog.service.js'
 import * as pricingService from '../services/pricing.service.js'
 import * as orderService from '../services/order.service.js'
+import * as appearanceService from '../services/appearance.service.js'
 import { getMetaCatalogFeed } from '../services/metaCatalog.service.js'
 import * as integrationService from '../services/integration.service.js'
 import { sendSuccess } from '../utils/response.js'
+
+export async function getPublicAppearance(req, res, next) {
+  try {
+    const theme = await appearanceService.getPublicWebsiteTheme()
+    sendSuccess(res, { theme })
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function getTrackingSettings(req, res, next) {
   try {
@@ -202,6 +212,7 @@ export async function checkoutQuote(req, res, next) {
     const quote = await pricingService.quoteCart({
       items: req.body?.items,
       couponCode: req.body?.couponCode,
+      branchId: req.body?.branchId || null,
       trustClientPrices: false,
       deliveryType: req.body?.deliveryType || 'delivery',
       shippingMethodId: req.body?.shippingMethodId || null,

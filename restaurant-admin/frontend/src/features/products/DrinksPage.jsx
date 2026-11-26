@@ -155,6 +155,18 @@ export default function DrinksPage() {
     }
   }
 
+  const handleBulkStatusChange = async (drink, status) => {
+    if (!token) throw new Error('Please sign in again')
+    if (status === 'active' && Number(drink.stock) === 0) {
+      throw new Error('Add stock before marking an out-of-stock drink active')
+    }
+    const updated = await updateDrinkRequest(token, drink.id, {
+      status,
+      ...(status === 'out_of_stock' ? { stock: 0 } : {}),
+    })
+    dispatch(updateDrink(updated))
+  }
+
   const columns = [
     {
       header: 'Drink',
@@ -211,7 +223,17 @@ export default function DrinksPage() {
         actionLabel={canEdit ? 'Add Drink' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={drinks} columns={columns} searchKey="name" />
+      <DataTable
+        data={drinks}
+        columns={columns}
+        searchKey="name"
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+          { value: 'out_of_stock', label: 'Out of stock' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
 
       <FormDialog
         open={open}

@@ -36,9 +36,11 @@ export const ROUTE_PERMISSIONS = {
   '/settings/tracking': 'settings.view',
   '/settings/theme': 'settings.view',
   '/settings/reviews': 'settings.view',
+  '/settings/abandoned-cart-email': 'settings.view',
   '/settings/users': 'users.view',
   '/settings/roles': 'roles.view',
   '/settings/branches': 'branches.view',
+  '/settings/appearance': 'settings.view',
 }
 
 /** Sidebar nav item permission — parent needs any child or its own permission */
@@ -81,9 +83,12 @@ export const NAV_CHILD_PERMISSIONS = {
   'Order Tracking': 'settings.view',
   'Website Theme': 'settings.view',
   'Review Invites': 'settings.view',
+  'Abandoned Cart Email': 'settings.view',
+  'Order Update Email': 'settings.view',
   'Users & Roles': 'users.view',
   Roles: 'roles.view',
   Branches: 'branches.view',
+  Appearance: 'settings.view',
 }
 
 export function isSuperAdmin(user) {

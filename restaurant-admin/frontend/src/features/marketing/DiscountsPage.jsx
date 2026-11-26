@@ -158,6 +158,12 @@ export default function DiscountsPage() {
 
   const allSelected = (form.categories || []).includes(ALL)
 
+  const handleBulkStatusChange = async (discount, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateDiscountRequest(token, discount.id, { active: status === 'active' })
+    dispatch(updateDiscount(updated))
+  }
+
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Type', key: 'type' },
@@ -202,7 +208,16 @@ export default function DiscountsPage() {
         actionLabel={canEdit ? 'Add Discount' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={discounts} columns={columns} searchKey="name" />
+      <DataTable
+        data={discounts}
+        columns={columns}
+        searchKey="name"
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
 
       <FormDialog
         open={open}

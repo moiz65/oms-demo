@@ -18,9 +18,21 @@ import {
 } from '../models/customer.model.js'
 import * as catalog from '../models/catalog.model.js'
 import { quoteCart } from './pricing.service.js'
+import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
 
 const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
+
+async function notifyCustomerOfOrderStatus(order) {
+  try {
+    const result = await sendOrderStatusEmail(order)
+    if (!result.sent) {
+      console.warn(`[order-notifications] Not sent for order ${order.id}: ${result.reason}`)
+    }
+  } catch (err) {
+    console.error(`[order-notifications] Failed to email order ${order.id}`, err)
+  }
+}
 
 function actorHasExactPermission(actor, key) {
   const list = Array.isArray(actor?.permissions) ? actor.permissions : []
@@ -244,6 +256,7 @@ export async function createOrder(payload) {
   const quote = await quoteCart({
     items,
     couponCode: payload.couponCode || null,
+    branchId: payload.branchId || null,
     trustClientPrices,
     deliveryType,
     shippingMethodId: payload.shippingMethodId || null,
@@ -294,7 +307,8 @@ export async function createOrder(payload) {
 
     if (quote.appliedCoupon?.id) {
       // Same DB transaction as the order — only sticks if checkout commits successfully
-      await catalog.incrementCouponUsedCount(quote.appliedCoupon.id, connection)
+      const couponUsage = await catalog.incrementCouponUsedCount(quote.appliedCoupon.id, connection)
+      if (!couponUsage) throw new ApiError(400, 'Coupon usage limit reached')
     }
 
     if (customer.id) {
@@ -302,7 +316,11 @@ export async function createOrder(payload) {
     }
     await connection.commit()
 
-    return findOrderById(orderId)
+    const createdOrder = await findOrderById(orderId)
+    if (createdOrder && status !== 'pending') {
+      await notifyCustomerOfOrderStatus(createdOrder)
+    }
+    return createdOrder
   } catch (err) {
     await connection.rollback()
     throw err
@@ -332,6 +350,10 @@ export async function updateOrderStatus(id, status, rejectionReason) {
     } finally {
       connection.release()
     }
+  }
+
+  if (existing.status !== status && order) {
+    await notifyCustomerOfOrderStatus(order)
   }
 
   return order

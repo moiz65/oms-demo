@@ -2,14 +2,14 @@ const daysFromNow = (d) => new Date(Date.now() + d * 24 * 60 * 60 * 1000).toISOS
 const daysAgo = (d) => new Date(Date.now() - d * 24 * 60 * 60 * 1000).toISOString()
 
 export const coupons = [
-  { id: 'coup_1', code: 'WELCOME10', type: 'percentage', value: 10, minOrder: 20, maxUses: 100, usedCount: 45, expiry: daysFromNow(30), active: true },
-  { id: 'coup_2', code: 'SUMMER25', type: 'percentage', value: 25, minOrder: 50, maxUses: 50, usedCount: 12, expiry: daysFromNow(60), active: true },
-  { id: 'coup_3', code: 'FLAT5', type: 'fixed', value: 5, minOrder: 15, maxUses: 200, usedCount: 89, expiry: daysFromNow(15), active: true },
-  { id: 'coup_4', code: 'VIP20', type: 'percentage', value: 20, minOrder: 40, maxUses: 30, usedCount: 30, expiry: daysAgo(5), active: false },
-  { id: 'coup_5', code: 'PIZZA15', type: 'percentage', value: 15, minOrder: 25, maxUses: 75, usedCount: 23, expiry: daysFromNow(45), active: true },
-  { id: 'coup_6', code: 'FREESHIP', type: 'fixed', value: 8, minOrder: 30, maxUses: 150, usedCount: 67, expiry: daysFromNow(90), active: true },
-  { id: 'coup_7', code: 'HOLIDAY30', type: 'percentage', value: 30, minOrder: 60, maxUses: 20, usedCount: 8, expiry: daysFromNow(120), active: true },
-  { id: 'coup_8', code: 'LUNCH10', type: 'percentage', value: 10, minOrder: 10, maxUses: 500, usedCount: 234, expiry: daysFromNow(7), active: true },
+  { id: 'coup_1', code: 'COUPON1010', type: 'percentage', value: 10, minOrder: 20, maxUses: 100, usedCount: 45, expiry: daysFromNow(30), active: true },
+  { id: 'coup_2', code: 'COUPON2525', type: 'percentage', value: 25, minOrder: 50, maxUses: 50, usedCount: 12, expiry: daysFromNow(60), active: true },
+  { id: 'coup_3', code: 'COUPON5005', type: 'fixed', value: 5, minOrder: 15, maxUses: 200, usedCount: 89, expiry: daysFromNow(15), active: true },
+  { id: 'coup_4', code: 'COUPON2020', type: 'percentage', value: 20, minOrder: 40, maxUses: 30, usedCount: 30, expiry: daysAgo(5), active: false },
+  { id: 'coup_5', code: 'COUPON1515', type: 'percentage', value: 15, minOrder: 25, maxUses: 75, usedCount: 23, expiry: daysFromNow(45), active: true },
+  { id: 'coup_6', code: 'COUPON8008', type: 'fixed', value: 8, minOrder: 30, maxUses: 150, usedCount: 67, expiry: daysFromNow(90), active: true },
+  { id: 'coup_7', code: 'COUPON3030', type: 'percentage', value: 30, minOrder: 60, maxUses: 20, usedCount: 8, expiry: daysFromNow(120), active: true },
+  { id: 'coup_8', code: 'COUPON1011', type: 'percentage', value: 10, minOrder: 10, maxUses: 500, usedCount: 234, expiry: daysFromNow(7), active: true },
 ]
 
 export const discounts = [

@@ -203,6 +203,7 @@ export async function fetchCheckoutQuote(
   couponCode?: string | null,
   options?: {
     deliveryType?: string;
+    branchId?: string | null;
     shippingMethodId?: string | null;
     deliveryAreaId?: string | null;
   },
@@ -218,6 +219,7 @@ export async function fetchCheckoutQuote(
         items,
         couponCode: couponCode || null,
         deliveryType: options?.deliveryType || "delivery",
+        branchId: options?.branchId || null,
         shippingMethodId: options?.shippingMethodId || null,
         deliveryAreaId: options?.deliveryAreaId || null,
       }),
@@ -430,6 +432,45 @@ export async function submitPublicReview(
 export async function fetchTrackingSettings(): Promise<TrackingSettings> {
   const data = await parseResponse(await fetch(`${API_BASE}/public/tracking-settings`));
   return data.settings;
+}
+
+/**
+ * Flat theme-token map returned by /public/appearance.
+ * Used only by `fetchPublicAppearance()` below.
+ */
+export type PublicAppearanceTheme = Partial<
+  Record<
+    | "background"
+    | "foreground"
+    | "heading"
+    | "surface"
+    | "card"
+    | "cardForeground"
+    | "popover"
+    | "popoverForeground"
+    | "primary"
+    | "primaryGlow"
+    | "primaryForeground"
+    | "secondary"
+    | "secondaryForeground"
+    | "muted"
+    | "mutedForeground"
+    | "accent"
+    | "accentForeground"
+    | "destructive"
+    | "destructiveForeground"
+    | "border"
+    | "input"
+    | "ring",
+    string
+  >
+>;
+
+export async function fetchPublicAppearance(): Promise<PublicAppearanceTheme> {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/appearance`, { cache: "no-store" }),
+  );
+  return data.theme;
 }
 
 export async function fetchPublicOrder(orderId: string, phone?: string): Promise<PublicOrder> {
@@ -674,6 +715,10 @@ export async function fetchWebsiteSections(
   };
 }
 
+/**
+ * Structured theme from /public/theme — preset + tokens + layout.
+ * Used by `fetchWebsiteTheme()` below.
+ */
 export type PublicWebsiteTheme = {
   presetId: string;
   tokens: Record<string, string>;
@@ -820,4 +865,3 @@ export async function fetchPublicPaymentGateways(): Promise<PublicPaymentGateway
   const data = await parseResponse(await fetch(`${API_BASE}/public/payment-gateways`));
   return data.paymentGateways || [];
 }
-

@@ -857,10 +857,19 @@ export async function findCouponByCode(code, { branchId } = {}) {
 
 export async function incrementCouponUsedCount(id, connection = null) {
   const db = connection || pool
-  await db.query(
-    'UPDATE coupons SET used_count = used_count + 1 WHERE id = :id',
+  const [result] = await db.query(
+    `UPDATE coupons
+     SET active = CASE
+           WHEN max_uses > 0 AND used_count + 1 >= max_uses THEN 0
+           ELSE active
+         END,
+         used_count = used_count + 1
+     WHERE id = :id
+       AND active = 1
+       AND (max_uses = 0 OR used_count < max_uses)`,
     { id }
   )
+  if (result.affectedRows === 0) return null
   if (connection) return { id }
   return findCouponById(id)
 }

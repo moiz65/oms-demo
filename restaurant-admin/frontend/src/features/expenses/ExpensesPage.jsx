@@ -182,6 +182,12 @@ export default function ExpensesPage() {
     }
   }
 
+  const handleBulkDelete = async (expense) => {
+    if (!token) throw new Error('Please sign in again')
+    await deleteExpenseRequest(token, expense.id)
+    setExpenses((current) => current.filter((row) => row.id !== expense.id))
+  }
+
   const paymentLabel = (value) =>
     PAYMENT_OPTIONS.find((o) => o.value === value)?.label || value || '—'
 
@@ -252,6 +258,7 @@ export default function ExpensesPage() {
         searchKey="title"
         searchPlaceholder="Search expenses..."
         emptyMessage={loading ? 'Loading…' : 'No expenses yet'}
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
       />
 
       <FormDialog

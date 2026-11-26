@@ -34,6 +34,7 @@ import TaxCodesPage from '@/features/settings/TaxCodesPage'
 import OrderTrackingPage from '@/features/settings/OrderTrackingPage'
 import ThemePage from '@/features/settings/ThemePage'
 import ReviewSettingsPage from '@/features/settings/ReviewSettingsPage'
+import AbandonedCartEmailTemplatePage from '@/features/settings/AbandonedCartEmailTemplatePage'
 import RolesPage from '@/features/settings/RolesPage'
 import BranchesPage from '@/features/settings/BranchesPage'
 import IntegrationsPage from '@/features/settings/IntegrationsPage'
@@ -41,6 +42,7 @@ import EnabledIntegrationsPage from '@/features/marketing/EnabledIntegrationsPag
 import PosPage from '@/features/pos/PosPage'
 import ExpensesPage from '@/features/expenses/ExpensesPage'
 import ExpenseCategoriesPage from '@/features/expenses/ExpenseCategoriesPage'
+import AppearancePage from '@/features/settings/AppearancePage'
 
 export const router = createBrowserRouter([
   {
@@ -95,9 +97,15 @@ export const router = createBrowserRouter([
       { path: 'settings/tracking', element: <OrderTrackingPage /> },
       { path: 'settings/theme', element: <ThemePage /> },
       { path: 'settings/reviews', element: <ReviewSettingsPage /> },
+      { path: 'settings/abandoned-cart-email', element: <AbandonedCartEmailTemplatePage /> },
+      {
+        path: 'settings/order-update-email',
+        element: <AbandonedCartEmailTemplatePage templateType="order-update" />,
+      },
       { path: 'settings/users', element: <UsersPage /> },
       { path: 'settings/roles', element: <RolesPage /> },
       { path: 'settings/branches', element: <BranchesPage /> },
+      { path: 'settings/appearance', element: <AppearancePage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

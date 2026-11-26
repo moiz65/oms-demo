@@ -151,7 +151,7 @@ async function seed() {
     const coupons = [
       {
         id: `${P}coup_all`,
-        code: 'DEMOALL10',
+        code: 'COUPON4101',
         type: 'percentage',
         value: 10,
         min_order: 100,
@@ -159,7 +159,7 @@ async function seed() {
       },
       {
         id: `${P}coup_xyz`,
-        code: 'DEMOXYZ50',
+        code: 'COUPON4250',
         type: 'fixed',
         value: 50,
         min_order: 200,
@@ -367,7 +367,7 @@ async function seed() {
     console.log(`  • ${xyz.name} — XYZ-only + primary items`)
     console.log(`  • ${sss.name} — secondary-branch-only items`)
     console.log('  • NULL branch_id — all-branches items')
-    console.log('\nCoupon codes: DEMOALL10 (all), DEMOXYZ50 (XYZ only)')
+    console.log('\nCoupon codes: COUPON4101 (all), COUPON4250 (XYZ only)')
   } finally {
     connection.release()
     await pool.end()

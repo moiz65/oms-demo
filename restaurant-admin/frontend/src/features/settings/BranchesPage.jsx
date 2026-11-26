@@ -159,6 +159,12 @@ export default function BranchesPage() {
 
   const showActionsColumn = branches.some((b) => canEditBranch(b))
 
+  const handleBulkStatusChange = async (branch, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateBranchRequest(token, branch.id, { status })
+    dispatch(updateBranch(updated))
+  }
+
   const columns = [
     { header: 'Name', key: 'name' },
     { header: 'Code', key: 'code' },
@@ -225,6 +231,12 @@ export default function BranchesPage() {
         columns={columns}
         searchKey="name"
         searchPlaceholder="Search branches..."
+        bulkStatusOptions={canManageBranches ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        bulkStatusCanSelect={canEditBranch}
+        onBulkStatusChange={canManageBranches ? handleBulkStatusChange : undefined}
         emptyMessage={
           loading
             ? 'Loading branches…'

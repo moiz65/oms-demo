@@ -3,7 +3,9 @@ import { toast } from 'sonner'
 import { Check, ChevronDown, ChevronRight, Loader2, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { BulkStatusToolbar } from '@/components/shared/BulkStatusToolbar'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -23,6 +25,7 @@ import {
   updateOrderReviewRequest,
 } from '@/lib/api'
 import { usePermission } from '@/hooks/usePermission'
+import { settleConcurrent } from '@/lib/bulkUpdates'
 
 function shortOrderId(id) {
   if (!id) return '—'
@@ -52,6 +55,9 @@ export default function ReviewsPage() {
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState({})
   const [busyId, setBusyId] = useState(null)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [bulkStatus, setBulkStatus] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
 
   const load = useCallback(async () => {
     if (!token) return
@@ -99,6 +105,44 @@ export default function ReviewsPage() {
   const filtered = reviews.filter((r) =>
     String(r.customerName ?? '').toLowerCase().includes(search.toLowerCase())
   )
+  const selectedReviews = reviews.filter((review) => selectedIds.has(review.id))
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((review) => selectedIds.has(review.id))
+  const someFilteredSelected =
+    filtered.some((review) => selectedIds.has(review.id)) && !allFilteredSelected
+
+  const applyBulkStatus = async () => {
+    if (!bulkStatus || !selectedReviews.length) return
+    setBulkBusy(true)
+    const results = await settleConcurrent(
+      selectedReviews,
+      (review) => updateOrderReviewRequest(token, review.id, { status: bulkStatus }),
+    )
+    const succeeded = results.flatMap((result, index) =>
+      result.status === 'fulfilled'
+        ? [{ id: selectedReviews[index].id, review: result.value }]
+        : [],
+    )
+    const failures = results.filter((result) => result.status === 'rejected')
+    if (succeeded.length) {
+      setReviews((current) =>
+        current.map((review) => succeeded.find((item) => item.id === review.id)?.review || review),
+      )
+      setSelectedIds((current) =>
+        new Set([...current].filter((id) => !succeeded.some((item) => item.id === id))),
+      )
+      toast.success(`Updated ${succeeded.length} review${succeeded.length === 1 ? '' : 's'}`)
+    }
+    if (failures.length) {
+      const firstError = failures.find((result) => result.reason)?.reason
+      toast.error(
+        firstError?.message
+          ? `Failed to update ${failures.length} review${failures.length === 1 ? '' : 's'}: ${firstError.message}`
+          : `Failed to update ${failures.length} review${failures.length === 1 ? '' : 's'}`,
+      )
+    }
+    setBulkBusy(false)
+  }
 
   return (
     <div>
@@ -126,6 +170,25 @@ export default function ReviewsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {canEdit ? (
+                    <TableHead className="w-10">
+                      <Checkbox
+                        aria-label="Select all filtered reviews"
+                        checked={allFilteredSelected ? true : someFilteredSelected ? 'indeterminate' : false}
+                        disabled={bulkBusy || filtered.length === 0}
+                        onCheckedChange={(checked) => {
+                          setSelectedIds((current) => {
+                            const next = new Set(current)
+                            for (const review of filtered) {
+                              if (checked) next.add(review.id)
+                              else next.delete(review.id)
+                            }
+                            return next
+                          })
+                        }}
+                      />
+                    </TableHead>
+                  ) : null}
                   <TableHead className="w-10" />
                   <TableHead>Order</TableHead>
                   <TableHead>Customer</TableHead>
@@ -141,7 +204,7 @@ export default function ReviewsPage() {
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={canEdit ? 11 : 10} className="text-center py-8 text-muted-foreground">
                       No order reviews yet.
                     </TableCell>
                   </TableRow>
@@ -152,6 +215,23 @@ export default function ReviewsPage() {
                     return (
                       <Fragment key={r.id}>
                         <TableRow>
+                          {canEdit ? (
+                            <TableCell>
+                              <Checkbox
+                                aria-label={`Select review by ${r.customerName || r.id}`}
+                                checked={selectedIds.has(r.id)}
+                                disabled={bulkBusy}
+                                onCheckedChange={(checked) => {
+                                  setSelectedIds((current) => {
+                                    const next = new Set(current)
+                                    if (checked) next.add(r.id)
+                                    else next.delete(r.id)
+                                    return next
+                                  })
+                                }}
+                              />
+                            </TableCell>
+                          ) : null}
                           <TableCell>
                             {hasItems ? (
                               <Button
@@ -232,7 +312,7 @@ export default function ReviewsPage() {
                         </TableRow>
                         {open && hasItems && (
                           <TableRow>
-                            <TableCell colSpan={10} className="bg-muted/40 py-3">
+                            <TableCell colSpan={canEdit ? 11 : 10} className="bg-muted/40 py-3">
                               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
                                 Product ratings
                               </p>
@@ -257,6 +337,21 @@ export default function ReviewsPage() {
               </TableBody>
             </Table>
           </div>
+          {canEdit ? (
+            <BulkStatusToolbar
+              count={selectedReviews.length}
+              options={[
+                { value: 'approved', label: 'Approved' },
+                { value: 'rejected', label: 'Rejected' },
+                { value: 'pending', label: 'Pending' },
+              ]}
+              value={bulkStatus}
+              onValueChange={setBulkStatus}
+              onApply={applyBulkStatus}
+              onClear={() => setSelectedIds(new Set())}
+              busy={bulkBusy}
+            />
+          ) : null}
         </div>
       )}
     </div>

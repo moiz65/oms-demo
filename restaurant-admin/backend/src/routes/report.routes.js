@@ -12,4 +12,11 @@ router.get(
   reportController.shiftClosing,
 )
 
+router.get(
+  '/:type',
+  authorizeRequest,
+  requirePermission('reports.view'),
+  reportController.reportData,
+)
+
 export default router

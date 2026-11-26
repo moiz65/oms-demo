@@ -254,6 +254,12 @@ export default function OffersPage() {
     }
   }
 
+  const handleBulkStatusChange = async (offer, status) => {
+    if (!token) throw new Error('Please sign in again')
+    const updated = await updateOfferRequest(token, offer.id, { active: status === 'active' })
+    dispatch(updateOffer(updated))
+  }
+
   const columns = [
     { header: 'Title', key: 'title' },
     { header: 'Type', render: (r) => TYPE_LABELS[r.type] || r.type },
@@ -307,7 +313,17 @@ export default function OffersPage() {
         description="Automatic promotions (no code) — shown on the website. Different from Coupons (code at checkout), Discounts (menu sale prices), and Deals (fixed combos)."
         action={canEdit ? <Button onClick={openCreate}>Add Offer</Button> : undefined}
       />
-      <DataTable data={offers} columns={columns} searchKey="title" searchPlaceholder="Search offers..." />
+      <DataTable
+        data={offers}
+        columns={columns}
+        searchKey="title"
+        searchPlaceholder="Search offers..."
+        bulkStatusOptions={canEdit ? [
+          { value: 'active', label: 'Active' },
+          { value: 'inactive', label: 'Inactive' },
+        ] : undefined}
+        onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+      />
 
       <FormDialog
         open={open}

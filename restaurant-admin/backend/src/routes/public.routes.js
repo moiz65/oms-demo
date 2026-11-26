@@ -4,6 +4,7 @@ import * as reviewController from '../controllers/review.controller.js'
 
 const router = Router()
 
+router.get('/appearance', publicController.getPublicAppearance)
 router.get('/tracking-settings', publicController.getTrackingSettings)
 router.get('/theme', publicController.getPublicTheme)
 router.post('/orders', publicController.createPublicOrder)
