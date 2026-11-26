@@ -251,18 +251,74 @@ function addExamplesSheet(workbook, branches) {
   sheet.addRow(['- Blank stock → unlimited.'])
 }
 
+function colLetter(index1Based) {
+  let n = index1Based
+  let s = ''
+  while (n > 0) {
+    const rem = (n - 1) % 26
+    s = String.fromCharCode(65 + rem) + s
+    n = Math.floor((n - 1) / 26)
+  }
+  return s
+}
+
+/**
+ * Write (or replace) a Products worksheet using the shared import schema.
+ * Used by product templates and the unified Excel data pack (Orders dropdowns/VLOOKUP).
+ */
+export function writeProductsWorksheet(
+  workbook,
+  { products = [], lookups, sheetName = 'Products', spareRows = 500 } = {},
+) {
+  const existing = workbook.getWorksheet(sheetName)
+  if (existing) workbook.removeWorksheet(existing.id)
+
+  const sheet = workbook.addWorksheet(sheetName)
+  sheet.addRow(HEADER_KEYS)
+  styleHeaderRow(sheet.getRow(1))
+  PRODUCT_IMPORT_COLUMNS.forEach((col, i) => {
+    sheet.getColumn(i + 1).width = col.width
+  })
+
+  const sorted = [...(products || [])].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || '')),
+  )
+  for (const product of sorted) {
+    const row = productToRow(product, lookups)
+    sheet.addRow(PRODUCT_IMPORT_COLUMNS.map((c) => row[c.key] ?? ''))
+  }
+
+  const priceIdx = PRODUCT_IMPORT_COLUMNS.findIndex((c) => c.key === 'price') + 1
+  const discountedIdx = PRODUCT_IMPORT_COLUMNS.findIndex((c) => c.key === 'discounted_price') + 1
+  const dataLast = Math.max(2, sorted.length + 1)
+  const rangeLast = Math.max(dataLast, spareRows)
+
+  // Freeze header + filter for easier editing
+  sheet.views = [{ state: 'frozen', ySplit: 1, activeCell: 'A2' }]
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: rangeLast, column: PRODUCT_IMPORT_COLUMNS.length },
+  }
+
+  return {
+    sheet,
+    lastRow: dataLast,
+    rangeLast,
+    productRange: `${sheetName}!$A$2:$A$${rangeLast}`,
+    /** name … discounted_price block so Orders can prefer sale price */
+    lookupRange: `${sheetName}!$A$2:${colLetter(Math.max(priceIdx, discountedIdx))}$${rangeLast}`,
+    priceColumnIndex: priceIdx,
+    discountedColumnIndex: discountedIdx,
+  }
+}
+
 export async function buildProductTemplateWorkbook({ includeExamples = true } = {}) {
   const lookups = await loadLookups()
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Restaurant Admin'
   workbook.created = new Date()
 
-  const productsSheet = workbook.addWorksheet('Products')
-  productsSheet.addRow(HEADER_KEYS)
-  styleHeaderRow(productsSheet.getRow(1))
-  PRODUCT_IMPORT_COLUMNS.forEach((col, i) => {
-    productsSheet.getColumn(i + 1).width = col.width
-  })
+  writeProductsWorksheet(workbook, { products: [], lookups })
   if (includeExamples) addExamplesSheet(workbook, lookups.branches)
 
   return workbook.xlsx.writeBuffer()
@@ -275,20 +331,13 @@ export async function buildProductExportWorkbook({ branchId = null } = {}) {
   workbook.creator = 'Restaurant Admin'
   workbook.created = new Date()
 
-  const sheet = workbook.addWorksheet('Products')
-  sheet.addRow(HEADER_KEYS)
-  styleHeaderRow(sheet.getRow(1))
-  PRODUCT_IMPORT_COLUMNS.forEach((col, i) => {
-    sheet.getColumn(i + 1).width = col.width
-  })
-  products.forEach((product) => {
-    const row = productToRow(product, lookups)
-    sheet.addRow(PRODUCT_IMPORT_COLUMNS.map((c) => row[c.key] ?? ''))
-  })
+  writeProductsWorksheet(workbook, { products, lookups })
   addExamplesSheet(workbook, lookups.branches)
 
   return workbook.xlsx.writeBuffer()
 }
+
+export { loadLookups as loadProductLookups, productToRow }
 
 function slugCode(value) {
   return String(value || '')

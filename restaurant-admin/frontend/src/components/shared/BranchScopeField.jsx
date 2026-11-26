@@ -92,8 +92,8 @@ export function BranchScopeField({ value, onChange, disabled = false }) {
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">
-        All branches shows this item everywhere. Selected branch limits it to that location.
+      <p className="text-xs leading-relaxed text-foreground/65">
+        Choose a branch to scope this expense, or All branches to show it everywhere.
       </p>
     </div>
   )

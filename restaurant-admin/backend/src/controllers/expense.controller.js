@@ -90,3 +90,65 @@ export async function removeExpense(req, res, next) {
     next(err)
   }
 }
+
+export async function downloadExpenseImportTemplate(_req, res, next) {
+  try {
+    const { buildExpenseTemplateWorkbook } = await import('../services/expenseImport.service.js')
+    const buffer = await buildExpenseTemplateWorkbook()
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="expense-import-template.xlsx"',
+    )
+    res.send(Buffer.from(buffer))
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function exportExpensesExcel(req, res, next) {
+  try {
+    const { buildExpenseExportWorkbook } = await import('../services/expenseImport.service.js')
+    const branchId =
+      req.query?.branchId && req.query.branchId !== 'all' ? String(req.query.branchId) : null
+    const buffer = await buildExpenseExportWorkbook({
+      branchId,
+      categoryId: req.query?.categoryId || null,
+      from: req.query?.from || null,
+      to: req.query?.to || null,
+      paymentMethod: req.query?.paymentMethod || null,
+    })
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="expenses-export-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+    )
+    res.send(Buffer.from(buffer))
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function importExpensesExcel(req, res, next) {
+  try {
+    if (!req.file?.buffer) {
+      const err = new Error('Excel file is required')
+      err.statusCode = 400
+      throw err
+    }
+    const defaultBranchIdRaw = req.body?.branchId || req.query?.branchId || ''
+    const defaultBranchId =
+      defaultBranchIdRaw && defaultBranchIdRaw !== 'all' ? String(defaultBranchIdRaw) : null
+    const { importExpensesFromExcel } = await import('../services/expenseImport.service.js')
+    const result = await importExpensesFromExcel(req.file.buffer, { defaultBranchId })
+    sendSuccess(res, result)
+  } catch (err) {
+    next(err)
+  }
+}

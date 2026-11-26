@@ -10,6 +10,7 @@ import {
   exportProductsExcel,
   importProductsExcel,
 } from '@/lib/api'
+import { DataPackPanel } from '@/features/imports/DataPackPanel'
 
 export function ProductImportDialog({
   open,
@@ -133,13 +134,27 @@ export function ProductImportDialog({
       }
     >
       <div className="space-y-5">
+        <DataPackPanel
+          token={token}
+          branchId={branchId}
+          branchLabel={branchLabel}
+          onImported={onImported}
+        />
+
+        <details className="rounded-xl border border-border bg-muted/10 p-4 group">
+          <summary className="cursor-pointer text-sm font-medium list-none flex items-center justify-between">
+            Advanced: products-only import
+            <span className="text-xs font-normal text-muted-foreground group-open:hidden">Show</span>
+            <span className="text-xs font-normal text-muted-foreground hidden group-open:inline">Hide</span>
+          </summary>
+          <div className="mt-4 space-y-5">
         <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
               <FileSpreadsheet className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">1. Download the blank template</p>
+              <p className="text-sm font-medium">1. Download products-only template</p>
               <p className="text-xs text-muted-foreground mt-1">
                 The Excel file has column headers only — no sample rows. Fill your product data
                 under those headers, then upload it here.
@@ -356,6 +371,8 @@ export function ProductImportDialog({
             ) : null}
           </div>
         ) : null}
+          </div>
+        </details>
       </div>
     </FormDialog>
   )

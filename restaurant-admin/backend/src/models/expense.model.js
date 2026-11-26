@@ -111,7 +111,13 @@ export async function deleteCategoryRecord(id) {
   return result.affectedRows > 0
 }
 
-export async function findAllExpenses({ branchId, categoryId, from, to } = {}) {
+export async function findAllExpenses({
+  branchId,
+  categoryId,
+  from,
+  to,
+  paymentMethod,
+} = {}) {
   let sql = `
     SELECT e.*, c.name AS category_name
     FROM expenses e
@@ -133,6 +139,10 @@ export async function findAllExpenses({ branchId, categoryId, from, to } = {}) {
   if (to) {
     sql += ' AND e.expense_date <= :to'
     params.to = to
+  }
+  if (paymentMethod) {
+    sql += ' AND e.payment_method = :paymentMethod'
+    params.paymentMethod = paymentMethod
   }
   sql += ' ORDER BY e.expense_date DESC, e.created_at DESC'
   const [rows] = await pool.query(sql, params)

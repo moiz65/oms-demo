@@ -67,6 +67,58 @@ router.post(
     })
   },
 )
+
+// Unified Excel Data Pack (Products + Orders linked workbook)
+router.get(
+  '/data-pack/template',
+  requirePermission('products.manage', 'orders.manage'),
+  catalog.downloadDataPackTemplate,
+)
+router.get(
+  '/data-pack/export',
+  requirePermission('products.view', 'products.manage', 'orders.view', 'orders.manage'),
+  catalog.exportDataPackExcel,
+)
+router.post(
+  '/data-pack/preview',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.previewDataPackExcel(req, res, next)
+    })
+  },
+)
+router.post(
+  '/data-pack/import',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.importDataPackExcel(req, res, next)
+    })
+  },
+)
+router.post(
+  '/data-pack/smart-map',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.smartMapDataPackExcel(req, res, next)
+    })
+  },
+)
+router.post(
+  '/data-pack/smart-map/apply',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.applySmartMapDataPackExcel(req, res, next)
+    })
+  },
+)
 router.post('/products', requirePermission('products.manage'), catalog.createProduct)
 router.patch('/products/:id', requirePermission('products.manage'), catalog.updateProduct)
 router.delete('/products/:id', requirePermission('products.manage'), catalog.removeProduct)

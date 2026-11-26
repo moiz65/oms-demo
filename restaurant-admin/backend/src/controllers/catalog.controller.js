@@ -131,6 +131,161 @@ export const importProductsExcel = wrap(async (req, res) => {
   sendSuccess(res, result)
 })
 
+export const downloadDataPackTemplate = wrap(async (req, res) => {
+  const branchId =
+    req.query?.branchId && req.query.branchId !== 'all' ? String(req.query.branchId) : null
+  const seedProducts =
+    String(req.query?.seedProducts || 'true').toLowerCase() !== 'false' &&
+    String(req.query?.seedProducts || '1') !== '0'
+  const { buildDataPackTemplateWorkbook } = await import('../services/excelDataPack.service.js')
+  const buffer = await buildDataPackTemplateWorkbook({ branchId, seedProducts })
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="restaurant-data-pack-template.xlsx"',
+  )
+  res.send(Buffer.from(buffer))
+})
+
+export const exportDataPackExcel = wrap(async (req, res) => {
+  const branchId =
+    req.query?.branchId && req.query.branchId !== 'all' ? String(req.query.branchId) : null
+  const { buildDataPackExportWorkbook } = await import('../services/excelDataPack.service.js')
+  const buffer = await buildDataPackExportWorkbook({ branchId })
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="restaurant-data-pack-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+  )
+  res.send(Buffer.from(buffer))
+})
+
+export const importDataPackExcel = wrap(async (req, res) => {
+  if (!req.file?.buffer) {
+    const err = new Error('Excel file is required')
+    err.statusCode = 400
+    throw err
+  }
+  const updateExistingProducts =
+    String(req.body?.updateExisting || req.body?.updateExistingProducts || '')
+      .toLowerCase() === 'true' ||
+    String(req.body?.updateExisting || req.body?.updateExistingProducts || '') === '1'
+  const createMissingProducts =
+    String(req.body?.createMissingProducts || '')
+      .toLowerCase() === 'true' ||
+    String(req.body?.createMissingProducts || '') === '1'
+  const defaultBranchIdRaw = req.body?.branchId || req.query?.branchId || ''
+  const defaultBranchId =
+    defaultBranchIdRaw && defaultBranchIdRaw !== 'all' ? String(defaultBranchIdRaw) : null
+  let productNameMap = {}
+  if (req.body?.productNameMap) {
+    try {
+      productNameMap =
+        typeof req.body.productNameMap === 'string'
+          ? JSON.parse(req.body.productNameMap)
+          : req.body.productNameMap
+    } catch {
+      productNameMap = {}
+    }
+  }
+
+  const { importDataPackFromExcel } = await import('../services/excelDataPack.service.js')
+  const result = await importDataPackFromExcel(req.file.buffer, {
+    defaultBranchId,
+    updateExistingProducts,
+    createMissingProducts,
+    productNameMap,
+  })
+  sendSuccess(res, result)
+})
+
+export const previewDataPackExcel = wrap(async (req, res) => {
+  if (!req.file?.buffer) {
+    const err = new Error('Excel file is required')
+    err.statusCode = 400
+    throw err
+  }
+  const defaultBranchIdRaw = req.body?.branchId || req.query?.branchId || ''
+  const defaultBranchId =
+    defaultBranchIdRaw && defaultBranchIdRaw !== 'all' ? String(defaultBranchIdRaw) : null
+  let productNameMap = {}
+  if (req.body?.productNameMap) {
+    try {
+      productNameMap =
+        typeof req.body.productNameMap === 'string'
+          ? JSON.parse(req.body.productNameMap)
+          : req.body.productNameMap
+    } catch {
+      productNameMap = {}
+    }
+  }
+  const { previewDataPackFromExcel } = await import('../services/excelDataPack.service.js')
+  const result = await previewDataPackFromExcel(req.file.buffer, {
+    defaultBranchId,
+    productNameMap,
+  })
+  sendSuccess(res, result)
+})
+
+export const smartMapDataPackExcel = wrap(async (req, res) => {
+  if (!req.file?.buffer) {
+    const err = new Error('Excel file is required')
+    err.statusCode = 400
+    throw err
+  }
+  const useGemini =
+    String(req.body?.useGemini || req.query?.useGemini || 'true').toLowerCase() !== 'false'
+  const { smartMapExcelHeaders } = await import('../services/excelDataPack.service.js')
+  const result = await smartMapExcelHeaders(req.file.buffer, { useGemini })
+  sendSuccess(res, result)
+})
+
+export const applySmartMapDataPackExcel = wrap(async (req, res) => {
+  if (!req.file?.buffer) {
+    const err = new Error('Excel file is required')
+    err.statusCode = 400
+    throw err
+  }
+  const useGemini =
+    String(req.body?.useGemini || req.query?.useGemini || 'true').toLowerCase() !== 'false'
+  const defaultBranchIdRaw = req.body?.branchId || req.query?.branchId || ''
+  const defaultBranchId =
+    defaultBranchIdRaw && defaultBranchIdRaw !== 'all' ? String(defaultBranchIdRaw) : null
+  let sheetMappings = null
+  if (req.body?.sheetMappings) {
+    try {
+      sheetMappings =
+        typeof req.body.sheetMappings === 'string'
+          ? JSON.parse(req.body.sheetMappings)
+          : req.body.sheetMappings
+    } catch {
+      sheetMappings = null
+    }
+  }
+  const { applySmartMapToWorkbook } = await import('../services/excelDataPack.service.js')
+  const result = await applySmartMapToWorkbook(req.file.buffer, {
+    sheetMappings,
+    useGemini,
+    defaultBranchId,
+  })
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  res.setHeader(
+    'Content-Disposition',
+    'attachment; filename="restaurant-data-pack-mapped.xlsx"',
+  )
+  res.setHeader('X-Data-Pack-Summary', JSON.stringify(result.summary || {}))
+  res.send(Buffer.from(result.buffer))
+})
+
 export const uploadCatalogImage = wrap(async (req, res) => {
   if (!req.file) {
     const err = new Error('Image file is required')

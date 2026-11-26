@@ -68,7 +68,9 @@ export async function transfer(req, res, next) {
 export async function downloadImportTemplate(req, res, next) {
   try {
     const { buildOrderTemplateWorkbook } = await import('../services/orderImport.service.js')
-    const buffer = await buildOrderTemplateWorkbook()
+    const branchId =
+      req.query?.branchId && req.query.branchId !== 'all' ? String(req.query.branchId) : null
+    const buffer = await buildOrderTemplateWorkbook({ branchId })
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -326,9 +326,9 @@ export async function importProductsExcel(
   return body.data
 }
 
-export async function downloadOrderImportTemplate(token) {
+export async function downloadOrderImportTemplate(token, { branchId } = {}) {
   return downloadCatalogBinary(
-    '/orders/import-template',
+    withBranchQuery('/orders/import-template', branchId),
     token,
     'order-import-template.xlsx',
   )
@@ -354,6 +354,118 @@ export async function importOrdersExcel(token, file, { branchId } = {}) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new ApiError(body.message || 'Import failed', response.status)
   return body.data
+}
+
+export async function downloadDataPackTemplate(token, { branchId, seedProducts = true } = {}) {
+  const path = withBranchQuery('/catalog/data-pack/template', branchId)
+  const join = path.includes('?') ? '&' : '?'
+  return downloadCatalogBinary(
+    `${path}${join}seedProducts=${seedProducts ? 'true' : 'false'}`,
+    token,
+    'restaurant-data-pack-template.xlsx',
+  )
+}
+
+export async function exportDataPackExcel(token, { branchId } = {}) {
+  return downloadCatalogBinary(
+    withBranchQuery('/catalog/data-pack/export', branchId),
+    token,
+    `restaurant-data-pack-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  )
+}
+
+export async function previewDataPackExcel(
+  token,
+  file,
+  { branchId, productNameMap = {} } = {},
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (branchId && branchId !== 'all') formData.append('branchId', branchId)
+  formData.append('productNameMap', JSON.stringify(productNameMap || {}))
+  const response = await fetch(`${API_BASE}/catalog/data-pack/preview`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Preview failed', response.status)
+  return body.data
+}
+
+export async function importDataPackExcel(
+  token,
+  file,
+  {
+    updateExisting = false,
+    branchId,
+    createMissingProducts = false,
+    productNameMap = {},
+  } = {},
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('updateExisting', updateExisting ? 'true' : 'false')
+  formData.append('createMissingProducts', createMissingProducts ? 'true' : 'false')
+  formData.append('productNameMap', JSON.stringify(productNameMap || {}))
+  if (branchId && branchId !== 'all') formData.append('branchId', branchId)
+  const response = await fetch(`${API_BASE}/catalog/data-pack/import`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Data pack import failed', response.status)
+  return body.data
+}
+
+export async function smartMapDataPackExcel(token, file, { useGemini = true } = {}) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('useGemini', useGemini ? 'true' : 'false')
+  const response = await fetch(`${API_BASE}/catalog/data-pack/smart-map`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Smart map failed', response.status)
+  return body.data
+}
+
+export async function applySmartMapDataPackExcel(
+  token,
+  file,
+  { useGemini = true, branchId, sheetMappings } = {},
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('useGemini', useGemini ? 'true' : 'false')
+  if (branchId && branchId !== 'all') formData.append('branchId', branchId)
+  if (sheetMappings) formData.append('sheetMappings', JSON.stringify(sheetMappings))
+  const response = await fetch(`${API_BASE}/catalog/data-pack/smart-map/apply`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(body.message || 'Smart map apply failed', response.status)
+  }
+  const blob = await response.blob()
+  const mappedFile = new File([blob], 'restaurant-data-pack-mapped.xlsx', {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  // Also trigger download for the user
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'restaurant-data-pack-mapped.xlsx'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return mappedFile
 }
 
 export async function updateProductRequest(token, id, payload) {
@@ -916,10 +1028,57 @@ export async function deleteExpenseCategoryRequest(token, id) {
 }
 
 export async function fetchExpenses(token, params = {}) {
-  const query = new URLSearchParams(params).toString()
+  const cleaned = Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v != null && v !== '' && v !== 'all'),
+  )
+  const query = new URLSearchParams(cleaned).toString()
   const path = query ? `/expenses?${query}` : '/expenses'
   const data = await apiRequest(path, { token })
   return data.expenses
+}
+
+export async function downloadExpenseImportTemplate(token) {
+  return downloadCatalogBinary(
+    '/expenses/import-template',
+    token,
+    'expense-import-template.xlsx',
+  )
+}
+
+export async function exportExpensesExcel(token, params = {}) {
+  const cleaned = Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v != null && v !== '' && v !== 'all'),
+  )
+  const query = new URLSearchParams(cleaned).toString()
+  const path = query ? `/expenses/export?${query}` : '/expenses/export'
+  return downloadCatalogBinary(
+    path,
+    token,
+    `expenses-export-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  )
+}
+
+export async function importExpensesExcel(token, file, { branchId } = {}) {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (branchId && branchId !== 'all') formData.append('branchId', branchId)
+  const response = await fetch(`${API_BASE}/expenses/import`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Expense import failed', response.status)
+  return body.data
+}
+
+export async function fetchProfitAndLoss(token, params = {}) {
+  const cleaned = Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v != null && v !== '' && v !== 'all'),
+  )
+  const query = new URLSearchParams(cleaned).toString()
+  const path = query ? `/reports/pnl?${query}` : '/reports/pnl'
+  return apiRequest(path, { token })
 }
 
 export async function createExpenseRequest(token, payload) {

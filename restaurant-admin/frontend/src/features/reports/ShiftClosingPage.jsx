@@ -230,7 +230,7 @@ function ClosingSummary({ closing, highlight }) {
   )
 }
 
-export default function ShiftClosingPage() {
+export default function ShiftClosingPage({ embedded = false } = {}) {
   const { token } = useAppSelector(selectAuth)
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const allMode = useAppSelector(selectIsAllBranches)
@@ -331,21 +331,38 @@ export default function ShiftClosingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Shift closing"
-        description="Day-end closing for each branch from shift open to shift close (Pakistan time), plus a combined total."
-        action={
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Day-end closing by shift hours (Pakistan time), including expenses and net.
+          </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={load} disabled={loading}>
+            <Button type="button" variant="outline" size="sm" onClick={load} disabled={loading}>
               <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
               Refresh
             </Button>
-            <Button type="button" variant="outline" onClick={handleExport} disabled={!report}>
+            <Button type="button" variant="outline" size="sm" onClick={handleExport} disabled={!report}>
               <Download className="mr-2 h-4 w-4" /> Export CSV
             </Button>
           </div>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="Shift closing"
+          description="Day-end closing for each branch from shift open to shift close (Pakistan time), plus a combined total."
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={load} disabled={loading}>
+                <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
+                Refresh
+              </Button>
+              <Button type="button" variant="outline" onClick={handleExport} disabled={!report}>
+                <Download className="mr-2 h-4 w-4" /> Export CSV
+              </Button>
+            </div>
+          }
+        />
+      )}
 
       <Card>
         <CardContent className="grid gap-4 pt-6 sm:grid-cols-3">
