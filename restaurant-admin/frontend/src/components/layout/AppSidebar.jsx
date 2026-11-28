@@ -49,6 +49,7 @@ const navItems = [
     icon: Wallet,
     children: [
       { title: 'All Expenses', href: '/expenses' },
+      { title: 'Analytics', href: '/expenses?tab=analytics' },
       { title: 'Expense Categories', href: '/expenses/categories' },
     ],
   },
@@ -123,12 +124,23 @@ function PendingBadge({ count }) {
 
 function NavItem({ item, pendingCount = 0 }) {
   const location = useLocation()
+  const fullPath = location.pathname + location.search
   const isOrders = item.title === 'Orders'
   const isActive = item.href
     ? item.href === '/orders'
       ? location.pathname === '/orders' || location.pathname.startsWith('/orders/')
       : location.pathname === item.href
-    : item.children?.some((c) => location.pathname === c.href)
+    : item.children?.some((c) => location.pathname === c.href.split('?')[0])
+
+  const isChildActive = (childHref) => {
+    if (childHref.includes('?')) {
+      return fullPath === childHref
+    }
+    return (
+      location.pathname === childHref &&
+      !item.children?.some((c) => c.href.includes('?') && fullPath === c.href)
+    )
+  }
 
   if (item.children) {
     return (
@@ -145,7 +157,7 @@ function NavItem({ item, pendingCount = 0 }) {
             <SidebarMenuSub>
               {item.children.map((child) => (
                 <SidebarMenuSubItem key={child.href}>
-                  <SidebarMenuSubButton asChild isActive={location.pathname === child.href}>
+                  <SidebarMenuSubButton asChild isActive={isChildActive(child.href)}>
                     <Link to={child.href}>{child.title}</Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>

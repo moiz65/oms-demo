@@ -88,12 +88,11 @@ export function matchCardOffer(
   if (offerId) {
     const found = list.find((o) => o.id === offerId)
     if (!found) return null
-    if (
-      requireBinMatch &&
-      bin &&
-      found.binPrefixes?.length &&
-      !offerMatchesBin(found, bin)
-    ) {
+    const hasBinRules = Array.isArray(found.binPrefixes) && found.binPrefixes.length > 0
+    if (bin && hasBinRules && !offerMatchesBin(found, bin)) {
+      return null
+    }
+    if (requireBinMatch && hasBinRules && (!bin || !offerMatchesBin(found, bin))) {
       return null
     }
     return found
