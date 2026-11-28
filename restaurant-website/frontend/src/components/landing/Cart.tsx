@@ -5,34 +5,23 @@ import {
   Plus,
   Minus,
   Trash2,
-  CreditCard,
   Truck,
-  Clock,
+  Calculator,
+  Flame,
+  ArrowRight,
+  ChevronLeft,
   ChevronRight,
-  MessageSquare,
+  ChevronDown,
+  ChevronUp,
   Tag,
+  MessageSquare,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { formatAmount } from "@/lib/formatters";
-
-type CartItem = {
-  id: string;
-  name: string;
-  desc: string;
-  price: number;
-  currency: string;
-  quantity: number;
-  src: string;
-  addons?: string[];
-  includedItems?: string[];
-  specialInstructions?: string;
-  offerBundle?: {
-    offerId: string;
-    offerTitle: string;
-    lines: Array<{ name: string; qty: number; role: string }>;
-  };
-};
+import { useCartStore, type CartItem } from "@/store/CartStore";
+import { useMenuStore } from "@/store/MenuStore";
+import { resolveMediaUrl } from "@/lib/api";
 
 type CartProps = {
   isOpen: boolean;
@@ -51,7 +40,6 @@ type DisplayRow =
       title: string;
       src: string;
       currency: string;
-      /** Sum of paid lines only (free items listed under includes) */
       lineTotal: number;
       quantity: number;
       includedItems: string[];
@@ -142,6 +130,73 @@ function buildDisplayRows(items: CartItem[]): DisplayRow[] {
   return rows;
 }
 
+function getOrdinal(n: number) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+function getEstimatedDeliveryInfo() {
+  const target = new Date(Date.now() + 45 * 60 * 1000);
+  const months = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+  const month = months[target.getMonth()];
+  const dayWithOrdinal = getOrdinal(target.getDate());
+  const year = target.getFullYear();
+
+  let hours = target.getHours();
+  const minutes = target.getMinutes().toString().padStart(2, "0");
+  const ampm = hours >= 12 ? "PM" : "AM";
+  hours = hours % 12;
+  hours = hours ? hours : 12;
+  const strHours = hours.toString().padStart(2, "0");
+
+  return {
+    datePart: `${month} ${dayWithOrdinal}, ${year}`,
+    timePart: `${strHours}:${minutes} ${ampm}`,
+  };
+}
+
+// Fallback items matching the demo image shakes & drinks
+const DEFAULT_POPULAR_ITEMS = [
+  {
+    id: "pop-pb-shake",
+    name: "Peanut Butter Shake",
+    price: 590,
+    src: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=300&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "pop-choco-oreo",
+    name: "Choco Oreo",
+    price: 550,
+    src: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?w=300&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "pop-cookies-cream",
+    name: "Cookies n Cream Shake",
+    price: 550,
+    src: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=300&auto=format&fit=crop&q=80",
+  },
+  {
+    id: "pop-chocolate-shake",
+    name: "Chocolate Shake",
+    price: 500,
+    src: "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=300&auto=format&fit=crop&q=80",
+  },
+];
+
 export function Cart({
   isOpen,
   onClose,
@@ -151,7 +206,13 @@ export function Cart({
   onCheckout,
 }: CartProps) {
   const navigate = useNavigate();
+  const addItem = useCartStore((s) => s.addItem);
+  const menuDrinks = useMenuStore((s) => s.drinks);
+  const menuProducts = useMenuStore((s) => s.products);
+
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [expandedAddons, setExpandedAddons] = useState<Record<string, boolean>>({});
+  const carouselRef = useRef<HTMLDivElement>(null);
 
   const displayRows = useMemo(() => buildDisplayRows(items), [items]);
 
@@ -164,15 +225,42 @@ export function Cart({
     }, 0);
   }, [displayRows]);
 
-  const currency =
-    items[0]?.currency ||
-    displayRows.find((r) => r.kind === "offer")?.currency ||
-    "Rs ";
+  // Delivery fee: standard Rs. 160 as shown in demo design (or 0 if empty)
+  const deliveryFee = items.length > 0 ? 160 : 0;
+  const grandTotal = subtotal + deliveryFee;
 
-  const itemCount = displayRows.reduce((n, row) => {
-    if (row.kind === "single") return n + row.item.quantity;
-    return n + row.quantity;
-  }, 0);
+  const deliveryEstimate = useMemo(() => getEstimatedDeliveryInfo(), [isOpen]);
+
+  // Build "Popular with your order" list from menu drinks / products or defaults
+  const popularItems = useMemo(() => {
+    if (menuDrinks && menuDrinks.length > 0) {
+      return menuDrinks.slice(0, 8).map((d) => ({
+        id: d.id,
+        name: d.name,
+        price: d.price,
+        src: resolveMediaUrl(d.image) || DEFAULT_POPULAR_ITEMS[0].src,
+      }));
+    }
+    if (menuProducts && menuProducts.length > 0) {
+      const drinksOrSides = menuProducts.filter(
+        (p) =>
+          p.categorySlug?.includes("drink") ||
+          p.categorySlug?.includes("beverage") ||
+          p.categorySlug?.includes("shake") ||
+          p.categorySlug?.includes("side") ||
+          p.categorySlug?.includes("dessert")
+      );
+      if (drinksOrSides.length > 0) {
+        return drinksOrSides.slice(0, 8).map((p) => ({
+          id: p.id,
+          name: p.name,
+          price: p.discountedPrice || p.price,
+          src: resolveMediaUrl(p.image) || DEFAULT_POPULAR_ITEMS[0].src,
+        }));
+      }
+    }
+    return DEFAULT_POPULAR_ITEMS;
+  }, [menuDrinks, menuProducts]);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "auto";
@@ -195,6 +283,48 @@ export function Cart({
     for (const id of memberIds) onRemoveItem(id);
   };
 
+  const toggleAddons = (id: string) => {
+    setExpandedAddons((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const scrollCarousel = (direction: "left" | "right") => {
+    if (carouselRef.current) {
+      const offset = direction === "left" ? -220 : 220;
+      carouselRef.current.scrollBy({ left: offset, behavior: "smooth" });
+    }
+  };
+
+  const handleAddPopular = (item: {
+    id: string;
+    name: string;
+    price: number;
+    src: string;
+  }) => {
+    addItem({
+      id: `popular-${item.id}-${Date.now()}`,
+      productId: item.id,
+      name: item.name,
+      desc: "",
+      price: item.price,
+      currency: "Rs. ",
+      quantity: 1,
+      src: item.src,
+    });
+  };
+
+  const handleAddMoreItems = () => {
+    onClose();
+    requestAnimationFrame(() => {
+      const el =
+        document.getElementById("menu-products") ||
+        document.getElementById("menu") ||
+        document.getElementById("deals");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -202,222 +332,462 @@ export function Cart({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="absolute right-0 top-0 h-full w-full max-w-md bg-card border-l border-border shadow-2xl flex flex-col"
+            transition={{ type: "spring", damping: 26, stiffness: 320 }}
+            className="absolute right-0 top-0 h-full w-full max-w-md bg-[#f6f6f7] text-zinc-900 border-l border-zinc-200 shadow-2xl flex flex-col font-sans"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 z-10 p-5 border-b border-border bg-card/95 backdrop-blur">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <ShoppingBag className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-bold">Your Cart</h2>
-                  {itemCount > 0 && (
-                    <span className="text-xs text-muted-foreground">({itemCount})</span>
-                  )}
-                </div>
-                <button
-                  onClick={onClose}
-                  className="h-9 w-9 rounded-full bg-surface hover:bg-primary/10 transition-colors flex items-center justify-center cursor-pointer"
-                  aria-label="Close cart"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+            {/* Header: Pure Black with Bag Icon and Close */}
+            <div className="sticky top-0 z-20 px-5 py-4 bg-black text-white flex items-center justify-between border-b border-zinc-800 shadow-sm">
+              <div className="flex items-center gap-2.5">
+                <ShoppingBag className="w-5 h-5 text-white stroke-[2]" />
+                <h2 className="text-base font-bold tracking-tight text-white">
+                  Your Cart
+                </h2>
               </div>
+              <button
+                onClick={onClose}
+                className="w-8 h-8 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+                aria-label="Close cart"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <div className="h-20 w-20 rounded-full bg-surface flex items-center justify-center mb-4">
-                    <ShoppingBag className="h-10 w-10 text-muted-foreground/30" />
+                  <div className="h-20 w-20 rounded-full bg-white border border-zinc-200 flex items-center justify-center mb-4 shadow-xs">
+                    <ShoppingBag className="h-10 w-10 text-zinc-400" />
                   </div>
-                  <h3 className="text-base font-semibold mb-1">Cart is empty</h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Add something delicious to get started.
+                  <h3 className="text-base font-bold text-zinc-900 mb-1">
+                    Your cart is empty
+                  </h3>
+                  <p className="text-sm text-zinc-500 mb-5 max-w-xs">
+                    Add something delicious from the menu to get started.
                   </p>
                   <button
-                    onClick={() => {
-                      onClose();
-                      requestAnimationFrame(() => {
-                        const el = document.getElementById("menu-products");
-                        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-                      });
-                    }}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium cursor-pointer"
+                    onClick={handleAddMoreItems}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-black hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer shadow-sm transition-all"
                   >
                     Browse menu
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
               ) : (
-                displayRows.map((row) => {
-                  if (row.kind === "offer") {
-                    return (
-                      <div
-                        key={row.key}
-                        className="flex gap-3 p-3 rounded-2xl bg-surface/50 border border-border"
-                      >
-                        <div className="h-16 w-16 rounded-xl overflow-hidden bg-surface shrink-0 relative">
-                          {row.src ? (
-                            <img src={row.src} alt="" className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="h-full w-full grid place-items-center">
-                              <Tag className="h-6 w-6 text-primary" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                                Offer
-                              </p>
-                              <h4 className="font-semibold text-sm truncate">{row.title}</h4>
-                              {row.includedItems.length ? (
-                                <p className="text-xs text-muted-foreground mt-0.5">
-                                  Includes: {row.includedItems.join(", ")}
-                                </p>
-                              ) : null}
-                            </div>
-                            <button
-                              onClick={() => removeOfferGroup(row.memberIds)}
-                              className="h-8 w-8 rounded-full hover:bg-primary/10 text-muted-foreground hover:text-primary flex items-center justify-center shrink-0 cursor-pointer"
-                              aria-label={`Remove ${row.title}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex items-center justify-between mt-2">
-                            <span className="text-sm font-bold">
-                              {row.currency}
-                              {formatAmount(row.lineTotal)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  const item = row.item;
-                  const isOffer = Boolean(item.offerBundle);
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex gap-3 p-3 rounded-2xl bg-surface/50 border border-border"
-                    >
-                      <div className="h-16 w-16 rounded-xl overflow-hidden bg-surface shrink-0">
-                        {item.src ? (
-                          <img src={item.src} alt="" className="h-full w-full object-cover" />
-                        ) : isOffer ? (
-                          <div className="h-full w-full grid place-items-center">
-                            <Tag className="h-6 w-6 text-primary" />
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            {isOffer ? (
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                                Offer
-                              </p>
-                            ) : null}
-                            <h4 className="font-semibold text-sm truncate">{item.name}</h4>
-                            {item.includedItems?.length ? (
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                Includes: {item.includedItems.join(", ")}
-                              </p>
-                            ) : null}
-                            {item.addons?.length ? (
-                              <p className="text-xs text-muted-foreground">
-                                Extras: {item.addons.join(", ")}
-                              </p>
-                            ) : null}
-                            {item.specialInstructions && !isOffer ? (
-                              <p className="text-xs text-muted-foreground mt-0.5 flex items-start gap-1">
-                                <MessageSquare className="h-3 w-3 mt-0.5 shrink-0" />
-                                <span>{item.specialInstructions}</span>
-                              </p>
-                            ) : null}
-                          </div>
-                          <button
-                            onClick={() => onRemoveItem(item.id)}
-                            className="h-8 w-8 rounded-full hover:bg-primary/10 text-muted-foreground hover:text-primary flex items-center justify-center shrink-0 cursor-pointer"
-                            aria-label={`Remove ${item.name}`}
+                <>
+                  {/* Cart Items List */}
+                  <div className="space-y-3">
+                    {displayRows.map((row) => {
+                      if (row.kind === "offer") {
+                        const isExpanded = Boolean(expandedAddons[row.key]);
+                        return (
+                          <div
+                            key={row.key}
+                            className="bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-zinc-200/80"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        <div className="flex items-center justify-between mt-2">
-                          <span className="text-sm font-bold">
-                            {item.currency}
-                            {formatAmount(item.price * item.quantity)}
-                          </span>
-                          {!isOffer ? (
-                            <div className="flex items-center gap-1 bg-card rounded-full border border-border p-0.5">
-                              <button
-                                onClick={() =>
-                                  onUpdateQuantity(item.id, Math.max(1, item.quantity - 1))
-                                }
-                                className="h-7 w-7 rounded-full hover:bg-primary/10 flex items-center justify-center cursor-pointer"
-                              >
-                                <Minus className="h-3 w-3" />
-                              </button>
-                              <span className="w-7 text-center text-sm font-medium">
-                                {item.quantity}
-                              </span>
-                              <button
-                                onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
-                                className="h-7 w-7 rounded-full hover:bg-primary/10 flex items-center justify-center cursor-pointer"
-                              >
-                                <Plus className="h-3 w-3" />
-                              </button>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="w-16 h-16 rounded-xl bg-zinc-50 border border-zinc-100 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                                {row.src ? (
+                                  <img
+                                    src={row.src}
+                                    alt={row.title}
+                                    className="w-full h-full object-contain"
+                                  />
+                                ) : (
+                                  <Tag className="w-6 h-6 text-zinc-600" />
+                                )}
+                              </div>
+
+                              <div className="flex-1 min-w-0">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-red-600">
+                                  Deal / Offer
+                                </span>
+                                <h4 className="font-bold text-[15px] text-zinc-900 leading-snug line-clamp-2">
+                                  {row.title}
+                                </h4>
+                                <p className="font-bold text-sm text-zinc-900 mt-1">
+                                  Rs. {formatAmount(row.lineTotal)}
+                                </p>
+                              </div>
+
+                              <div className="shrink-0">
+                                <button
+                                  onClick={() => removeOfferGroup(row.memberIds)}
+                                  className="flex items-center justify-center bg-zinc-100 hover:bg-red-50 text-red-500 rounded-full w-8 h-8 transition-colors cursor-pointer border border-zinc-200"
+                                  aria-label={`Remove ${row.title}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
                             </div>
-                          ) : null}
+
+                            {/* View Addons / Bundle lines toggle */}
+                            <button
+                              type="button"
+                              onClick={() => toggleAddons(row.key)}
+                              className="w-full text-xs font-semibold text-zinc-700 hover:text-zinc-900 flex items-center justify-center gap-1 cursor-pointer mt-3 pt-2.5 border-t border-zinc-100 transition-colors"
+                            >
+                              <span>
+                                {isExpanded ? "Hide Details" : "View Add-ons"}
+                              </span>
+                              {isExpanded ? (
+                                <ChevronUp className="w-3.5 h-3.5 text-zinc-600" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5 text-zinc-600" />
+                              )}
+                            </button>
+
+                            <AnimatePresence>
+                              {isExpanded && (
+                                <motion.div
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: "auto", opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  className="overflow-hidden pt-2 space-y-1 text-xs text-zinc-600 border-t border-zinc-100/60 mt-1"
+                                >
+                                  {row.includedItems.length > 0 ? (
+                                    <div className="space-y-0.5">
+                                      <p className="font-semibold text-zinc-700">
+                                        Includes:
+                                      </p>
+                                      {row.includedItems.map((inc, i) => (
+                                        <p
+                                          key={i}
+                                          className="text-zinc-500 pl-2 text-[11px]"
+                                        >
+                                          • {inc}
+                                        </p>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <p className="text-zinc-400 italic text-[11px]">
+                                      No extra options
+                                    </p>
+                                  )}
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        );
+                      }
+
+                      const item = row.item;
+                      const isOffer = Boolean(item.offerBundle);
+                      const isExpanded = Boolean(expandedAddons[item.id]);
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-zinc-200/80"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="w-16 h-16 rounded-xl bg-zinc-50 border border-zinc-100 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                              {item.src ? (
+                                <img
+                                  src={item.src}
+                                  alt={item.name}
+                                  className="w-full h-full object-contain"
+                                />
+                              ) : (
+                                <ShoppingBag className="w-6 h-6 text-zinc-400" />
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0 pr-1">
+                              {isOffer && (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-red-600">
+                                  Offer
+                                </span>
+                              )}
+                              <h4 className="font-bold text-[15px] text-zinc-900 leading-snug line-clamp-2">
+                                {item.name}
+                              </h4>
+                              <p className="font-bold text-sm text-zinc-900 mt-1">
+                                Rs. {formatAmount(item.price * item.quantity)}
+                              </p>
+                            </div>
+
+                            {/* Quantity Controls Pill */}
+                            <div className="shrink-0">
+                              <div className="flex items-center bg-zinc-100/90 border border-zinc-200/90 rounded-full px-2 py-1 gap-2.5 shadow-xs">
+                                {item.quantity === 1 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveItem(item.id)}
+                                    className="text-red-500 hover:text-red-600 transition-colors p-0.5 cursor-pointer flex items-center justify-center"
+                                    aria-label="Remove item"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateQuantity(
+                                        item.id,
+                                        Math.max(1, item.quantity - 1)
+                                      )
+                                    }
+                                    className="text-zinc-700 hover:text-zinc-900 transition-colors p-0.5 cursor-pointer flex items-center justify-center"
+                                    aria-label="Decrease quantity"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+
+                                <span className="font-bold text-sm text-zinc-900 min-w-[14px] text-center select-none">
+                                  {item.quantity}
+                                </span>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateQuantity(item.id, item.quantity + 1)
+                                  }
+                                  className="text-zinc-900 hover:text-black transition-colors p-0.5 cursor-pointer flex items-center justify-center"
+                                  aria-label="Increase quantity"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* View Add-ons toggle button */}
+                          <button
+                            type="button"
+                            onClick={() => toggleAddons(item.id)}
+                            className="w-full text-xs font-semibold text-zinc-700 hover:text-zinc-900 flex items-center justify-center gap-1 cursor-pointer mt-3 pt-2.5 border-t border-zinc-100 transition-colors"
+                          >
+                            <span>
+                              {isExpanded ? "Hide Add-ons" : "View Add-ons"}
+                            </span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5 text-zinc-600" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5 text-zinc-600" />
+                            )}
+                          </button>
+
+                          <AnimatePresence>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: "auto", opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                className="overflow-hidden pt-2 space-y-1.5 text-xs text-zinc-600 border-t border-zinc-100/60 mt-1"
+                              >
+                                {item.includedItems &&
+                                item.includedItems.length > 0 ? (
+                                  <div className="space-y-0.5">
+                                    <p className="font-semibold text-zinc-700">
+                                      Includes:
+                                    </p>
+                                    {item.includedItems.map((inc, i) => (
+                                      <p
+                                        key={i}
+                                        className="text-zinc-500 pl-2 text-[11px]"
+                                      >
+                                        • {inc}
+                                      </p>
+                                    ))}
+                                  </div>
+                                ) : null}
+
+                                {item.addons && item.addons.length > 0 ? (
+                                  <div className="space-y-0.5">
+                                    <p className="font-semibold text-zinc-700">
+                                      Selected Add-ons:
+                                    </p>
+                                    {item.addons.map((addon, i) => (
+                                      <p
+                                        key={i}
+                                        className="text-zinc-500 pl-2 text-[11px]"
+                                      >
+                                        + {addon}
+                                      </p>
+                                    ))}
+                                  </div>
+                                ) : null}
+
+                                {item.specialInstructions ? (
+                                  <div className="flex items-start gap-1 text-[11px] text-zinc-500 pt-0.5">
+                                    <MessageSquare className="w-3.5 h-3.5 mt-0.5 shrink-0 text-zinc-400" />
+                                    <span>
+                                      Note: {item.specialInstructions}
+                                    </span>
+                                  </div>
+                                ) : null}
+
+                                {!item.addons?.length &&
+                                !item.includedItems?.length &&
+                                !item.specialInstructions ? (
+                                  <p className="text-zinc-400 italic text-[11px] text-center py-0.5">
+                                    Standard preparation (No custom add-ons)
+                                  </p>
+                                ) : null}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* + Add more items Button */}
+                  <button
+                    type="button"
+                    onClick={handleAddMoreItems}
+                    className="w-full border-2 border-dashed border-zinc-300 hover:border-zinc-400 bg-white/70 hover:bg-white rounded-2xl py-3 px-4 flex items-center justify-center gap-1.5 font-bold text-sm text-zinc-800 cursor-pointer transition-all shadow-xs"
+                  >
+                    <span>+ Add more items</span>
+                  </button>
+
+                  {/* Popular with your order Section */}
+                  <div className="space-y-2.5 pt-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-1 h-4 bg-zinc-950 rounded-full" />
+                        <Flame className="w-4 h-4 text-zinc-900" />
+                        <h3 className="font-bold text-sm text-zinc-900">
+                          Popular with your order
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => scrollCarousel("left")}
+                          className="w-7 h-7 rounded-full bg-zinc-200/90 hover:bg-zinc-300 active:scale-95 text-zinc-700 flex items-center justify-center cursor-pointer transition-all"
+                          aria-label="Previous items"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => scrollCarousel("right")}
+                          className="w-7 h-7 rounded-full bg-zinc-950 hover:bg-black active:scale-95 text-white flex items-center justify-center cursor-pointer transition-all"
+                          aria-label="Next items"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-                  );
-                })
+
+                    <div
+                      ref={carouselRef}
+                      className="flex gap-3 overflow-x-auto pb-2 pt-1 scroll-smooth"
+                      style={{
+                        scrollbarWidth: "none",
+                        msOverflowStyle: "none",
+                      }}
+                    >
+                      {popularItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="w-[110px] shrink-0 flex flex-col group select-none"
+                        >
+                          <div className="relative w-[110px] h-[95px] bg-white rounded-2xl p-2 border border-zinc-200/80 shadow-xs flex items-center justify-center overflow-hidden">
+                            <img
+                              src={item.src}
+                              alt={item.name}
+                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
+                              loading="lazy"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleAddPopular(item)}
+                              className="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full bg-zinc-950 hover:bg-black text-white flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all cursor-pointer"
+                              aria-label={`Add ${item.name}`}
+                            >
+                              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </button>
+                          </div>
+                          <span className="font-bold text-xs text-zinc-900 mt-1.5">
+                            Rs. {formatAmount(item.price)}
+                          </span>
+                          <span
+                            className="text-[11px] text-zinc-500 font-medium truncate w-full"
+                            title={item.name}
+                          >
+                            {item.name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Summary / Bill Card */}
+                  <div className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-xs space-y-3 mt-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2.5 font-bold text-zinc-800">
+                        <Calculator className="w-4 h-4 text-zinc-700" />
+                        <span>Total</span>
+                      </div>
+                      <span className="font-bold text-zinc-900">
+                        Rs. {formatAmount(subtotal)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2.5 font-bold text-zinc-800">
+                        <Truck className="w-4 h-4 text-zinc-700" />
+                        <span>Delivery Fee</span>
+                      </div>
+                      <span className="font-bold text-zinc-900">
+                        Rs. {formatAmount(deliveryFee)}
+                      </span>
+                    </div>
+
+                    <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
+                      <span className="font-extrabold text-base text-zinc-900">
+                        Grand Total
+                      </span>
+                      <span className="font-extrabold text-base text-zinc-900">
+                        Rs. {formatAmount(grandTotal)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Checkout Button */}
+                  <div className="pt-1 space-y-3">
+                    <button
+                      onClick={handleCheckout}
+                      disabled={isCheckingOut}
+                      className="w-full h-12 bg-zinc-950 hover:bg-black active:scale-[0.99] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-70"
+                    >
+                      <span>
+                        {isCheckingOut ? "Processing…" : "Checkout"}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    {/* Delivery Estimate Box */}
+                    <div className="pt-1 text-center sm:text-left">
+                      <p className="text-xs text-zinc-500 font-normal leading-relaxed">
+                        Your order will be delivered approximately in 45 minutes on
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-xs text-zinc-900">
+                          {deliveryEstimate.datePart}
+                        </span>
+                        <span className="text-xs text-zinc-500">at</span>
+                        <span className="inline-block bg-zinc-200/90 text-zinc-900 font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
+                          {deliveryEstimate.timePart}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
-
-            {items.length > 0 && (
-              <div className="sticky bottom-0 p-5 border-t border-border bg-card/95 backdrop-blur space-y-3">
-                <div className="flex justify-between text-sm font-bold">
-                  <span>Subtotal</span>
-                  <span className="text-primary">
-                    {currency}
-                    {formatAmount(subtotal)}
-                  </span>
-                </div>
-
-                <button
-                  onClick={handleCheckout}
-                  disabled={isCheckingOut}
-                  className="w-full inline-flex items-center justify-center gap-2 h-12 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow disabled:opacity-70 cursor-pointer"
-                >
-                  <CreditCard className="h-4 w-4" />
-                  {isCheckingOut ? "Opening checkout…" : "Checkout"}
-                </button>
-
-                <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1">
-                    <Truck className="h-3 w-3" /> Delivery & totals at checkout
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3 w-3" /> 30–40 min
-                  </span>
-                </div>
-              </div>
-            )}
           </motion.div>
         </motion.div>
       )}

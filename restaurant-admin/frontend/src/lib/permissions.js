@@ -59,6 +59,8 @@ export const NAV_PERMISSIONS = {
 
 export const NAV_CHILD_PERMISSIONS = {
   'All Expenses': 'expenses.view',
+  'Analytics': 'expenses.view',
+  'Expense Analytics': 'expenses.view',
   'Expense Categories': 'expenses.view',
   'All Products': 'products.view',
   Categories: 'products.view',

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Banknote, CheckCircle2, CreditCard, Landmark, Percent } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -100,55 +101,82 @@ export function PosCheckoutDialog({
     setBinDrivesOffer(true)
   }, [open, initialMethod, total])
 
+  const cleanBin = useMemo(() => binPrefix.replace(/\D/g, '').slice(0, 8), [binPrefix])
+  const hasBinInput = cleanBin.length > 0
+
   const binMatches = useMemo(() => {
-    if (method !== 'Card' || binPrefix.replace(/\D/g, '').length < 4) return []
+    if (method !== 'Card' || cleanBin.length < 4) return []
     return findOffersByBin(availableOffers, {
-      bin: binPrefix,
+      bin: cleanBin,
       branchId,
       amount: total,
     })
-  }, [method, binPrefix, availableOffers, branchId, total])
+  }, [method, cleanBin, availableOffers, branchId, total])
 
   const binMatchedOffer = binMatches[0] || null
 
   // Safe case: BIN hit → select that offer in the dropdown (don't leave "No offer").
   useEffect(() => {
     if (method !== 'Card') return
-    const digits = binPrefix.replace(/\D/g, '')
-    if (digits.length < 4) return
+    if (cleanBin.length < 4) return
     if (!binMatchedOffer) return
     if (!binDrivesOffer && offerId !== 'none' && offerId !== binMatchedOffer.id) return
     if (offerId !== binMatchedOffer.id) {
       setOfferId(binMatchedOffer.id)
     }
-  }, [method, binPrefix, binMatchedOffer, binDrivesOffer, offerId])
+  }, [method, cleanBin, binMatchedOffer, binDrivesOffer, offerId])
 
   const selectedOffer = useMemo(() => {
     if (method !== 'Card' || !offerId || offerId === 'none') return null
-    return matchCardOffer(availableOffers, {
-      offerId,
-      branchId,
-      amount: total,
-      requireBinMatch: false,
-    })
-  }, [method, offerId, availableOffers, branchId, total])
+    return availableOffers.find((o) => o.id === offerId) || null
+  }, [method, offerId, availableOffers])
 
-  const binConflictsWithSelection = Boolean(
+  const offerRequiresBin = Boolean(
     selectedOffer &&
-      binPrefix.replace(/\D/g, '').length >= 4 &&
       Array.isArray(selectedOffer.binPrefixes) &&
-      selectedOffer.binPrefixes.length > 0 &&
-      !offerMatchesBin(selectedOffer, binPrefix),
+      selectedOffer.binPrefixes.length > 0,
   )
 
-  const matchedOffer =
-    binConflictsWithSelection && binMatchedOffer ? binMatchedOffer : selectedOffer || binMatchedOffer
+  const selectedMatchesBin = Boolean(
+    selectedOffer &&
+      hasBinInput &&
+      cleanBin.length >= 4 &&
+      offerMatchesBin(selectedOffer, cleanBin),
+  )
+
+  // Conflict if:
+  // 1. Offer has BIN rules, and user typed an invalid/incomplete/non-matching BIN.
+  // 2. Offer has no BIN rules, but user typed a 4+ digit BIN that matches a DIFFERENT offer.
+  const binConflictsWithSelection = Boolean(
+    selectedOffer &&
+      hasBinInput &&
+      (offerRequiresBin
+        ? !selectedMatchesBin
+        : cleanBin.length >= 4 && binMatchedOffer && binMatchedOffer.id !== selectedOffer.id),
+  )
+
+  // An offer is ONLY active if it is either matched by BIN or satisfies all rules (including required BIN).
+  const matchedOffer = useMemo(() => {
+    if (method !== 'Card') return null
+    if (selectedOffer) {
+      if (offerRequiresBin) {
+        return selectedMatchesBin ? selectedOffer : null
+      }
+      if (hasBinInput && cleanBin.length >= 4 && binMatchedOffer && binMatchedOffer.id !== selectedOffer.id) {
+        return null
+      }
+      return selectedOffer
+    }
+    if (cleanBin.length >= 4 && binMatchedOffer) {
+      return binMatchedOffer
+    }
+    return null
+  }, [method, selectedOffer, offerRequiresBin, selectedMatchesBin, hasBinInput, cleanBin, binMatchedOffer])
 
   const cardDiscount = useMemo(() => {
     if (!matchedOffer) return 0
-    if (binConflictsWithSelection && !binMatchedOffer) return 0
     return computeCardOfferDiscount(matchedOffer, total)
-  }, [matchedOffer, total, binConflictsWithSelection, binMatchedOffer])
+  }, [matchedOffer, total])
 
   const minOrderBlocked =
     Boolean(matchedOffer) &&
@@ -197,6 +225,14 @@ export function PosCheckoutDialog({
 
   const handleConfirm = () => {
     if (!canConfirm || confirming) return
+    if (binConflictsWithSelection) {
+      toast.error('BIN prefix does not match the selected offer. Clear or fix the BIN before continuing.')
+      return
+    }
+    if (selectedOffer && offerRequiresBin && cleanBin.length > 0 && cleanBin.length < 4) {
+      toast.error('Enter at least 4 digits for BIN verification.')
+      return
+    }
     onConfirm?.({
       method: method === 'Cash' ? 'Cash' : cardType,
       tendered: method === 'Cash' ? tenderedAmt : Number(amountDue || 0),
@@ -204,7 +240,7 @@ export function PosCheckoutDialog({
       cardOffer: matchedOffer || null,
       cardDiscount,
       amountDue,
-      binPrefix: binPrefix.replace(/\D/g, '').slice(0, 8) || null,
+      binPrefix: cleanBin || null,
       bankRrn: bankRrn.trim() || null,
     })
   }
@@ -403,14 +439,35 @@ export function PosCheckoutDialog({
                   </div>
                 ) : minOrderBlocked ? (
                   <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-                    Offer selected, but min order is {formatCurrency(matchedOffer.minOrder)}. Add
+                    Offer selected, but min order is {formatCurrency(matchedOffer?.minOrder || selectedOffer?.minOrder)}. Add
                     more items to unlock it.
                   </div>
-                ) : binConflictsWithSelection && !binMatchedOffer ? (
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-                    BIN does not match the selected offer. Clear BIN, or pick the correct offer.
+                ) : selectedOffer && offerRequiresBin && !hasBinInput ? (
+                  <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 px-3 py-2.5 text-xs text-blue-700 dark:text-blue-400">
+                    Enter card BIN prefix (first 4–8 digits, e.g.{' '}
+                    <span className="font-mono font-semibold">
+                      {selectedOffer.binPrefixes.slice(0, 3).join(', ')}
+                    </span>
+                    ) to verify card and activate this offer.
                   </div>
-                ) : binPrefix.replace(/\D/g, '').length >= 4 && !binMatchedOffer ? (
+                ) : selectedOffer && offerRequiresBin && hasBinInput && cleanBin.length < 4 ? (
+                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+                    BIN prefix is incomplete. Enter at least 4 digits matching this offer (e.g.{' '}
+                    <span className="font-mono font-semibold">
+                      {selectedOffer.binPrefixes.slice(0, 3).join(', ')}
+                    </span>
+                    ). Offer is not active.
+                  </div>
+                ) : binConflictsWithSelection ? (
+                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+                    BIN prefix (<span className="font-mono font-semibold">{cleanBin}</span>) does not match the
+                    selected offer (<span className="font-semibold">{selectedOffer?.name}</span>). Offer is not active.
+                  </div>
+                ) : hasBinInput && cleanBin.length < 4 && !selectedOffer ? (
+                  <div className="rounded-lg border border-muted bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+                    Enter at least 4 digits to match a bank card offer.
+                  </div>
+                ) : hasBinInput && cleanBin.length >= 4 && !binMatchedOffer && !selectedOffer ? (
                   <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
                     No active offer matches this BIN for this branch.
                   </div>

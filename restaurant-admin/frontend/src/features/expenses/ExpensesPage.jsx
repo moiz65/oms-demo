@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   Banknote,
+  BarChart3,
   CalendarRange,
   FileSpreadsheet,
   Filter,
@@ -36,6 +38,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Select,
   SelectContent,
@@ -82,18 +85,26 @@ const emptyForm = {
   branchScope: 'all',
 }
 
-function defaultFrom() {
-  const d = new Date()
-  d.setDate(d.getDate() - 29)
-  return d.toISOString().slice(0, 10)
-}
-
 export default function ExpensesPage() {
   const { token } = useAppSelector(selectAuth)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const defaultBranchScope = useDefaultBranchScope()
   const { canManage } = usePermission()
   const canEdit = canManage('expenses')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = searchParams.get('tab') === 'analytics' ? 'analytics' : 'list'
+
+  const handleTabChange = (value) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (value === 'analytics') {
+        next.set('tab', 'analytics')
+      } else {
+        next.delete('tab')
+      }
+      return next
+    })
+  }
 
   const [expenses, setExpenses] = useState([])
   const [categories, setCategories] = useState([])
@@ -106,8 +117,8 @@ export default function ExpensesPage() {
   const [saving, setSaving] = useState(false)
   const [filterCategory, setFilterCategory] = useState('all')
   const [filterPayment, setFilterPayment] = useState('all')
-  const [dateFrom, setDateFrom] = useState(defaultFrom)
-  const [dateTo, setDateTo] = useState(() => new Date().toISOString().slice(0, 10))
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
 
   const branchParams = useMemo(
     () => apiBranchParams(selectedBranchId),
@@ -369,8 +380,8 @@ export default function ExpensesPage() {
               size="sm"
               className="h-9"
               onClick={() => {
-                setDateFrom(defaultFrom())
-                setDateTo(new Date().toISOString().slice(0, 10))
+                setDateFrom('')
+                setDateTo('')
                 setFilterCategory('all')
                 setFilterPayment('all')
               }}
@@ -386,95 +397,148 @@ export default function ExpensesPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Total spent" value={formatCurrency(kpis.total)} icon={Wallet} description={loading ? 'Loading…' : `${kpis.count} expense(s)`} />
-        <StatCard title="Average expense" value={formatCurrency(kpis.avg)} icon={Receipt} description="Per record in filter" />
-        <StatCard title="Top category" value={kpis.topCategoryName} icon={PieIcon} description={formatCurrency(kpis.topCategoryAmount)} />
-        <StatCard title="Date range" value={`${dateFrom.slice(5)} → ${dateTo.slice(5)}`} icon={CalendarRange} description="Applied to list & charts" />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Spend over time</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            {kpis.trendChart.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={kpis.trendChart}>
-                  <defs>
-                    <linearGradient id="expFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tickFormatter={(v) => formatCurrencyCompact(v)} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v) => formatCurrency(v)} />
-                  <Area type="monotone" dataKey="amount" stroke="var(--chart-1)" fill="url(#expFill)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-sm text-muted-foreground py-16 text-center">No spend in this range</p>
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
+        <TabsList className="grid w-full sm:w-80 grid-cols-2">
+          <TabsTrigger value="list" className="gap-2">
+            <Receipt className="h-4 w-4" />
+            All Expenses
+            {expenses.length > 0 && (
+              <span className="text-xs text-muted-foreground">({expenses.length})</span>
             )}
-          </CardContent>
-        </Card>
+          </TabsTrigger>
+          <TabsTrigger value="analytics" className="gap-2">
+            <BarChart3 className="h-4 w-4" />
+            Analytics & Charts
+          </TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">By category</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            {kpis.categoryChart.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={kpis.categoryChart} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75}>
-                    {kpis.categoryChart.map((_, i) => (
-                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v) => formatCurrency(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-sm text-muted-foreground py-16 text-center">No categories</p>
-            )}
-          </CardContent>
-        </Card>
+        <TabsContent value="list" className="space-y-6 mt-0">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard title="Total spent" value={formatCurrency(kpis.total)} icon={Wallet} description={loading ? 'Loading…' : `${kpis.count} expense(s)`} />
+            <StatCard title="Average expense" value={formatCurrency(kpis.avg)} icon={Receipt} description="Per record in filter" />
+            <StatCard title="Top category" value={kpis.topCategoryName} icon={PieIcon} description={formatCurrency(kpis.topCategoryAmount)} />
+            <StatCard
+              title="Date range"
+              value={
+                dateFrom && dateTo
+                  ? `${dateFrom.slice(5)} → ${dateTo.slice(5)}`
+                  : dateFrom
+                    ? `From ${dateFrom.slice(5)}`
+                    : dateTo
+                      ? `To ${dateTo.slice(5)}`
+                      : 'All time'
+              }
+              icon={CalendarRange}
+              description={dateFrom || dateTo ? 'Applied to list & charts' : 'All records'}
+            />
+          </div>
 
-        <Card className="lg:col-span-3">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Banknote className="h-4 w-4" /> By payment method
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="h-52">
-            {kpis.methodChart.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={kpis.methodChart}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tickFormatter={(v) => formatCurrencyCompact(v)} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v) => formatCurrency(v)} />
-                  <Bar dataKey="value" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-sm text-muted-foreground py-12 text-center">No payment data</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+          <DataTable
+            data={expenses}
+            columns={columns}
+            searchKey="title"
+            searchPlaceholder="Search expenses..."
+            emptyMessage={loading ? 'Loading…' : 'No expenses for these filters'}
+            onBulkDelete={canEdit ? handleBulkDelete : undefined}
+          />
+        </TabsContent>
 
-      <DataTable
-        data={expenses}
-        columns={columns}
-        searchKey="title"
-        searchPlaceholder="Search expenses..."
-        emptyMessage={loading ? 'Loading…' : 'No expenses for these filters'}
-        onBulkDelete={canEdit ? handleBulkDelete : undefined}
-      />
+        <TabsContent value="analytics" className="space-y-6 mt-0">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard title="Total spent" value={formatCurrency(kpis.total)} icon={Wallet} description={loading ? 'Loading…' : `${kpis.count} expense(s)`} />
+            <StatCard title="Average expense" value={formatCurrency(kpis.avg)} icon={Receipt} description="Per record in filter" />
+            <StatCard title="Top category" value={kpis.topCategoryName} icon={PieIcon} description={formatCurrency(kpis.topCategoryAmount)} />
+            <StatCard
+              title="Date range"
+              value={
+                dateFrom && dateTo
+                  ? `${dateFrom.slice(5)} → ${dateTo.slice(5)}`
+                  : dateFrom
+                    ? `From ${dateFrom.slice(5)}`
+                    : dateTo
+                      ? `To ${dateTo.slice(5)}`
+                      : 'All time'
+              }
+              icon={CalendarRange}
+              description={dateFrom || dateTo ? 'Applied to list & charts' : 'All records'}
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Spend over time</CardTitle>
+              </CardHeader>
+              <CardContent className="h-64">
+                {kpis.trendChart.length ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={kpis.trendChart}>
+                      <defs>
+                        <linearGradient id="expFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                      <YAxis tickFormatter={(v) => formatCurrencyCompact(v)} tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => formatCurrency(v)} />
+                      <Area type="monotone" dataKey="amount" stroke="var(--chart-1)" fill="url(#expFill)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-sm text-muted-foreground py-16 text-center">No spend in this range</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">By category</CardTitle>
+              </CardHeader>
+              <CardContent className="h-64">
+                {kpis.categoryChart.length ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={kpis.categoryChart} dataKey="value" nameKey="name" innerRadius={45} outerRadius={75}>
+                        {kpis.categoryChart.map((_, i) => (
+                          <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v) => formatCurrency(v)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-sm text-muted-foreground py-16 text-center">No categories</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-3">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                  <Banknote className="h-4 w-4" /> By payment method
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="h-52">
+                {kpis.methodChart.length ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={kpis.methodChart}>
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tickFormatter={(v) => formatCurrencyCompact(v)} tick={{ fontSize: 11 }} />
+                      <Tooltip formatter={(v) => formatCurrency(v)} />
+                      <Bar dataKey="value" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-sm text-muted-foreground py-12 text-center">No payment data</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       <FormDialog
         open={open}
