@@ -124,3 +124,39 @@
     color: var(--heading, var(--foreground));
   }
 }
+
+@media print {
+  @page {
+    margin: 4mm;
+    size: auto;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #pos-receipt,
+  #pos-receipt * {
+    visibility: visible !important;
+  }
+
+  #pos-receipt {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #171717 !important;
+  }
+
+  #pos-receipt * {
+    color: inherit;
+  }
+
+  #pos-receipt .text-white {
+    color: #fff !important;
+  }
+}

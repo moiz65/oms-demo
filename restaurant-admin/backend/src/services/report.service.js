@@ -124,14 +124,179 @@ function summarizeOrders(orders) {
 function summarizeExpenses(expenses) {
   const total = expenses.reduce((s, e) => s + num(e.amount), 0)
   const byMethod = {}
+  const byCategory = {}
   for (const e of expenses) {
     const method = e.paymentMethod || 'cash'
     byMethod[method] = (byMethod[method] || 0) + num(e.amount)
+    const cat = e.categoryName || 'Uncategorized'
+    byCategory[cat] = (byCategory[cat] || 0) + num(e.amount)
   }
   return {
     count: expenses.length,
     total,
     byMethod,
+    byCategory,
+  }
+}
+
+function addDays(isoDate, days) {
+  const d = new Date(`${isoDate}T12:00:00.000Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Period P&L MVP: delivered sales vs expenses for a date range.
+ * Query: from, to (YYYY-MM-DD), branchId optional
+ */
+export async function getProfitAndLoss(query = {}, actor = null) {
+  const to = String(query.to || '').trim() || karachiDateString()
+  const from =
+    String(query.from || '').trim() ||
+    addDays(to, -29)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    throw new ApiError(400, 'from and to must be YYYY-MM-DD')
+  }
+  if (from > to) throw new ApiError(400, 'from must be on or before to')
+
+  let branches = await findAllBranches()
+  branches = branches.filter((b) => b.status !== 'inactive')
+
+  const assigned = Array.isArray(actor?.branchIds) ? actor.branchIds.filter(Boolean) : []
+  const isHq = actor?.role === 'admin' || assigned.length === 0
+  if (!isHq && assigned.length) {
+    branches = branches.filter((b) => assigned.includes(b.id))
+  }
+
+  if (query.branchId && query.branchId !== 'all') {
+    branches = branches.filter((b) => b.id === query.branchId)
+    if (!branches.length) throw new ApiError(404, 'Branch not found or not accessible')
+  }
+
+  const orderFrom = `${from}T00:00:00.000Z`
+  const orderToExclusive = `${addDays(to, 1)}T00:00:00.000Z`
+
+  const byBranch = []
+  const dailyMap = new Map()
+
+  for (const branch of branches) {
+    const [orders, expenses] = await Promise.all([
+      findAllOrders({
+        branchId: branch.id,
+        from: orderFrom,
+        to: orderToExclusive,
+      }),
+      findAllExpenses({
+        branchId: branch.id,
+        from,
+        to,
+      }),
+    ])
+    const sales = summarizeOrders(orders)
+    const expenseSummary = summarizeExpenses(expenses)
+    const net = sales.grossSales - expenseSummary.total
+    const marginPct = sales.grossSales > 0 ? (net / sales.grossSales) * 100 : null
+
+    byBranch.push({
+      branchId: branch.id,
+      branchName: branch.name,
+      branchCode: branch.code || '',
+      revenue: sales.grossSales,
+      deliveredOrders: sales.deliveredCount,
+      avgTicket: sales.avgTicket,
+      expenses: expenseSummary.total,
+      expenseCount: expenseSummary.count,
+      net,
+      marginPct,
+      expensesByCategory: expenseSummary.byCategory,
+      expensesByMethod: expenseSummary.byMethod,
+      salesByPayment: sales.byPayment,
+    })
+
+    for (const o of orders) {
+      if (String(o.status || '').toLowerCase() !== 'delivered') continue
+      const day = String(o.createdAt || '').slice(0, 10)
+      if (!day) continue
+      if (!dailyMap.has(day)) dailyMap.set(day, { date: day, revenue: 0, expenses: 0, net: 0 })
+      dailyMap.get(day).revenue += num(o.total)
+    }
+    for (const e of expenses) {
+      const day = e.expenseDate
+      if (!day) continue
+      if (!dailyMap.has(day)) dailyMap.set(day, { date: day, revenue: 0, expenses: 0, net: 0 })
+      dailyMap.get(day).expenses += num(e.amount)
+    }
+  }
+
+  const daily = [...dailyMap.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => ({ ...d, net: d.revenue - d.expenses }))
+
+  const totals = byBranch.reduce(
+    (acc, b) => {
+      acc.revenue += b.revenue
+      acc.expenses += b.expenses
+      acc.deliveredOrders += b.deliveredOrders
+      acc.expenseCount += b.expenseCount
+      for (const [k, v] of Object.entries(b.expensesByCategory || {})) {
+        acc.expensesByCategory[k] = (acc.expensesByCategory[k] || 0) + v
+      }
+      for (const [k, v] of Object.entries(b.expensesByMethod || {})) {
+        acc.expensesByMethod[k] = (acc.expensesByMethod[k] || 0) + v
+      }
+      for (const [k, v] of Object.entries(b.salesByPayment || {})) {
+        acc.salesByPayment[k] = (acc.salesByPayment[k] || 0) + v
+      }
+      return acc
+    },
+    {
+      revenue: 0,
+      expenses: 0,
+      deliveredOrders: 0,
+      expenseCount: 0,
+      expensesByCategory: {},
+      expensesByMethod: {},
+      salesByPayment: {},
+    },
+  )
+  totals.net = totals.revenue - totals.expenses
+  totals.avgTicket = totals.deliveredOrders ? totals.revenue / totals.deliveredOrders : 0
+  totals.marginPct = totals.revenue > 0 ? (totals.net / totals.revenue) * 100 : null
+  totals.expenseRatio =
+    totals.revenue > 0 ? (totals.expenses / totals.revenue) * 100 : null
+
+  return {
+    from,
+    to,
+    timezone: 'Asia/Karachi',
+    generatedAt: new Date().toISOString(),
+    branchCount: byBranch.length,
+    kpis: {
+      revenue: totals.revenue,
+      expenses: totals.expenses,
+      netProfit: totals.net,
+      marginPct: totals.marginPct,
+      expenseRatio: totals.expenseRatio,
+      deliveredOrders: totals.deliveredOrders,
+      avgTicket: totals.avgTicket,
+      expenseCount: totals.expenseCount,
+    },
+    statement: [
+      { label: 'Gross sales (delivered)', amount: totals.revenue, type: 'revenue' },
+      { label: 'Operating expenses', amount: -totals.expenses, type: 'expense' },
+      { label: 'Net operating profit', amount: totals.net, type: 'net' },
+    ],
+    expensesByCategory: Object.entries(totals.expensesByCategory)
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount),
+    expensesByMethod: Object.entries(totals.expensesByMethod)
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount),
+    salesByPayment: Object.entries(totals.salesByPayment)
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount),
+    daily,
+    branches: byBranch,
   }
 }
 

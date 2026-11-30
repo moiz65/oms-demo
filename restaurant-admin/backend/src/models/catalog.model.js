@@ -1644,3 +1644,102 @@ export async function deleteWebsiteSectionRecord(id) {
   const [result] = await pool.query('DELETE FROM website_sections WHERE id = :id', { id })
   return result.affectedRows > 0
 }
+
+// Card offers (bank / BIN discounts)
+export function mapCardOffer(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    name: row.name,
+    bankName: row.bank_name,
+    binPrefixes: parseJson(row.bin_prefixes, []),
+    type: row.type === 'fixed' ? 'fixed' : 'percentage',
+    value: toNumber(row.value),
+    minOrder: toNumber(row.min_order),
+    maxDiscount: row.max_discount != null ? toNumber(row.max_discount) : null,
+    active: Boolean(row.active),
+    startDate: row.start_date ?? null,
+    endDate: row.end_date ?? null,
+    weekdays: parseJson(row.weekdays, null),
+    branchId: row.branch_id ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export async function findAllCardOffers({ branchId } = {}) {
+  const params = {}
+  let sql = 'SELECT * FROM card_offers'
+  if (branchId) {
+    const clause = catalogBranchClause('branch_id', branchId, { leading: 'WHERE' })
+    sql += clause.sql
+    Object.assign(params, clause.params)
+  }
+  sql += ' ORDER BY created_at DESC'
+  const [rows] = await pool.query(sql, params)
+  return rows.map(mapCardOffer)
+}
+
+export async function findCardOfferById(id) {
+  const [rows] = await pool.query('SELECT * FROM card_offers WHERE id = :id LIMIT 1', { id })
+  return mapCardOffer(rows[0])
+}
+
+export async function insertCardOffer(data) {
+  await pool.query(
+    `INSERT INTO card_offers (
+       id, name, bank_name, bin_prefixes, type, value, min_order, max_discount,
+       active, start_date, end_date, weekdays, branch_id
+     ) VALUES (
+       :id, :name, :bankName, :binPrefixes, :type, :value, :minOrder, :maxDiscount,
+       :active, :startDate, :endDate, :weekdays, :branchId
+     )`,
+    {
+      id: data.id,
+      name: data.name,
+      bankName: data.bankName,
+      binPrefixes: JSON.stringify(data.binPrefixes ?? []),
+      type: data.type === 'fixed' ? 'fixed' : 'percentage',
+      value: Number(data.value ?? 0),
+      minOrder: Number(data.minOrder ?? 0),
+      maxDiscount: data.maxDiscount == null || data.maxDiscount === '' ? null : Number(data.maxDiscount),
+      active: data.active ? 1 : 0,
+      startDate: data.startDate ?? null,
+      endDate: data.endDate ?? null,
+      weekdays: data.weekdays == null ? null : JSON.stringify(data.weekdays),
+      branchId: data.branchId ?? null,
+    },
+  )
+  return findCardOfferById(data.id)
+}
+
+export async function updateCardOfferRecord(id, data) {
+  await pool.query(
+    `UPDATE card_offers
+     SET name = :name, bank_name = :bankName, bin_prefixes = :binPrefixes, type = :type,
+         value = :value, min_order = :minOrder, max_discount = :maxDiscount, active = :active,
+         start_date = :startDate, end_date = :endDate, weekdays = :weekdays, branch_id = :branchId
+     WHERE id = :id`,
+    {
+      id,
+      name: data.name,
+      bankName: data.bankName,
+      binPrefixes: JSON.stringify(data.binPrefixes ?? []),
+      type: data.type === 'fixed' ? 'fixed' : 'percentage',
+      value: Number(data.value ?? 0),
+      minOrder: Number(data.minOrder ?? 0),
+      maxDiscount: data.maxDiscount == null || data.maxDiscount === '' ? null : Number(data.maxDiscount),
+      active: data.active ? 1 : 0,
+      startDate: data.startDate ?? null,
+      endDate: data.endDate ?? null,
+      weekdays: data.weekdays == null ? null : JSON.stringify(data.weekdays),
+      branchId: data.branchId ?? null,
+    },
+  )
+  return findCardOfferById(id)
+}
+
+export async function deleteCardOfferRecord(id) {
+  const [result] = await pool.query('DELETE FROM card_offers WHERE id = :id', { id })
+  return result.affectedRows > 0
+}

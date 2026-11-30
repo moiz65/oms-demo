@@ -28,7 +28,7 @@ import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
 
 const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 
-export default function CombinedReportsPage() {
+export default function CombinedReportsPage({ embedded = false } = {}) {
   const stats = useAppSelector(selectHqDashboardStats)
   const byBranch = useAppSelector(selectCombinedBranchStats)
   const revenueData = useAppSelector(selectHqRevenueChartData)
@@ -73,15 +73,26 @@ export default function CombinedReportsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Combined report"
-        description="Headquarters view of every location together. This page always shows all branches, independent of the switcher."
-        action={
-          <Button variant="outline" onClick={handleExport}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Headquarters view of every location (ignores branch switcher).
+          </p>
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="mr-2 h-4 w-4" /> Export CSV
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="Combined report"
+          description="Headquarters view of every location together. This page always shows all branches, independent of the switcher."
+          action={
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="mr-2 h-4 w-4" /> Export CSV
+            </Button>
+          }
+        />
+      )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Network revenue" value={formatCurrency(stats.totalRevenue)} icon={Layers} />

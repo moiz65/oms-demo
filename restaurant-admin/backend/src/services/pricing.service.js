@@ -306,6 +306,8 @@ export async function quoteCart({
   deliveryType = 'delivery',
   shippingMethodId = null,
   deliveryAreaId = null,
+  /** When set (including 0), skips catalog delivery pricing and uses this fee. */
+  shippingFeeOverride = undefined,
 } = {}) {
   const rawItems = Array.isArray(items) ? items : []
   if (!rawItems.length) throw new ApiError(400, 'At least one item is required')
@@ -486,18 +488,32 @@ export async function quoteCart({
   let freeDeliveryMessage = breakdown?.freeDeliveryReason || null
   let freeDeliveryOffer = null
 
-  const isAbandonedCartCoupon =
-    Number(appliedCoupon?.maxUses) === 1 &&
-    Number(appliedCoupon?.minOrder) === 0 &&
-    Boolean(appliedCoupon?.branchId)
-  const fdOffer = isAbandonedCartCoupon
-    ? null
-    : pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
-  if (fdOffer && shippingFee > 0) {
-    shippingFee = 0
-    freeDeliveryApplied = true
-    freeDeliveryOffer = fdOffer
-    freeDeliveryMessage = `Free delivery — ${fdOffer.title}`
+  const hasFeeOverride =
+    shippingFeeOverride !== undefined &&
+    shippingFeeOverride !== null &&
+    shippingFeeOverride !== '' &&
+    Number.isFinite(Number(shippingFeeOverride))
+
+  if (hasFeeOverride) {
+    shippingFee = roundMoney(Number(shippingFeeOverride))
+    freeDeliveryApplied = shippingFee === 0 && normalizedDelivery === 'delivery'
+    freeDeliveryMessage = freeDeliveryApplied ? 'Shipping fee overridden on import/order' : null
+    freeDeliveryOffer = null
+  } else {
+    // Abandoned-cart one-shot coupons should not also trigger free-delivery offers.
+    const isAbandonedCartCoupon =
+      Number(appliedCoupon?.maxUses) === 1 &&
+      Number(appliedCoupon?.minOrder) === 0 &&
+      Boolean(appliedCoupon?.branchId)
+    const fdOffer = isAbandonedCartCoupon
+      ? null
+      : pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
+    if (fdOffer && shippingFee > 0) {
+      shippingFee = 0
+      freeDeliveryApplied = true
+      freeDeliveryOffer = fdOffer
+      freeDeliveryMessage = `Free delivery — ${fdOffer.title}`
+    }
   }
 
   const itemTotal = roundMoney(afterCoupon + exclusiveExtra)

@@ -18,6 +18,7 @@ import {
   fetchCatalogBrands,
   fetchCatalogCarts,
   fetchCatalogCategories,
+  fetchCatalogCardOffers,
   fetchCatalogCoupons,
   fetchCatalogDeals,
   fetchCatalogDiscounts,
@@ -71,6 +72,7 @@ export function CatalogSync() {
           offers,
           deals,
           sections,
+          cardOffers,
           taxCodes,
           paymentGateways,
           shippingMethods,
@@ -87,6 +89,7 @@ export function CatalogSync() {
           safe(fetchCatalogOffers(token, branchParams)),
           safe(fetchCatalogDeals(token, branchParams)),
           safe(fetchCatalogWebsiteSections(token, branchParams)),
+          safe(fetchCatalogCardOffers(token, branchParams)),
           safe(fetchTaxCodes(token)),
           safe(fetchPaymentGateways(token)),
           safe(fetchShippingMethods(token)),
@@ -100,7 +103,7 @@ export function CatalogSync() {
         dispatch(setAddons(addons))
         dispatch(setDrinks(drinks))
         dispatch(setCarts(carts || []))
-        dispatch(setMarketing({ coupons, discounts, offers, deals, sections }))
+        dispatch(setMarketing({ coupons, discounts, offers, deals, sections, cardOffers }))
         dispatch(
           setSettings({
             paymentGateways: paymentGateways || [],

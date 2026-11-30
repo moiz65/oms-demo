@@ -19,11 +19,10 @@ import BrandsPage from '@/features/products/BrandsPage'
 import ReviewsPage from '@/features/products/ReviewsPage'
 import AbandonedCartsPage from '@/features/abandoned-carts/AbandonedCartsPage'
 import ReportsPage from '@/features/reports/ReportsPage'
-import CombinedReportsPage from '@/features/reports/CombinedReportsPage'
-import ShiftClosingPage from '@/features/reports/ShiftClosingPage'
 import CouponsPage from '@/features/marketing/CouponsPage'
 import DiscountsPage from '@/features/marketing/DiscountsPage'
 import OffersPage from '@/features/marketing/OffersPage'
+import CardOffersPage from '@/features/marketing/CardOffersPage'
 import DealsPage from '@/features/marketing/DealsPage'
 import SectionsPage from '@/features/marketing/SectionsPage'
 import PaymentPage from '@/features/settings/PaymentPage'
@@ -80,13 +79,15 @@ export const router = createBrowserRouter([
       { path: 'products/reviews', element: <ReviewsPage /> },
       { path: 'abandoned-carts', element: <AbandonedCartsPage /> },
       { path: 'reports', element: <ReportsPage /> },
-      { path: 'reports/combined', element: <CombinedReportsPage /> },
-      { path: 'reports/shift-closing', element: <ShiftClosingPage /> },
+      { path: 'reports/combined', element: <Navigate to="/reports?tab=combined" replace /> },
+      { path: 'reports/shift-closing', element: <Navigate to="/reports?tab=shift" replace /> },
+      { path: 'reports/pnl', element: <Navigate to="/reports?tab=pnl" replace /> },
       { path: 'marketing/deals', element: <DealsPage /> },
       { path: 'marketing/sections', element: <SectionsPage /> },
       { path: 'marketing/coupons', element: <CouponsPage /> },
       { path: 'marketing/discounts', element: <DiscountsPage /> },
       { path: 'marketing/offers', element: <OffersPage /> },
+      { path: 'marketing/card-offers', element: <CardOffersPage /> },
       { path: 'marketing/integrations', element: <EnabledIntegrationsPage /> },
       { path: 'settings/integrations', element: <IntegrationsPage /> },
       { path: 'settings/payment', element: <PaymentPage /> },

@@ -13,6 +13,13 @@ router.get(
 )
 
 router.get(
+  '/pnl',
+  authorizeRequest,
+  requirePermission('reports.view'),
+  reportController.profitAndLoss,
+)
+
+router.get(
   '/:type',
   authorizeRequest,
   requirePermission('reports.view'),

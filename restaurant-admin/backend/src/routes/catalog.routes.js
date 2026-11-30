@@ -67,6 +67,58 @@ router.post(
     })
   },
 )
+
+// Unified Excel Data Pack (Products + Orders linked workbook)
+router.get(
+  '/data-pack/template',
+  requirePermission('products.manage', 'orders.manage'),
+  catalog.downloadDataPackTemplate,
+)
+router.get(
+  '/data-pack/export',
+  requirePermission('products.view', 'products.manage', 'orders.view', 'orders.manage'),
+  catalog.exportDataPackExcel,
+)
+router.post(
+  '/data-pack/preview',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.previewDataPackExcel(req, res, next)
+    })
+  },
+)
+router.post(
+  '/data-pack/import',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.importDataPackExcel(req, res, next)
+    })
+  },
+)
+router.post(
+  '/data-pack/smart-map',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.smartMapDataPackExcel(req, res, next)
+    })
+  },
+)
+router.post(
+  '/data-pack/smart-map/apply',
+  requirePermission('products.manage', 'orders.manage'),
+  (req, res, next) => {
+    uploadExcel(req, res, (err) => {
+      if (err) return next(err)
+      return catalog.applySmartMapDataPackExcel(req, res, next)
+    })
+  },
+)
 router.post('/products', requirePermission('products.manage'), catalog.createProduct)
 router.patch('/products/:id', requirePermission('products.manage'), catalog.updateProduct)
 router.delete('/products/:id', requirePermission('products.manage'), catalog.removeProduct)
@@ -90,6 +142,22 @@ router.get('/offers', requirePermission('marketing.view'), catalog.listOffers)
 router.post('/offers', requirePermission('marketing.manage'), catalog.createOffer)
 router.patch('/offers/:id', requirePermission('marketing.manage'), catalog.updateOffer)
 router.delete('/offers/:id', requirePermission('marketing.manage'), catalog.removeOffer)
+
+// Card offers — POS cashiers need read + match for bank BIN discounts
+router.get('/card-offers', requirePermission('marketing.view', 'pos.view'), catalog.listCardOffers)
+router.post(
+  '/card-offers/match',
+  requirePermission('marketing.view', 'pos.view'),
+  catalog.matchCardOffer,
+)
+router.get(
+  '/card-offers/:id',
+  requirePermission('marketing.view', 'pos.view'),
+  catalog.getCardOffer,
+)
+router.post('/card-offers', requirePermission('marketing.manage'), catalog.createCardOffer)
+router.patch('/card-offers/:id', requirePermission('marketing.manage'), catalog.updateCardOffer)
+router.delete('/card-offers/:id', requirePermission('marketing.manage'), catalog.removeCardOffer)
 
 router.get('/deals', requirePermission('marketing.view'), catalog.listDeals)
 router.post('/deals', requirePermission('marketing.manage'), catalog.createDeal)

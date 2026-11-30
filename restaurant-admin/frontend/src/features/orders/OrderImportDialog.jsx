@@ -8,8 +8,16 @@ import {
   exportOrdersExcel,
   importOrdersExcel,
 } from '@/lib/api'
+import { DataPackPanel } from '@/features/imports/DataPackPanel'
 
-export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
+export function OrderImportDialog({
+  open,
+  onOpenChange,
+  token,
+  branchId,
+  branchLabel,
+  onImported,
+}) {
   const inputRef = useRef(null)
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState('')
@@ -31,8 +39,8 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
     if (!token) return
     setBusy('template')
     try {
-      await downloadOrderImportTemplate(token)
-      toast.success('Template downloaded')
+      await downloadOrderImportTemplate(token, { branchId })
+      toast.success('Template downloaded (menu dropdowns included)')
     } catch (err) {
       toast.error(err.message || 'Failed to download template')
     } finally {
@@ -44,8 +52,12 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
     if (!token) return
     setBusy('export')
     try {
-      await exportOrdersExcel(token)
-      toast.success('Orders exported')
+      await exportOrdersExcel(token, { branchId })
+      toast.success(
+        branchId && branchId !== 'all'
+          ? `Orders exported for ${branchLabel || 'selected branch'}`
+          : 'Orders exported for all branches',
+      )
     } catch (err) {
       toast.error(err.message || 'Failed to export orders')
     } finally {
@@ -61,17 +73,17 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
     setBusy('import')
     setResult(null)
     try {
-      const data = await importOrdersExcel(token, file)
+      const data = await importOrdersExcel(token, file, { branchId })
       setResult(data)
       const created = data?.summary?.created || 0
       const failed = data?.summary?.failed || 0
       if (created) {
         toast.success(
-          `Import finished: ${created} created${failed ? `, ${failed} failed` : ''}`,
+          `Import finished: ${created} order${created === 1 ? '' : 's'} created${failed ? `, ${failed} failed` : ''}`,
         )
         onImported?.(data)
       } else if (failed) {
-        toast.error(`Import finished with ${failed} failed row${failed === 1 ? '' : 's'}`)
+        toast.error(`Import finished with ${failed} failed group${failed === 1 ? '' : 's'}`)
       } else {
         toast.message('No order rows found to import')
       }
@@ -88,7 +100,11 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
       onOpenChange={handleOpenChange}
       size="lg"
       title="Import orders from Excel"
-      description="Download the template, fill order rows, then upload the .xlsx file."
+      description={
+        branchId && branchId !== 'all'
+          ? `Scoped to ${branchLabel || 'selected branch'}. Products sheet dropdown uses this branch’s menu.`
+          : 'All Branches mode. Set branch_code on each order. Products sheet includes all products.'
+      }
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={Boolean(busy)}>
@@ -111,15 +127,29 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
       }
     >
       <div className="space-y-5">
+        <DataPackPanel
+          token={token}
+          branchId={branchId}
+          branchLabel={branchLabel}
+          onImported={onImported}
+        />
+
+        <details className="rounded-xl border border-border bg-muted/10 p-4 group">
+          <summary className="cursor-pointer text-sm font-medium list-none flex items-center justify-between">
+            Advanced: orders-only import
+            <span className="text-xs font-normal text-muted-foreground group-open:hidden">Show</span>
+            <span className="text-xs font-normal text-muted-foreground hidden group-open:inline">Hide</span>
+          </summary>
+          <div className="mt-4 space-y-5">
         <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
               <FileSpreadsheet className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">1. Download the blank template</p>
+              <p className="text-sm font-medium">1. Download orders-only template</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Headers only — no sample rows. Fill order data under those headers, then upload.
+                Includes a Products sheet + dropdowns/VLOOKUP. Re-download whenever the menu changes.
               </p>
             </div>
           </div>
@@ -157,9 +187,10 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
 
         <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
           <div>
-            <p className="text-sm font-medium">2. How to fill the columns</p>
+            <p className="text-sm font-medium">2. How to fill the Orders sheet</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Keep the header row exactly as downloaded. One order per row.
+              One row = one menu item. Same <span className="font-medium text-foreground">order_group</span> (e.g. A)
+              = one order with many items for that customer.
             </p>
             <div className="mt-3 overflow-hidden rounded-lg border border-border/70">
               <table className="w-full text-left text-xs">
@@ -171,17 +202,19 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {[
-                    ['customer_name', 'Optional. Use Walk-in for guest orders. Creates/links customer when email or phone is set.'],
-                    ['customer_email', 'Optional. Required with phone for saving a customer (unless Walk-in).'],
-                    ['customer_phone', 'Optional. Required with email for saving a customer (unless Walk-in).'],
-                    ['items', 'Required. Burger:2:500|Fries:1:200 (name:qty:price). Missing products are created.'],
-                    ['status', 'Optional. Defaults to delivered if blank. Also: pending, confirmed, preparing, rejected, cancelled.'],
-                    ['branch_name', 'Optional. Must be an existing branch, or blank for none.'],
-                    ['payment_method', 'Optional. cash / card / online — stored in notes.'],
-                    ['delivery_type', 'Optional. delivery or pickup.'],
-                    ['notes', 'Optional. Free text.'],
-                    ['created_at', 'Optional. Order date/time. Blank = now.'],
-                    ['source', 'Optional. admin (default) or website.'],
+                    ['order_group', 'Same value on multiple rows merges them into one order (e.g. A, B, ORD-1).'],
+                    ['branch_code', 'Preferred. 2-digit code (01, 02…). Blank uses selected admin branch.'],
+                    ['customer_name', 'Optional. Use Walk-in for guests. Can fill only on the first row of a group.'],
+                    ['customer_email / phone', 'One of these required unless Walk-in. Copied forward within a group if blank.'],
+                    ['product_name', 'Required. Use the dropdown (from Products sheet). Unknown names are rejected.'],
+                    ['qty', 'Dropdown 1–20 (or type any number). Defaults to 1.'],
+                    ['unit_price', 'Auto-fills from Products!price via VLOOKUP. You can override the price.'],
+                    ['line_total', 'Auto: qty × unit_price. Display only — import uses qty + unit_price.'],
+                    ['status', 'Dropdown. Blank = delivered.'],
+                    ['payment_method', 'Dropdown. cash / card / online — stored in notes.'],
+                    ['delivery_type', 'Dropdown. Blank = pickup (no delivery fee).'],
+                    ['shipping_fee', 'Optional. Only charged if you enter a number.'],
+                    ['notes / created_at / source', 'Optional. Fill on the first row of the group.'],
                   ].map(([col, detail]) => (
                     <tr key={col}>
                       <td className="px-3 py-2 font-medium text-foreground whitespace-nowrap">{col}</td>
@@ -192,10 +225,14 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
               </table>
             </div>
             <ul className="mt-3 space-y-1 text-xs text-muted-foreground list-disc pl-4">
-              <li>Blank status is treated as delivered.</li>
-              <li>Missing product names in items are created automatically.</li>
-              <li>Customers are created when name + email/phone are provided.</li>
-              <li>Branches are not auto-created.</li>
+              <li>
+                Example: User X orders 3 dishes → 3 rows with <code className="text-foreground">order_group = A</code>.
+              </li>
+              <li>
+                Without order_group, consecutive rows with the same phone/email/name are still merged.
+              </li>
+              <li>See the Examples sheet for a filled multi-item sample.</li>
+              <li>Legacy files with packed <code className="text-foreground">items</code> (Name:qty:price|…) still import.</li>
             </ul>
           </div>
         </div>
@@ -234,13 +271,17 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
                 <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
                   {result.summary?.created || 0}
                 </div>
-                <div className="text-[11px] text-muted-foreground">Created</div>
+                <div className="text-[11px] text-muted-foreground">Orders created</div>
               </div>
               <div className="rounded-lg bg-muted/40 p-2">
                 <div className="text-lg font-semibold">
-                  {result.summary?.relationsCreated || 0}
+                  {result.summary?.mode === 'legacy_items'
+                    ? result.summary?.relationsCreated || 0
+                    : result.created?.reduce((sum, row) => sum + (row.itemCount || 0), 0) || 0}
                 </div>
-                <div className="text-[11px] text-muted-foreground">New products</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {result.summary?.mode === 'legacy_items' ? 'New products' : 'Line items'}
+                </div>
               </div>
               <div className="rounded-lg bg-muted/40 p-2">
                 <div className="text-lg font-semibold text-destructive">
@@ -249,6 +290,14 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
                 <div className="text-[11px] text-muted-foreground">Failed</div>
               </div>
             </div>
+            {result.summary?.mode ? (
+              <p className="text-xs text-muted-foreground">
+                Mode:{' '}
+                <span className="font-medium text-foreground">
+                  {result.summary.mode === 'line_item' ? 'Line-item (dropdown template)' : 'Legacy packed items'}
+                </span>
+              </p>
+            ) : null}
             {result.createdRelations?.products?.length ? (
               <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-xs text-muted-foreground">
                 New products:{' '}
@@ -260,8 +309,15 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
             {result.errors?.length ? (
               <div className="max-h-40 overflow-y-auto rounded-lg border border-border/70 bg-muted/20 p-3 space-y-1">
                 {result.errors.slice(0, 40).map((err) => (
-                  <p key={`${err.row}-${err.message}`} className="text-xs text-muted-foreground">
-                    Row {err.row}: <span className="text-foreground">{err.message}</span>
+                  <p key={`${err.row}-${err.group || ''}-${err.message}`} className="text-xs text-muted-foreground">
+                    {err.group ? (
+                      <>
+                        Group {err.group} / Row {err.row}:{' '}
+                      </>
+                    ) : (
+                      <>Row {err.row}: </>
+                    )}
+                    <span className="text-foreground">{err.message}</span>
                   </p>
                 ))}
                 {result.errors.length > 40 ? (
@@ -273,6 +329,8 @@ export function OrderImportDialog({ open, onOpenChange, token, onImported }) {
             ) : null}
           </div>
         ) : null}
+          </div>
+        </details>
       </div>
     </FormDialog>
   )

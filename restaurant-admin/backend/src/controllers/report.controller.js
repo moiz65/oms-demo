@@ -10,6 +10,15 @@ export async function shiftClosing(req, res, next) {
   }
 }
 
+export async function profitAndLoss(req, res, next) {
+  try {
+    const data = await reportService.getProfitAndLoss(req.query, req.user)
+    sendSuccess(res, data)
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function reportData(req, res, next) {
   try {
     const data = await reportService.getReportData(req.params.type, req.query, req.user)

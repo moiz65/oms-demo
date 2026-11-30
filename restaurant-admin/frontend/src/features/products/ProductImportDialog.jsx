@@ -10,8 +10,16 @@ import {
   exportProductsExcel,
   importProductsExcel,
 } from '@/lib/api'
+import { DataPackPanel } from '@/features/imports/DataPackPanel'
 
-export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
+export function ProductImportDialog({
+  open,
+  onOpenChange,
+  token,
+  branchId,
+  branchLabel,
+  onImported,
+}) {
   const inputRef = useRef(null)
   const [file, setFile] = useState(null)
   const [updateExisting, setUpdateExisting] = useState(false)
@@ -48,8 +56,12 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
     if (!token) return
     setBusy('export')
     try {
-      await exportProductsExcel(token)
-      toast.success('Products exported')
+      await exportProductsExcel(token, { branchId })
+      toast.success(
+        branchId && branchId !== 'all'
+          ? `Products exported for ${branchLabel || 'selected branch'}`
+          : 'Products exported for all branches',
+      )
     } catch (err) {
       toast.error(err.message || 'Failed to export products')
     } finally {
@@ -65,7 +77,7 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
     setBusy('import')
     setResult(null)
     try {
-      const data = await importProductsExcel(token, file, { updateExisting })
+      const data = await importProductsExcel(token, file, { updateExisting, branchId })
       setResult(data)
       const created = data?.summary?.created || 0
       const updated = data?.summary?.updated || 0
@@ -95,7 +107,11 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
       onOpenChange={handleOpenChange}
       size="lg"
       title="Import products from Excel"
-      description="Download the template, fill product rows, then upload the .xlsx file."
+      description={
+        branchId && branchId !== 'all'
+          ? `Scoped to ${branchLabel || 'selected branch'}. Rows without branch_code use this branch.`
+          : 'All Branches mode. Set branch_code on each row, or leave blank for every branch.'
+      }
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={Boolean(busy)}>
@@ -118,13 +134,27 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
       }
     >
       <div className="space-y-5">
+        <DataPackPanel
+          token={token}
+          branchId={branchId}
+          branchLabel={branchLabel}
+          onImported={onImported}
+        />
+
+        <details className="rounded-xl border border-border bg-muted/10 p-4 group">
+          <summary className="cursor-pointer text-sm font-medium list-none flex items-center justify-between">
+            Advanced: products-only import
+            <span className="text-xs font-normal text-muted-foreground group-open:hidden">Show</span>
+            <span className="text-xs font-normal text-muted-foreground hidden group-open:inline">Hide</span>
+          </summary>
+          <div className="mt-4 space-y-5">
         <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
               <FileSpreadsheet className="h-4 w-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">1. Download the blank template</p>
+              <p className="text-sm font-medium">1. Download products-only template</p>
               <p className="text-xs text-muted-foreground mt-1">
                 The Excel file has column headers only — no sample rows. Fill your product data
                 under those headers, then upload it here.
@@ -180,22 +210,23 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
                 <tbody className="divide-y divide-border/60">
                   {[
                     ['name', 'Required. Product title.'],
+                    ['branch_code', 'Preferred. 2-digit branch code (01, 02…). Blank uses selected admin branch, or all branches.'],
                     ['category_name', 'Optional. Uses existing category, or creates it if missing.'],
                     ['brand_name', 'Optional. Uses existing brand, or creates it if missing.'],
-                    ['price', 'Optional. Number, e.g. 899.'],
+                    ['price', 'Optional. Blank = 0 (never invents another amount).'],
                     ['discounted_price', 'Optional. Sale price; leave blank if none.'],
-                    ['stock', 'Optional. Number, or unlimited / -1 for unlimited.'],
-                    ['status', 'Optional. active, inactive, or out_of_stock.'],
+                    ['stock', 'Optional. Number, or unlimited. Blank = unlimited.'],
+                    ['status', 'Optional. active, inactive, or out_of_stock. Blank = active.'],
                     ['description', 'Optional. Short product description.'],
                     ['tag', 'Optional. Badge text, e.g. Offer / Best Seller.'],
-                    ['is_featured', 'Optional. yes / no (or true / false / 1 / 0).'],
-                    ['sort_order', 'Optional. Menu order number.'],
+                    ['is_featured', 'Optional. yes / no (or true / false / 1 / 0). Blank = no.'],
+                    ['sort_order', 'Optional. Menu order number. Blank = 0.'],
                     ['image_url', 'Optional. Public image URL.'],
-                    ['tax_code', 'Optional. Uses existing tax code/name, or creates one at 0% if missing.'],
-                    ['tax_mode', 'Optional. inclusive or exclusive.'],
-                    ['addon_mode', 'Optional. none, all, or selected.'],
+                    ['tax_code', 'Optional. Blank = no tax. If set, uses/creates that tax code.'],
+                    ['tax_mode', 'Optional. inclusive or exclusive. Only applies when tax_code is set.'],
+                    ['addon_mode', 'Optional. none, all, or selected. Blank = none.'],
                     ['addon_names', 'Optional. Addon A; Addon B — missing addons are created at price 0.'],
-                    ['branch_name', 'Optional. Must be an existing branch, or all / blank for every branch.'],
+                    ['branch_name', 'Optional fallback if branch_code is blank. all = every branch.'],
                     ['variations', 'Optional. Half:500|Full:900 or Half:500:450|Full:900.'],
                   ].map(([col, detail]) => (
                     <tr key={col}>
@@ -207,16 +238,11 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
               </table>
             </div>
             <ul className="mt-3 space-y-1 text-xs text-muted-foreground list-disc pl-4">
-              <li>
-                Missing categories, brands, addons, and tax codes are created automatically during
-                import.
-              </li>
-              <li>Branches are not auto-created — use an existing branch name, or leave blank / all.</li>
-              <li>
-                Without “Update existing”, every row creates a new product (even if the name already
-                exists).
-              </li>
-              <li>Export current products if you want a filled file using the same columns.</li>
+              <li>Export / import respect the branch currently selected in the admin header.</li>
+              <li>Use branch_code (2-digit) so each row maps to the correct branch.</li>
+              <li>Blank tax_code never invents tax. Blank price is 0 — not a guessed amount.</li>
+              <li>See the Examples sheet in the template for multi-scenario sample rows.</li>
+              <li>Import only reads the Products sheet (Examples is guidance only).</li>
             </ul>
           </div>
         </div>
@@ -345,6 +371,8 @@ export function ProductImportDialog({ open, onOpenChange, token, onImported }) {
             ) : null}
           </div>
         ) : null}
+          </div>
+        </details>
       </div>
     </FormDialog>
   )

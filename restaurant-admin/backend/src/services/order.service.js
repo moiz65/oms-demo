@@ -218,13 +218,16 @@ export async function createOrder(payload) {
   }
 
   const source = payload.source || 'admin'
-  // Website orders always start unreceived; admin/import default to delivered when omitted.
-  const status = source === 'website' ? 'pending' : payload.status || 'delivered'
+  // Live website checkouts start pending. Imports may set any status (default delivered).
+  const status =
+    source === 'website' && !payload.importMode
+      ? 'pending'
+      : payload.status || 'delivered'
   if (!VALID_STATUSES.includes(status)) {
     throw new ApiError(400, 'Invalid order status')
   }
 
-  if (source === 'website') {
+  if (source === 'website' && !payload.importMode) {
     const { withOpenState } = await import('../utils/branchHours.js')
     let branch = payload.branchId ? await catalog.findBranchById(payload.branchId) : null
     if (!branch) {
@@ -240,14 +243,25 @@ export async function createOrder(payload) {
   }
 
   const trustClientPrices = source === 'admin'
+  const deliveryType = payload.deliveryType || 'delivery'
+  // Import/bulk only: never invent catalog delivery fees (was adding ₹100 when blank).
+  const shippingFeeOverride =
+    payload.shippingFeeOverride !== undefined
+      ? payload.shippingFeeOverride
+      : payload.importMode
+        ? payload.shippingFee !== undefined && payload.shippingFee !== ''
+          ? Number(payload.shippingFee)
+          : 0
+        : undefined
   const quote = await quoteCart({
     items,
     couponCode: payload.couponCode || null,
     branchId: payload.branchId || null,
     trustClientPrices,
-    deliveryType: payload.deliveryType || 'delivery',
+    deliveryType,
     shippingMethodId: payload.shippingMethodId || null,
     deliveryAreaId: payload.deliveryAreaId || null,
+    shippingFeeOverride,
   })
 
   const connection = await pool.getConnection()

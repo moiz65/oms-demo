@@ -49,6 +49,7 @@ import {
   selectIsAllBranches,
   selectCurrentBranch,
   selectWriteBranchId,
+  selectBranchCardOffers,
 } from '@/store/selectors'
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { addOrder } from '@/store/slices/ordersSlice'
@@ -148,6 +149,7 @@ export default function PosPage() {
   const allLocations = useAppSelector(selectIsAllBranches)
   const currentBranch = useAppSelector(selectCurrentBranch)
   const branches = useAppSelector(selectAccessibleActiveBranches)
+  const cardOffers = useAppSelector(selectBranchCardOffers)
 
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('all')
@@ -428,13 +430,24 @@ export default function PosPage() {
     setCheckoutOpen(true)
   }
 
-  const prepareReceipt = ({ method, tendered, change }) => {
+  const prepareReceipt = ({
+    method,
+    tendered,
+    change,
+    cardOffer = null,
+    cardDiscount = 0,
+    binPrefix = null,
+    bankRrn = null,
+  }) => {
     if (!canPunch || !cart.length) return
 
     const isExisting = Boolean(customer.customerId)
     const wantsSave = saveCustomer && !isExisting
     const walkIn = !isExisting && !wantsSave
     const payLabel = method || payment
+    const cardDisc = Math.max(0, roundPosAmount(Number(cardDiscount) || 0))
+    const billDiscount = roundPosAmount(discountAmt + cardDisc)
+    const dueTotal = Math.max(0, roundPosAmount(total - cardDisc))
 
     let items = applyDiscountToItems(
       cartWithTax.map((l) => ({
@@ -477,13 +490,20 @@ export default function PosPage() {
       customerPhone: walkIn ? null : customer.customerPhone?.trim() || null,
       items,
       subtotal,
-      discountAmount: discountAmt,
+      discountAmount: billDiscount,
+      manualDiscountAmount: discountAmt,
+      cardDiscountAmount: cardDisc,
+      cardOfferId: cardOffer?.id || null,
+      cardOfferName: cardOffer?.name || null,
+      cardOfferBank: cardOffer?.bankName || null,
+      binPrefix: binPrefix || null,
+      bankRrn: bankRrn || null,
       taxAmount,
       taxExclusive,
       taxInclusive,
       taxBreakdown: taxTotals.byCode,
       shippingFee: shippingAmt,
-      total,
+      total: dueTotal,
       createdAt: new Date().toISOString(),
       status: 'pending',
     }
@@ -499,6 +519,11 @@ export default function PosPage() {
       payLabel,
       tenderedAmt: payLabel === 'Cash' ? tendered : undefined,
       changeAmt: payLabel === 'Cash' ? change : undefined,
+      cardOffer,
+      cardDiscount: cardDisc,
+      binPrefix,
+      bankRrn,
+      dueTotal,
     })
   }
 
@@ -527,6 +552,21 @@ export default function PosPage() {
         })),
         discountAmt,
       )
+      // Bake card-offer discount into a single adjustment line so punch total matches slip.
+      const cardDiscPunch = Math.max(
+        0,
+        roundPosAmount(Number(receipt.cardDiscount ?? receipt.order?.cardDiscountAmount) || 0),
+      )
+      if (cardDiscPunch > 0) {
+        items = [
+          ...items,
+          {
+            name: `Card offer: ${receipt.cardOffer?.name || receipt.order?.cardOfferName || 'Bank'}`,
+            qty: 1,
+            price: -cardDiscPunch,
+          },
+        ]
+      }
       if (shippingAmt > 0) {
         items = [...items, { name: 'Shipping', qty: 1, price: shippingAmt }]
       }
@@ -546,6 +586,22 @@ export default function PosPage() {
             ? `Discount: ${discountInput}% (−${discountAmt})`
             : `Discount: ${discountAmt}`,
         )
+      }
+      if (receipt.cardOffer || Number(receipt.cardDiscount) > 0) {
+        noteParts.push(
+          `Card offer: ${receipt.cardOffer?.name || receipt.order?.cardOfferName || 'Bank offer'} (−${receipt.cardDiscount || receipt.order?.cardDiscountAmount || 0})`,
+        )
+        if (receipt.cardOffer?.bankName || receipt.order?.cardOfferBank) {
+          noteParts.push(
+            `Card bank: ${receipt.cardOffer?.bankName || receipt.order?.cardOfferBank}`,
+          )
+        }
+        if (receipt.binPrefix || receipt.order?.binPrefix) {
+          noteParts.push(`BIN: ${receipt.binPrefix || receipt.order?.binPrefix}`)
+        }
+        if (receipt.bankRrn || receipt.order?.bankRrn) {
+          noteParts.push(`Bank RRN: ${receipt.bankRrn || receipt.order?.bankRrn}`)
+        }
       }
       if (shippingAmt > 0) noteParts.push(`Shipping: ${shippingAmt}`)
       if (taxExclusive > 0) noteParts.push(`Tax exclusive: ${taxExclusive}`)
@@ -1449,6 +1505,8 @@ export default function PosPage() {
         initialMethod={payment}
         confirming={false}
         onConfirm={prepareReceipt}
+        cardOffers={cardOffers}
+        branchId={writeBranchId}
       />
 
       <PosReceiptDialog

@@ -74,11 +74,13 @@ export async function removeCategory(id) {
 }
 
 export async function listExpenses(query = {}) {
+  const paymentMethod = normalizePaymentMethod(query.paymentMethod)
   return expenseModel.findAllExpenses({
     branchId: parseBranchId(query),
     categoryId: query.categoryId || null,
     from: normalizeDate(query.from) || null,
     to: normalizeDate(query.to) || null,
+    paymentMethod: query.paymentMethod ? paymentMethod : null,
   })
 }
 

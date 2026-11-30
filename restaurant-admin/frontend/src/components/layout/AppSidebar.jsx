@@ -49,6 +49,7 @@ const navItems = [
     icon: Wallet,
     children: [
       { title: 'All Expenses', href: '/expenses' },
+      { title: 'Analytics', href: '/expenses?tab=analytics' },
       { title: 'Expense Categories', href: '/expenses/categories' },
     ],
   },
@@ -69,9 +70,13 @@ const navItems = [
     title: 'Reports',
     icon: BarChart3,
     children: [
-      { title: 'All reports', href: '/reports' },
-      { title: 'Combined report', href: '/reports/combined' },
-      { title: 'Shift closing', href: '/reports/shift-closing' },
+      { title: 'Reports hub', href: '/reports' },
+      { title: 'All reports', href: '/reports?tab=detailed' },
+      { title: 'P&L statement', href: '/reports?tab=pnl' },
+      { title: 'Combined report', href: '/reports?tab=combined' },
+      { title: 'Shift closing', href: '/reports?tab=shift' },
+      { title: 'Combined report (legacy)', href: '/reports/combined' },
+      { title: 'Shift closing (legacy)', href: '/reports/shift-closing' },
     ],
   },
   {
@@ -83,6 +88,7 @@ const navItems = [
       { title: 'Coupons', href: '/marketing/coupons' },
       { title: 'Discounts', href: '/marketing/discounts' },
       { title: 'Offers', href: '/marketing/offers' },
+      { title: 'Card Offers', href: '/marketing/card-offers' },
       { title: 'Integrations', href: '/marketing/integrations' },
     ],
   },
@@ -118,12 +124,23 @@ function PendingBadge({ count }) {
 
 function NavItem({ item, pendingCount = 0 }) {
   const location = useLocation()
+  const fullPath = location.pathname + location.search
   const isOrders = item.title === 'Orders'
   const isActive = item.href
     ? item.href === '/orders'
       ? location.pathname === '/orders' || location.pathname.startsWith('/orders/')
       : location.pathname === item.href
-    : item.children?.some((c) => location.pathname === c.href)
+    : item.children?.some((c) => location.pathname === c.href.split('?')[0])
+
+  const isChildActive = (childHref) => {
+    if (childHref.includes('?')) {
+      return fullPath === childHref
+    }
+    return (
+      location.pathname === childHref &&
+      !item.children?.some((c) => c.href.includes('?') && fullPath === c.href)
+    )
+  }
 
   if (item.children) {
     return (
@@ -140,7 +157,7 @@ function NavItem({ item, pendingCount = 0 }) {
             <SidebarMenuSub>
               {item.children.map((child) => (
                 <SidebarMenuSubItem key={child.href}>
-                  <SidebarMenuSubButton asChild isActive={location.pathname === child.href}>
+                  <SidebarMenuSubButton asChild isActive={isChildActive(child.href)}>
                     <Link to={child.href}>{child.title}</Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>

@@ -2,7 +2,14 @@ import { createSlice } from '@reduxjs/toolkit'
 
 const marketingSlice = createSlice({
   name: 'marketing',
-  initialState: { coupons: [], discounts: [], offers: [], deals: [], sections: [] },
+  initialState: {
+    coupons: [],
+    discounts: [],
+    offers: [],
+    deals: [],
+    sections: [],
+    cardOffers: [],
+  },
   reducers: {
     setMarketing: (state, action) => {
       state.coupons = action.payload.coupons ?? state.coupons
@@ -10,6 +17,20 @@ const marketingSlice = createSlice({
       state.offers = action.payload.offers ?? state.offers
       state.deals = action.payload.deals ?? state.deals
       state.sections = action.payload.sections ?? state.sections
+      state.cardOffers = action.payload.cardOffers ?? state.cardOffers
+    },
+    setCardOffers: (state, action) => {
+      state.cardOffers = action.payload
+    },
+    addCardOffer: (state, action) => {
+      state.cardOffers.unshift(action.payload)
+    },
+    updateCardOffer: (state, action) => {
+      const idx = state.cardOffers.findIndex((o) => o.id === action.payload.id)
+      if (idx !== -1) state.cardOffers[idx] = action.payload
+    },
+    deleteCardOffer: (state, action) => {
+      state.cardOffers = state.cardOffers.filter((o) => o.id !== action.payload)
     },
     setCoupons: (state, action) => {
       state.coupons = action.payload
@@ -86,6 +107,10 @@ export const {
   setOffers,
   setDeals,
   setWebsiteSections,
+  setCardOffers,
+  addCardOffer,
+  updateCardOffer,
+  deleteCardOffer,
   addCoupon, updateCoupon, deleteCoupon,
   addDiscount, updateDiscount, deleteDiscount,
   addOffer, updateOffer, deleteOffer,

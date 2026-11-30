@@ -522,6 +522,8 @@ export async function removeCoupon(id) {
   return { id }
 }
 
+// Card offers live in cardOffer.service.js
+
 // Discounts
 export async function listDiscounts(query = {}) {
   return catalog.findAllDiscounts({ branchId: parseBranchId(query) })
