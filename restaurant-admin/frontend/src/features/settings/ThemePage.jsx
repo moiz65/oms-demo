@@ -102,6 +102,160 @@ const RADIUS_OPTIONS = [
   { value: '1.75rem', label: 'Bubble' },
 ]
 
+// ✅ Expanded Prebuilt Layout Presets for massive variety
+const DEFAULT_PRESETS = [
+  {
+    id: 'midnight_ember',
+    name: 'Midnight Ember',
+    vibe: 'Dark, bold, high-contrast red and charcoal.',
+    tokens: {
+      background: '#0a0a0a', backgroundGlow: '#331111', primary: '#e11d48', 
+      primaryGlow: '#f43f5e', surface: '#171717', card: '#262626', 
+      foreground: '#fafafa', mutedForeground: '#a3a3a3', radius: '0.75rem'
+    },
+    layout: {
+      heroStyle: 'inset', navStyle: 'tall', density: 'comfortable', 
+      fontScale: 'md', buttonStyle: 'pill', cardStyle: 'elevated', headingWeight: 'bold'
+    },
+    swatches: { background: '#0a0a0a', backgroundGlow: '#331111', primary: '#e11d48', surface: '#171717' }
+  },
+  {
+    id: 'coastal_breeze',
+    name: 'Coastal Breeze',
+    vibe: 'Airy, light, and clean with soft blues.',
+    tokens: {
+      background: '#f8fafc', backgroundGlow: '#e0f2fe', primary: '#0284c7', 
+      primaryGlow: '#38bdf8', surface: '#ffffff', card: '#ffffff', 
+      foreground: '#0f172a', mutedForeground: '#64748b', radius: '1rem'
+    },
+    layout: {
+      heroStyle: 'fullBleed', navStyle: 'minimal', density: 'airy', 
+      fontScale: 'lg', buttonStyle: 'rounded', cardStyle: 'soft', headingWeight: 'medium'
+    },
+    swatches: { background: '#f8fafc', backgroundGlow: '#e0f2fe', primary: '#0284c7', surface: '#ffffff' }
+  },
+  {
+    id: 'warm_bistro',
+    name: 'Warm Bistro',
+    vibe: 'Cozy, inviting, with warm wood and amber tones.',
+    tokens: {
+      background: '#fffbeb', backgroundGlow: '#fef3c7', primary: '#d97706', 
+      primaryGlow: '#fbbf24', surface: '#fef3c7', card: '#ffffff', 
+      foreground: '#451a03', mutedForeground: '#78716c', radius: '0.5rem'
+    },
+    layout: {
+      heroStyle: 'framed', navStyle: 'comfortable', density: 'spacious', 
+      fontScale: 'md', buttonStyle: 'sharp', cardStyle: 'outline', headingWeight: 'semibold'
+    },
+    swatches: { background: '#fffbeb', backgroundGlow: '#fef3c7', primary: '#d97706', surface: '#fef3c7' }
+  },
+  {
+    id: 'mint_modern',
+    name: 'Mint Modern',
+    vibe: 'Fresh, modern, and bright with neon accents.',
+    tokens: {
+      background: '#ffffff', backgroundGlow: '#ccfbf1', primary: '#0d9488', 
+      primaryGlow: '#2dd4bf', surface: '#f3f4f6', card: '#ffffff', 
+      foreground: '#111827', mutedForeground: '#6b7280', radius: '1.5rem'
+    },
+    layout: {
+      heroStyle: 'cinematic', navStyle: 'compact', density: 'dense', 
+      fontScale: 'sm', buttonStyle: 'soft', cardStyle: 'glass', headingWeight: 'regular'
+    },
+    swatches: { background: '#ffffff', backgroundGlow: '#ccfbf1', primary: '#0d9488', surface: '#f3f4f6' }
+  },
+  {
+    id: 'royal_night',
+    name: 'Royal Night',
+    vibe: 'Deep, luxurious purples with a premium feel.',
+    tokens: {
+      background: '#171717', backgroundGlow: '#2e1065', primary: '#8b5cf6', 
+      primaryGlow: '#a78bfa', surface: '#262626', card: '#171717', 
+      foreground: '#f5f3ff', mutedForeground: '#a1a1aa', radius: '0.35rem'
+    },
+    layout: {
+      heroStyle: 'compact', navStyle: 'minimal', density: 'comfortable', 
+      fontScale: 'lg', buttonStyle: 'square', cardStyle: 'flat', headingWeight: 'black'
+    },
+    swatches: { background: '#171717', backgroundGlow: '#2e1065', primary: '#8b5cf6', surface: '#262626' }
+  },
+  {
+    id: 'matcha_zen',
+    name: 'Matcha Zen',
+    vibe: 'Calm, organic matcha greens with earthy tones.',
+    tokens: {
+      background: '#f2f7f2', backgroundGlow: '#d1e8d1', primary: '#2e7d32', 
+      primaryGlow: '#4caf50', surface: '#ffffff', card: '#ffffff', 
+      foreground: '#1b5e20', mutedForeground: '#558b2f', radius: '0.55rem'
+    },
+    layout: {
+      heroStyle: 'framed', navStyle: 'comfortable', density: 'airy', 
+      fontScale: 'md', buttonStyle: 'rounded', cardStyle: 'soft', headingWeight: 'semibold'
+    },
+    swatches: { background: '#f2f7f2', backgroundGlow: '#d1e8d1', primary: '#2e7d32', surface: '#ffffff' }
+  },
+  {
+    id: 'sunset_peach',
+    name: 'Sunset Peach',
+    vibe: 'Warm, vibrant peach and coral gradients.',
+    tokens: {
+      background: '#fff5f5', backgroundGlow: '#fed7d7', primary: '#e53e3e', 
+      primaryGlow: '#fc8181', surface: '#ffffff', card: '#ffffff', 
+      foreground: '#2d3748', mutedForeground: '#718096', radius: '1.35rem'
+    },
+    layout: {
+      heroStyle: 'fullBleed', navStyle: 'tall', density: 'comfortable', 
+      fontScale: 'lg', buttonStyle: 'pill', cardStyle: 'elevated', headingWeight: 'bold'
+    },
+    swatches: { background: '#fff5f5', backgroundGlow: '#fed7d7', primary: '#e53e3e', surface: '#ffffff' }
+  },
+  {
+    id: 'monochrome',
+    name: 'Minimal Mono',
+    vibe: 'Stark, brutalist, and ultra-minimal black & white.',
+    tokens: {
+      background: '#ffffff', backgroundGlow: '#f5f5f5', primary: '#000000', 
+      primaryGlow: '#333333', surface: '#fafafa', card: '#ffffff', 
+      foreground: '#000000', mutedForeground: '#737373', radius: '0.2rem'
+    },
+    layout: {
+      heroStyle: 'compact', navStyle: 'minimal', density: 'dense', 
+      fontScale: 'sm', buttonStyle: 'sharp', cardStyle: 'outline', headingWeight: 'black'
+    },
+    swatches: { background: '#ffffff', backgroundGlow: '#f5f5f5', primary: '#000000', surface: '#fafafa' }
+  },
+  {
+    id: 'ocean_depth',
+    name: 'Ocean Depth',
+    vibe: 'Immersive deep sea blues and vibrant cyan.',
+    tokens: {
+      background: '#041a2f', backgroundGlow: '#082f49', primary: '#06b6d4', 
+      primaryGlow: '#22d3ee', surface: '#0c4a6e', card: '#0a3a56', 
+      foreground: '#f0f9ff', mutedForeground: '#7dd3fc', radius: '0.7rem'
+    },
+    layout: {
+      heroStyle: 'cinematic', navStyle: 'compact', density: 'spacious', 
+      fontScale: 'xl', buttonStyle: 'rounded', cardStyle: 'glass', headingWeight: 'bold'
+    },
+    swatches: { background: '#041a2f', backgroundGlow: '#082f49', primary: '#06b6d4', surface: '#0c4a6e' }
+  },
+  {
+    id: 'lavender_dream',
+    name: 'Lavender Dream',
+    vibe: 'Soft, dreamy pastels with a gentle purple hue.',
+    tokens: {
+      background: '#faf5ff', backgroundGlow: '#f3e8ff', primary: '#9333ea', 
+      primaryGlow: '#c084fc', surface: '#ffffff', card: '#ffffff', 
+      foreground: '#3b0764', mutedForeground: '#7e22ce', radius: '1.75rem'
+    },
+    layout: {
+      heroStyle: 'inset', navStyle: 'tall', density: 'airy', 
+      fontScale: 'lg', buttonStyle: 'soft', cardStyle: 'elevated', headingWeight: 'medium'
+    },
+    swatches: { background: '#faf5ff', backgroundGlow: '#f3e8ff', primary: '#9333ea', surface: '#ffffff' }
+  }
+]
+
 function themeRadiusLabel(radius) {
   return RADIUS_OPTIONS.find((o) => o.value === radius)?.label || radius || 'Soft'
 }
@@ -500,7 +654,10 @@ export default function ThemePage() {
   const [presetId, setPresetId] = useState('midnight_ember')
   const [tokens, setTokens] = useState(emptyTokens)
   const [layout, setLayout] = useState(emptyLayout)
-  const [presets, setPresets] = useState([])
+  
+  // ✅ Initialize presets with DEFAULT_PRESETS so they show instantly
+  const [presets, setPresets] = useState(DEFAULT_PRESETS)
+  
   const [fontAllowlist, setFontAllowlist] = useState([])
   const [options, setOptions] = useState({
     heroStyles: ['inset', 'fullBleed', 'framed', 'cinematic', 'compact'],
@@ -522,7 +679,10 @@ export default function ThemePage() {
     setPresetId(settings.presetId || 'midnight_ember')
     setTokens({ ...emptyTokens, ...(settings.tokens || {}) })
     setLayout({ ...emptyLayout, ...(settings.layout || {}) })
-    setPresets(settings.presets || [])
+    
+    // ✅ Fallback to DEFAULT_PRESETS if API returns empty or nothing
+    setPresets(settings.presets?.length ? settings.presets : DEFAULT_PRESETS)
+    
     setFontAllowlist(settings.fontAllowlist || [])
     if (settings.options) setOptions(settings.options)
   }
@@ -780,9 +940,9 @@ export default function ThemePage() {
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                      {(options.headingWeights || Object.keys(HEADING_WEIGHT_LABELS)).map((v) => (
-                        <SelectItem key={v} value={v}>{HEADING_WEIGHT_LABELS[v] || v}</SelectItem>
-                      ))}
+                          {(options.headingWeights || Object.keys(HEADING_WEIGHT_LABELS)).map((v) => (
+                            <SelectItem key={v} value={v}>{HEADING_WEIGHT_LABELS[v] || v}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -834,9 +994,9 @@ export default function ThemePage() {
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                      {(options.buttonStyles || Object.keys(BUTTON_STYLE_LABELS)).map((v) => (
-                        <SelectItem key={v} value={v}>{BUTTON_STYLE_LABELS[v] || v}</SelectItem>
-                      ))}
+                          {(options.buttonStyles || Object.keys(BUTTON_STYLE_LABELS)).map((v) => (
+                            <SelectItem key={v} value={v}>{BUTTON_STYLE_LABELS[v] || v}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -849,9 +1009,9 @@ export default function ThemePage() {
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                      {(options.cardStyles || Object.keys(CARD_STYLE_LABELS)).map((v) => (
-                        <SelectItem key={v} value={v}>{CARD_STYLE_LABELS[v] || v}</SelectItem>
-                      ))}
+                          {(options.cardStyles || Object.keys(CARD_STYLE_LABELS)).map((v) => (
+                            <SelectItem key={v} value={v}>{CARD_STYLE_LABELS[v] || v}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -869,27 +1029,27 @@ export default function ThemePage() {
                       >
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                      {(options.heroStyles || []).map((v) => (
-                        <SelectItem key={v} value={v}>{HERO_STYLE_LABELS[v] || v}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2">
-                  <Label>Nav style</Label>
-                  <Select
-                    value={layout.navStyle}
-                    disabled={!canEdit}
-                    onValueChange={(v) => setLayout((prev) => ({ ...prev, navStyle: v }))}
-                  >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {(options.navStyles || []).map((v) => (
-                        <SelectItem key={v} value={v}>{NAV_STYLE_LABELS[v] || v}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                          {(options.heroStyles || []).map((v) => (
+                            <SelectItem key={v} value={v}>{HERO_STYLE_LABELS[v] || v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Nav style</Label>
+                      <Select
+                        value={layout.navStyle}
+                        disabled={!canEdit}
+                        onValueChange={(v) => setLayout((prev) => ({ ...prev, navStyle: v }))}
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {(options.navStyles || []).map((v) => (
+                            <SelectItem key={v} value={v}>{NAV_STYLE_LABELS[v] || v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="grid gap-2">
                       <Label>Spacing density</Label>
                       <Select

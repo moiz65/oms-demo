@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Menu, X, Phone, MapPin, ShoppingCart, Search, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
-import logo from "@/assets/main_logo.png";
+import logo from "@/assets/bunmates.jpg";
 import { Cart } from "./Cart";
 import { DeliveryPopup } from "./DeliveryPopup";
 import { useCartStore } from "../../store/CartStore";
@@ -154,8 +154,8 @@ export function Navbar() {
                 <div className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[80px] lg:w-[80px] rounded-full bg-card border border-border flex items-center justify-center overflow-hidden">
                   <img
                     src={logo}
-                    alt="Studio 7teas"
-                    className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[95px] lg:w-[150px] object-cover"
+                    alt="Bun Mates"
+                    className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[95px] lg:w-[150px] object-contain"
                   />
                 </div>
               </Link>
