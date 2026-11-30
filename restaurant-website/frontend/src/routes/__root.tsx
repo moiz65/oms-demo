@@ -65,7 +65,6 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
 function ErrorComponent({
   error,
   reset,
@@ -119,9 +118,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         { name: "theme-color", content: "#0a0a0a" },
         { title: "Studio 7teas — Premium Ordering Management" },
-        { name: "description", content: "Premium red & black ordering management system for modern restaurants. Lightning-fast catalog, real-time orders, and beautiful dashboards." },
-        { property: "og:title", content: "Studio 7teas — Premium Ordering Management" },
-        { property: "og:description", content: "Premium red & black ordering management system for modern restaurants." },
         {
           name: "description",
           content:
@@ -150,7 +146,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     component: RootComponent,
     notFoundComponent: NotFoundComponent,
     errorComponent: ErrorComponent,
-  });
   },
 );
 
@@ -174,8 +169,6 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <WebsiteThemeSync />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
       <ThemeProvider>
         <MetaPixelSpaPageViews />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

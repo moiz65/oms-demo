@@ -102,7 +102,7 @@ const navItems = [
       { title: 'Users & Roles', href: '/settings/users' },
       { title: 'Roles', href: '/settings/roles' },
       { title: 'Branches', href: '/settings/branches' },
-      { title: 'Appearance', href: '/settings/appearance' },
+      // { title: 'Appearance', href: '/settings/appearance' },
     ],
   },
 ]
