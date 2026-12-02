@@ -65,7 +65,14 @@ async function emailImageSource(value, attachments, imageCids) {
   const filename = match[1]
   if (imageCids.has(filename)) return `cid:${imageCids.get(filename)}`
 
-  const content = await fs.readFile(path.join(UPLOADS_DIR, filename))
+  let content
+  try {
+    content = await fs.readFile(path.join(UPLOADS_DIR, filename))
+  } catch (err) {
+    // An image missing on this server (e.g. uploads not deployed) must not block the email
+    console.warn(`[EMAIL] Skipping missing email image ${filename}: ${err.message}`)
+    return ''
+  }
   const cid = `uploaded-image-${attachments.length}@restaurant-admin`
   const extension = path.extname(filename).toLowerCase()
   const contentType = {

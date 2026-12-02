@@ -1456,7 +1456,7 @@ export async function sendCartOfferEmail(id, body, actor) {
   } catch (err) {
     if (err instanceof ApiError) throw err
     console.error(`[abandoned-cart-notifications] Failed to email cart ${id}`, err)
-    throw new ApiError(502, 'Offer email could not be sent. Check the SMTP settings and try again.')
+    throw new ApiError(502, `Offer email could not be sent: ${err.message || 'unknown error'}`)
   }
 }
 
