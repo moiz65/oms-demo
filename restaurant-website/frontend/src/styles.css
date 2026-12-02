@@ -227,7 +227,7 @@ html[data-color-mode="solid"] body {
   background-image: none;
 }
 
-html[data-color-mode="solid"] [data-theme-navbar]:not([data-nav-style="comfortable"]) {
+html[data-color-mode="solid"] [data-theme-navbar]:not([data-nav-style="comfortable"]):not([data-nav-style="pill"]) {
   background: color-mix(in oklab, var(--background) 94%, var(--surface));
 }
 
@@ -1054,6 +1054,32 @@ html[data-card-layout="row"] [data-theme-product-card] {
   border-radius: 0;
   background: transparent !important;
   box-shadow: none;
+}
+
+html[data-card-layout] [data-theme-product-card] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Keep media areas free of theme/card backgrounds across every layout.
+   Images must remain fully visible instead of being covered by a card or
+   gradient fallback while the card still provides spacing and text surfaces. */
+.theme-hero-section [class*="aspect-["],
+.theme-hero-section [class*="rounded-none"],
+.theme-hero-section [class*="rounded-xl"],
+.theme-hero-section [class*="rounded-2xl"],
+.theme-hero-section [class*="rounded-3xl"] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-card-layout]
+  :is([data-theme-product-card], [data-theme-layout-card][data-theme-product-card])
+  [data-theme-layout-card],
+.theme-product-grid [data-theme-product-card] .bg-transparent,
+.theme-product-grid [data-theme-product-card] [class*="bg-gradient-to-"]:not(.gradient-image-overlay) {
+  background-color: transparent !important;
+  background-image: none !important;
 }
 
 /* Shared themed form control look */

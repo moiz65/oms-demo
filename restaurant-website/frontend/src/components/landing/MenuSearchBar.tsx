@@ -17,8 +17,6 @@ export function MenuSearchBar() {
     setSearchQuery(value);
     if (value.trim()) {
       clearCategoryFilter();
-      // Defer scroll so filtered results render first
-      requestAnimationFrame(() => focusMenu());
     }
   };
 
@@ -30,6 +28,7 @@ export function MenuSearchBar() {
             <Search className="h-5 w-5 text-primary ml-3 shrink-0" />
             <input
               type="text"
+              aria-label="Search menu"
               value={searchQuery}
               onChange={(e) => applySearch(e.target.value)}
               onKeyDown={(e) => {
