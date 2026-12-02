@@ -204,10 +204,10 @@ export function Hero() {
             className={cn(
               "pointer-events-none absolute inset-0 z-10",
               cinematic
-                ? "bg-gradient-to-t from-black/80 via-black/20 to-transparent"
+                ? "bg-black/50"
                 : compactHero
-                  ? "bg-gradient-to-l from-black/75 via-black/20 to-transparent"
-                  : "bg-gradient-to-t from-black/65 via-black/10 to-transparent",
+                  ? "bg-black/50"
+                  : "bg-black/50",
             )}
           />
           <AnimatePresence initial={false} custom={direction} mode="wait">

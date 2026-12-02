@@ -21,9 +21,7 @@ export type ThemeLayout = {
     | "split"
     | "compact"
     | "list"
-    | "overlay"
     | "minimal"
-    | "glass"
     | "banner"
     | "round"
     | "mini"
@@ -303,6 +301,10 @@ export function normalizeTheme(raw: Partial<WebsiteTheme> | null | undefined): W
     layout: {
       ...DEFAULT_THEME.layout,
       ...(raw?.layout || {}),
+      cardLayout:
+        raw?.layout?.cardLayout === "glass" || raw?.layout?.cardLayout === "overlay"
+          ? "classic"
+          : raw?.layout?.cardLayout || DEFAULT_THEME.layout.cardLayout,
       navStyle: isNavStyle(requestedNavStyle) ? requestedNavStyle : DEFAULT_THEME.layout.navStyle,
       sectionOrder,
     },

@@ -537,12 +537,6 @@ html[data-card-layout="list"] [data-theme-layout-card]:not([data-theme-product-c
   border-left-color: var(--primary);
 }
 
-html[data-card-layout="overlay"] [data-theme-layout-card]:not([data-theme-product-card]) {
-  border-radius: calc(var(--radius) + 0.4rem);
-  background: color-mix(in oklab, var(--card) 86%, transparent) !important;
-  backdrop-filter: blur(18px) saturate(135%);
-}
-
 @media (max-width: 639px) {
   body {
     background-attachment: scroll;
@@ -1038,6 +1032,12 @@ html[data-card-style="glass"]
   box-shadow: 0 16px 44px -28px color-mix(in oklab, var(--primary) 44%, transparent);
 }
 
+html[data-card-style="glass"] [data-theme-product-card] {
+  background: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none;
+}
+
 html[data-card-layout="classic"] [data-theme-product-card] {
   border-radius: calc(var(--radius) + 0.75rem);
 }
@@ -1056,31 +1056,35 @@ html[data-card-layout="row"] [data-theme-product-card] {
   box-shadow: none;
 }
 
-html[data-card-layout] [data-theme-product-card] {
-  background-color: transparent !important;
-  background-image: none !important;
+/* The same image layer is used by every product-card layout. Force the
+   media image to fill and cover its own box, independently of card styles. */
+[data-theme-product-card] [data-product-image] {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  visibility: visible !important;
+  z-index: 10 !important;
 }
 
-/* Keep media areas free of theme/card backgrounds across every layout.
-   Images must remain fully visible instead of being covered by a card or
-   gradient fallback while the card still provides spacing and text surfaces. */
-.theme-hero-section [class*="aspect-["],
-.theme-hero-section [class*="rounded-none"],
-.theme-hero-section [class*="rounded-xl"],
-.theme-hero-section [class*="rounded-2xl"],
-.theme-hero-section [class*="rounded-3xl"] {
-  background-color: transparent !important;
-  background-image: none !important;
+html[data-card-layout="banner"] [data-theme-product-card] {
+  min-height: 12rem;
 }
 
-html[data-card-layout]
-  :is([data-theme-product-card], [data-theme-layout-card][data-theme-product-card])
-  [data-theme-layout-card],
-.theme-product-grid [data-theme-product-card] .bg-transparent,
-.theme-product-grid [data-theme-product-card] [class*="bg-gradient-to-"]:not(.gradient-image-overlay) {
-  background-color: transparent !important;
-  background-image: none !important;
+html[data-card-layout="round"] [data-theme-product-card] {
+  min-height: 16rem;
+  padding-top: 6rem;
 }
+
+html[data-card-layout="row"] [data-theme-product-card] [data-product-image],
+html[data-card-layout="mini"] [data-theme-product-card] [data-product-image] {
+  object-fit: cover !important;
+}
+
 
 /* Shared themed form control look */
 .theme-field {

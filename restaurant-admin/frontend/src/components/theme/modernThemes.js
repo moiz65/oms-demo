@@ -10,15 +10,15 @@ function theme(id, name, vibe, colors, radius, layout) {
   const vibeSettings = {
     obsidian_gold: { fontDisplay: 'Playfair Display', fontSans: 'Manrope', pageWidth: 'compact', pageStyle: 'editorial', productLayout: 'grid', cardLayout: 'split' },
     fresh_market: { fontDisplay: 'Outfit', fontSans: 'DM Sans', pageWidth: 'standard', pageStyle: 'minimal', productLayout: 'grid', cardLayout: 'classic' },
-    neon_street: { fontDisplay: 'Space Grotesk', fontSans: 'Inter', pageWidth: 'wide', pageStyle: 'immersive', productLayout: 'compact', cardLayout: 'overlay' },
+    neon_street: { fontDisplay: 'Space Grotesk', fontSans: 'Inter', pageWidth: 'wide', pageStyle: 'immersive', productLayout: 'compact', cardLayout: 'classic' },
     clean_slate: { fontDisplay: 'Sora', fontSans: 'Source Sans 3', pageWidth: 'full', pageStyle: 'minimal', productLayout: 'list', cardLayout: 'list' },
     terracotta_table: { fontDisplay: 'Playfair Display', fontSans: 'DM Sans', pageWidth: 'compact', pageStyle: 'editorial', productLayout: 'grid', cardLayout: 'split' },
-    glossy_aurora: { fontDisplay: 'Sora', fontSans: 'Inter', pageWidth: 'wide', pageStyle: 'immersive', productLayout: 'grid', cardLayout: 'overlay' },
+    glossy_aurora: { fontDisplay: 'Sora', fontSans: 'Inter', pageWidth: 'wide', pageStyle: 'immersive', productLayout: 'grid', cardLayout: 'classic' },
     soft_cloud: { fontDisplay: 'Outfit', fontSans: 'Nunito Sans', pageWidth: 'standard', pageStyle: 'minimal', productLayout: 'compact', cardLayout: 'compact' },
     aesthetic_sage: { fontDisplay: 'Playfair Display', fontSans: 'Manrope', pageWidth: 'compact', pageStyle: 'editorial', productLayout: 'list', cardLayout: 'list' },
     retro_diner: { fontDisplay: 'Poppins', fontSans: 'Source Sans 3', pageWidth: 'wide', pageStyle: 'standard', productLayout: 'compact', cardLayout: 'split' },
     royal_fancy: { fontDisplay: 'Playfair Display', fontSans: 'Manrope', pageWidth: 'compact', pageStyle: 'editorial', productLayout: 'grid', cardLayout: 'split' },
-    candy_kids: { fontDisplay: 'Poppins', fontSans: 'Nunito Sans', pageWidth: 'wide', pageStyle: 'immersive', productLayout: 'compact', cardLayout: 'overlay' },
+    candy_kids: { fontDisplay: 'Poppins', fontSans: 'Nunito Sans', pageWidth: 'wide', pageStyle: 'immersive', productLayout: 'compact', cardLayout: 'classic' },
     desi_heritage: { fontDisplay: 'Playfair Display', fontSans: 'Lato', pageWidth: 'standard', pageStyle: 'editorial', productLayout: 'grid', cardLayout: 'split' },
   }[id] || { fontDisplay: 'Space Grotesk', fontSans: 'Inter', pageWidth: 'standard', pageStyle: 'standard', productLayout: 'grid', cardLayout: 'classic' }
   const { fontDisplay, fontSans, pageWidth, pageStyle, productLayout, cardLayout } = vibeSettings
@@ -63,13 +63,13 @@ export const MODERN_THEMES = [
     '#0b0b0c', '#2a2110', '#a16207', '#ca8a04', '#141416', '#1c1c1f', '#f7f3e8', '#b3ac9c',
   ], '0.35rem', {
     heroStyle: 'cinematic',
-    navStyle: 'minimal',
+    navStyle: 'compact',
     density: 'spacious',
     fontScale: 'lg',
     buttonStyle: 'square',
     cardStyle: 'flat',
     headingWeight: 'medium',
-    sectionOrder: SECTIONS.story,
+    sectionOrder: SECTIONS.ordering,
   }),
   theme('fresh_market', 'Green Bistro', 'Fresh green dining identity with a clean, confident menu.', [
     '#f7faf7', '#dcfce7', '#15803d', '#16a34a', '#ffffff', '#ffffff', '#10231a', '#4b6356',
