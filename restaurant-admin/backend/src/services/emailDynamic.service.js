@@ -5,7 +5,7 @@ import pool from '../config/database.js'
 
 class DynamicEmailService {
   constructor(encryptionKey) {
-    this.encryptionKey = encryptionKey || process.env.EMAIL_ENCRYPTION_KEY || 'default-key-change-in-production'
+    this.encryptionKey = encryptionKey || process.env.EMAIL_ENCRYPTION_KEY || 'default-key'
     this.transports = new Map()
   }
 
@@ -44,9 +44,14 @@ class DynamicEmailService {
     }
 
     const credentials = emailConfig.encrypted_credentials || {}
-    const auth = credentials.password
-      ? { user: credentials.username || emailConfig.email, pass: credentials.password }
-      : undefined
+    if (!credentials.password) {
+      throw new Error(
+        credentials.decryptFailed
+          ? 'Saved email credentials cannot be decrypted. EMAIL_ENCRYPTION_KEY on this server differs from the key used when the configuration was saved. Edit the configuration and re-enter the password.'
+          : 'Email password is missing. Edit the configuration and enter the password.'
+      )
+    }
+    const auth = { user: credentials.username || emailConfig.email, pass: credentials.password }
 
     return {
       host: emailConfig.smtp_host,

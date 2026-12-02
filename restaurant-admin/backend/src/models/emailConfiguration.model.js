@@ -91,8 +91,8 @@ class EmailConfigurationModel {
       
       return JSON.parse(decrypted)
     } catch (error) {
-      console.error('Decryption error:', error)
-      return encryptedData
+      console.error('[EMAIL] Could not decrypt saved credentials - EMAIL_ENCRYPTION_KEY differs from the key used when they were saved:', error.message)
+      return { decryptFailed: true }
     }
   }
 

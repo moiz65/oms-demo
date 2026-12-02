@@ -90,6 +90,13 @@ function createTransportFromConfig(activeConfig) {
   if (!activeConfig.smtp_host) {
     throw new Error(`Active email configuration "${activeConfig.name}" has no SMTP host`)
   }
+  if (!credentials.password) {
+    throw new Error(
+      credentials.decryptFailed
+        ? `Saved credentials for "${activeConfig.name}" cannot be decrypted. EMAIL_ENCRYPTION_KEY differs from the key used when it was saved; edit the configuration and re-enter the password.`
+        : `Active email configuration "${activeConfig.name}" has no password`,
+    )
+  }
   return nodemailer.createTransport({
     host: activeConfig.smtp_host,
     port: Number(activeConfig.smtp_port) || 465,
