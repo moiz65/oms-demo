@@ -17,7 +17,7 @@ import {
   type ThemeLayout,
   type WebsiteTheme,
 } from "@/lib/theme";
-import fallbackLogo from "@/assets/bunmates.JPG?url";
+import fallbackLogo from "@/assets/bunmates.jpg?url";
 
 const PREVIEW_MESSAGE = "restaurant-theme-preview";
 const PREVIEW_READY_MESSAGE = "restaurant-theme-preview-ready";

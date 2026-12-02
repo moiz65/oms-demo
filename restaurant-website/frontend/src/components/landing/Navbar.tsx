@@ -13,7 +13,7 @@ import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
 import { fetchTrackingSettings } from "@/lib/api";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
-import defaultLogo from "@/assets/bunmates.JPG?url";
+import defaultLogo from "@/assets/bunmates.jpg?url";
 import { cn } from "@/lib/utils";
 import type { NavStyle } from "@/lib/theme";
 
