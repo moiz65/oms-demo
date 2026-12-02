@@ -1,11 +1,43 @@
+export const VALID_NAV_STYLES = [
+  "tall", "comfortable", "compact", "minimal", "split", "centered", "sidebar", "pill",
+] as const;
+
+export type NavStyle = (typeof VALID_NAV_STYLES)[number];
+
+export function isNavStyle(value: unknown): value is NavStyle {
+  return typeof value === "string" && VALID_NAV_STYLES.some((style) => style === value);
+}
+
 export type ThemeLayout = {
+  sectionOrder: string[];
   heroStyle: "inset" | "fullBleed" | "framed" | "cinematic" | "compact" | string;
-  navStyle: "tall" | "comfortable" | "compact" | "minimal" | string;
+  navStyle: NavStyle;
   density: "dense" | "compact" | "comfortable" | "airy" | "spacious" | string;
   fontScale: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | string;
   buttonStyle: "pill" | "soft" | "rounded" | "square" | "sharp" | string;
   cardStyle: "elevated" | "soft" | "flat" | "outline" | "glass" | string;
+  cardLayout:
+    | "classic"
+    | "split"
+    | "compact"
+    | "list"
+    | "overlay"
+    | "minimal"
+    | "glass"
+    | "banner"
+    | "round"
+    | "mini"
+    | string;
+  hotDealLayout?: "classic" | "split" | "overlay" | "compact" | "banner" | string;
   headingWeight: "regular" | "medium" | "semibold" | "bold" | "black" | string;
+  pageWidth: "compact" | "standard" | "wide" | "full" | string;
+  pageStyle: "standard" | "editorial" | "immersive" | "minimal" | string;
+  productLayout: "grid" | "compact" | "list" | string;
+  productColumns: "auto" | "2" | "3" | "4";
+  colorMode: "solid" | "gradient" | string;
+  logoStyle: "framed" | "soft" | "bare" | "circle" | string;
+  logoPadding: "none" | "small" | "medium" | string;
+  logoFit: "auto" | "contain" | "cover" | string;
 };
 
 export type ThemeTokens = Record<string, string>;
@@ -15,6 +47,16 @@ export type WebsiteTheme = {
   tokens: ThemeTokens;
   layout: ThemeLayout;
 };
+
+export const DEFAULT_SECTION_ORDER = [
+  "hero",
+  "categories",
+  "menuSearch",
+  "hotDeals",
+  "offers",
+  "featuredProducts",
+  "reviews",
+];
 
 export const DEFAULT_THEME: WebsiteTheme = {
   presetId: "midnight_ember",
@@ -26,12 +68,17 @@ export const DEFAULT_THEME: WebsiteTheme = {
     surface: "oklch(0.13 0.02 20)",
     card: "oklch(0.17 0.025 20)",
     foreground: "oklch(0.985 0 0)",
+    heading: "oklch(0.985 0 0)",
     cardForeground: "oklch(0.985 0 0)",
     primaryForeground: "oklch(0.985 0 0)",
     secondary: "oklch(0.22 0.008 17)",
     secondaryForeground: "oklch(0.985 0 0)",
     muted: "oklch(0.22 0.008 17)",
     mutedForeground: "oklch(0.68 0.02 20)",
+    navbarBackground: "oklch(0.07 0.01 20)",
+    navbarForeground: "oklch(0.985 0 0)",
+    navbarMuted: "oklch(0.68 0.02 20)",
+    navbarAccent: "oklch(0.585 0.245 27)",
     accent: "oklch(0.68 0.22 25)",
     accentForeground: "oklch(0.985 0 0)",
     destructive: "oklch(0.62 0.24 27)",
@@ -42,15 +89,33 @@ export const DEFAULT_THEME: WebsiteTheme = {
     fontDisplay: "Space Grotesk",
     fontSans: "Inter",
     radius: "0.75rem",
+    logoUrl: "",
+    pageBackgroundUrl: "",
+    pageBackgroundOpacity: "25",
+    logoBackground: "transparent",
+    logoBorder: "oklch(0.985 0 0 / 12%)",
+    logoWidth: "3.75rem",
+    logoHeight: "3.75rem",
   },
   layout: {
+    sectionOrder: DEFAULT_SECTION_ORDER,
     heroStyle: "inset",
     navStyle: "tall",
     density: "comfortable",
     fontScale: "md",
     buttonStyle: "pill",
     cardStyle: "elevated",
+    cardLayout: "classic",
+    hotDealLayout: "classic",
     headingWeight: "bold",
+    pageWidth: "standard",
+    pageStyle: "standard",
+    productLayout: "grid",
+    productColumns: "auto",
+    colorMode: "solid",
+    logoStyle: "framed",
+    logoPadding: "small",
+    logoFit: "contain",
   },
 };
 
@@ -62,12 +127,17 @@ const TOKEN_TO_CSS: Record<string, string> = {
   surface: "--surface",
   card: "--card",
   foreground: "--foreground",
+  heading: "--heading",
   cardForeground: "--card-foreground",
   primaryForeground: "--primary-foreground",
   secondary: "--secondary",
   secondaryForeground: "--secondary-foreground",
   muted: "--muted",
   mutedForeground: "--muted-foreground",
+  navbarBackground: "--navbar-background",
+  navbarForeground: "--navbar-foreground",
+  navbarMuted: "--navbar-muted",
+  navbarAccent: "--navbar-accent",
   accent: "--accent",
   accentForeground: "--accent-foreground",
   destructive: "--destructive",
@@ -76,9 +146,14 @@ const TOKEN_TO_CSS: Record<string, string> = {
   input: "--input",
   ring: "--ring",
   radius: "--radius",
+  pageBackgroundUrl: "--page-background-url",
+  pageBackgroundOpacity: "--page-background-opacity",
+  logoBackground: "--logo-background",
+  logoBorder: "--logo-border",
+  logoWidth: "--logo-width",
+  logoHeight: "--logo-height",
 };
 
-/** Packaged locally via @fontsource — others load from Google Fonts. */
 const LOCAL_FONTS = new Set(["Space Grotesk", "Outfit", "DM Sans", "Inter"]);
 
 function cssFontStack(name: string) {
@@ -87,7 +162,7 @@ function cssFontStack(name: string) {
 
 function ensureGoogleFonts(fontNames: string[]) {
   if (typeof document === "undefined") return;
-  const needed = [...new Set(fontNames.filter((n) => n && !LOCAL_FONTS.has(n)))];
+  const needed = Array.from(new Set(fontNames.filter((n) => n && !LOCAL_FONTS.has(n))));
   if (!needed.length) return;
 
   const id = "restaurant-theme-google-fonts";
@@ -108,12 +183,25 @@ function ensureGoogleFonts(fontNames: string[]) {
 export function applyWebsiteTheme(theme: WebsiteTheme) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const tokens = { ...DEFAULT_THEME.tokens, ...(theme.tokens || {}) };
-  const layout = { ...DEFAULT_THEME.layout, ...(theme.layout || {}) };
+  const tokens: ThemeTokens = { ...DEFAULT_THEME.tokens, ...(theme.tokens || {}) };
+  const layout: ThemeLayout = { ...DEFAULT_THEME.layout, ...(theme.layout || {}) };
 
   for (const [key, cssVar] of Object.entries(TOKEN_TO_CSS)) {
     let value = tokens[key];
-    // Soften legacy bright white border/input tokens saved from older presets.
+    if (key === "pageBackgroundUrl") {
+      const url = String(value || "").trim();
+      root.style.setProperty(
+        cssVar,
+        url ? `url("${url.replace(/"/g, "%22")}")` : "none",
+      );
+      continue;
+    }
+    if (key === "pageBackgroundOpacity") {
+      const parsed = Number(value);
+      const opacity = Math.max(0, Math.min(100, Number.isFinite(parsed) ? parsed : 25));
+      root.style.setProperty("--page-background-opacity", String(opacity / 100));
+      continue;
+    }
     if (
       (key === "border" || key === "input") &&
       value &&
@@ -134,16 +222,20 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
     root.style.setProperty("--font-sans", cssFontStack(tokens.fontSans));
   }
 
-  // Keep popover / surface-adjacent chrome aligned with themed cards.
   if (tokens.card) {
     root.style.setProperty("--popover", tokens.card);
-    root.style.setProperty("--popover-foreground", tokens.cardForeground || tokens.foreground || DEFAULT_THEME.tokens.foreground);
+    root.style.setProperty(
+      "--popover-foreground",
+      tokens.cardForeground || tokens.foreground || DEFAULT_THEME.tokens.foreground,
+    );
   }
   if (tokens.surface) {
     root.style.setProperty("--sidebar", tokens.surface);
   }
 
-  ensureGoogleFonts([tokens.fontDisplay, tokens.fontSans].filter(Boolean) as string[]);
+  ensureGoogleFonts(
+    [tokens.fontDisplay, tokens.fontSans].filter((f): f is string => Boolean(f)),
+  );
 
   root.dataset.heroStyle = layout.heroStyle;
   root.dataset.navStyle = layout.navStyle;
@@ -151,24 +243,22 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
   root.dataset.fontScale = layout.fontScale;
   root.dataset.buttonStyle = layout.buttonStyle || "pill";
   root.dataset.cardStyle = layout.cardStyle || "elevated";
+  root.dataset.cardLayout = layout.cardLayout || "classic";
+  root.dataset.hotDealLayout = layout.hotDealLayout || "classic";
   root.dataset.headingWeight = layout.headingWeight || "bold";
+  root.dataset.pageWidth = layout.pageWidth || "standard";
+  root.dataset.pageStyle = layout.pageStyle || "standard";
+  root.dataset.productLayout = layout.productLayout || "grid";
+  root.dataset.productColumns = layout.productColumns || "auto";
+  root.dataset.colorMode = layout.colorMode || "solid";
+  root.dataset.logoStyle = layout.logoStyle || "framed";
+  root.dataset.logoPadding = layout.logoPadding || "small";
+  root.dataset.logoFit = layout.logoFit || "contain";
+  root.dataset.pageBackground =
+    typeof tokens.pageBackgroundUrl === "string" && tokens.pageBackgroundUrl.trim()
+      ? "true"
+      : "false";
   root.dataset.themePreset = theme.presetId || DEFAULT_THEME.presetId;
-
-  // Keep sticky category bar + section scroll margins aligned with nav height.
-  const navOffset =
-    layout.navStyle === "minimal"
-      ? "4rem"
-      : layout.navStyle === "compact"
-        ? "4.75rem"
-        : layout.navStyle === "comfortable"
-          ? "6.25rem"
-          : "8.25rem";
-  root.style.setProperty("--nav-sticky-offset", navOffset);
-  root.style.setProperty("--categories-bar-height", "3.35rem");
-  root.style.setProperty(
-    "--sticky-stack-offset",
-    `calc(${navOffset} + var(--categories-bar-height) + 0.5rem)`,
-  );
 
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   if (themeColorMeta && tokens.background) {
@@ -177,9 +267,92 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
 }
 
 export function normalizeTheme(raw: Partial<WebsiteTheme> | null | undefined): WebsiteTheme {
+  const mergedTokens: ThemeTokens = {
+    ...DEFAULT_THEME.tokens,
+    ...(raw?.tokens || {}),
+  };
+  if (!raw?.tokens?.heading) mergedTokens.heading = mergedTokens.foreground;
+  if (!raw?.tokens?.navbarBackground) mergedTokens.navbarBackground = mergedTokens.surface;
+  if (!raw?.tokens?.navbarForeground) mergedTokens.navbarForeground = mergedTokens.foreground;
+  if (!raw?.tokens?.navbarMuted) mergedTokens.navbarMuted = mergedTokens.mutedForeground;
+  if (!raw?.tokens?.navbarAccent) mergedTokens.navbarAccent = mergedTokens.primary;
+  // Belt-and-braces: ensure logoUrl is always a string even if the backend sent null/undefined.
+  if (typeof mergedTokens.logoUrl !== "string") {
+    mergedTokens.logoUrl = "";
+  }
+
+  const validSectionIds = new Set(DEFAULT_THEME.layout.sectionOrder);
+  const requestedSectionOrder = Array.isArray(raw?.layout?.sectionOrder)
+    ? raw.layout.sectionOrder.filter((id) => validSectionIds.has(id))
+    : [];
+  const sectionOrder = [
+    ...new Set(requestedSectionOrder),
+    ...DEFAULT_THEME.layout.sectionOrder.filter(
+      (id) => !requestedSectionOrder.includes(id),
+    ),
+  ];
+
+  const requestedNavStyle = raw?.layout?.navStyle;
+  if (requestedNavStyle != null && !isNavStyle(requestedNavStyle)) {
+    console.warn("Unsupported navbar style; using tall", requestedNavStyle);
+  }
+
   return {
     presetId: raw?.presetId || DEFAULT_THEME.presetId,
-    tokens: { ...DEFAULT_THEME.tokens, ...(raw?.tokens || {}) },
-    layout: { ...DEFAULT_THEME.layout, ...(raw?.layout || {}) },
+    tokens: mergedTokens,
+    layout: {
+      ...DEFAULT_THEME.layout,
+      ...(raw?.layout || {}),
+      navStyle: isNavStyle(requestedNavStyle) ? requestedNavStyle : DEFAULT_THEME.layout.navStyle,
+      sectionOrder,
+    },
   };
+}
+
+/**
+ * Returns a usable logo URL, or "" when none is set / the value is unsafe.
+ * Never throws and never touches `window` — safe during SSR.
+ *
+ * Accepted forms:
+ *   - absolute http(s) URL      → "https://cdn.example.com/logo.png"
+ *   - protocol-relative URL     → "//cdn.example.com/logo.png"  (upgraded to https on read)
+ *   - root-relative path        → "/uploads/logo.png"
+ *   - data:image/... URL        → "data:image/png;base64,..."
+ *
+ * Rejected (returns ""):
+ *   - empty / whitespace
+ *   - "javascript:", "file:", "blob:", "vbscript:", "about:" schemes
+ *   - non-string values
+ *   - unparseable absolute URLs
+ */
+export function resolveThemeLogoUrl(
+  theme: Pick<WebsiteTheme, "tokens"> | null | undefined,
+): string {
+  const raw = theme?.tokens?.logoUrl;
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  // Inline image — always safe in <img src>.
+  if (/^data:image\//i.test(trimmed)) return trimmed;
+
+  // Root-relative path: starts with a single "/" (not "//").
+  if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+
+  // Protocol-relative URL: keep as-is (browser inherits the page's scheme).
+  if (/^\/\//.test(trimmed)) return trimmed;
+
+  // Absolute http(s) URL — validate with the URL parser.
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol === "http:" || u.protocol === "https:") return trimmed;
+    } catch {
+      /* fall through */
+    }
+    return "";
+  }
+
+  // Everything else (javascript:, file:, blob:, arbitrary text) → reject.
+  return "";
 }

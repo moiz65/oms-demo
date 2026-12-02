@@ -16,6 +16,7 @@ export function BreakfastProducts() {
 
   return (
     <ProductSection
+      sectionId="breakfast"
       title="Breakfast"
       eyebrow="Morning Favorites"
       subtitle="Start your day with our freshly prepared breakfast menu."

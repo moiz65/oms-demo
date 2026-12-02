@@ -1,6 +1,8 @@
 import {
   BUTTON_STYLES,
   CARD_STYLES,
+  CARD_LAYOUTS,
+  HOT_DEAL_LAYOUTS,
   DEFAULT_PRESET_ID,
   DENSITIES,
   FONT_ALLOWLIST,
@@ -10,6 +12,14 @@ import {
   HERO_STYLES,
   listThemePresets,
   NAV_STYLES,
+  PAGE_STYLES,
+  PAGE_WIDTHS,
+  PRODUCT_LAYOUTS,
+  PRODUCT_COLUMNS,
+  COLOR_MODES,
+  LOGO_STYLES,
+  LOGO_FITS,
+  LOGO_PADDINGS,
 } from '../constants/themePresets.js'
 import {
   findThemeSettings,
@@ -18,7 +28,15 @@ import {
 import { ApiError } from '../utils/response.js'
 
 const FONT_IDS = new Set(FONT_ALLOWLIST.map((f) => f.id))
-
+const SECTION_ORDER = [
+  'hero',
+  'categories',
+  'menuSearch',
+  'hotDeals',
+  'offers',
+  'featuredProducts',
+  'reviews',
+]
 const TOKEN_KEYS = [
   'primary',
   'primaryGlow',
@@ -27,12 +45,21 @@ const TOKEN_KEYS = [
   'surface',
   'card',
   'foreground',
+  'heading',
   'cardForeground',
   'primaryForeground',
   'secondary',
   'secondaryForeground',
   'muted',
   'mutedForeground',
+  'navbarBackground',
+  'navbarForeground',
+  'navbarMuted',
+  'navbarAccent',
+  'logoBackground',
+  'logoBorder',
+  'logoWidth',
+  'logoHeight',
   'accent',
   'accentForeground',
   'destructive',
@@ -43,11 +70,26 @@ const TOKEN_KEYS = [
   'fontDisplay',
   'fontSans',
   'radius',
+  'logoUrl',
+  'pageBackgroundUrl',
+  'pageBackgroundOpacity',
 ]
 
 function pickTokens(source = {}, fallback = {}) {
   const out = { ...fallback }
   for (const key of TOKEN_KEYS) {
+    if (key === 'logoUrl' || key === 'pageBackgroundUrl') {
+      if (source[key] != null) out[key] = String(source[key]).trim()
+      continue
+    }
+    for (const key of ['logoWidth', 'logoHeight']) {
+      if (
+        out[key] != null &&
+        !/^(auto|\d{1,5}(?:\.\d+)?(?:%|px|rem|em|vh))$/.test(String(out[key]))
+      ) {
+        throw new ApiError(400, `${key} must use %, px, rem, em, vh, or auto`)
+      }
+    }
     if (source[key] != null && String(source[key]).trim() !== '') {
       out[key] = String(source[key]).trim()
     }
@@ -57,6 +99,13 @@ function pickTokens(source = {}, fallback = {}) {
   }
   if (out.fontSans && !FONT_IDS.has(out.fontSans)) {
     throw new ApiError(400, `Unsupported body font: ${out.fontSans}`)
+  }
+  if (out.pageBackgroundOpacity != null) {
+    const opacity = Number(out.pageBackgroundOpacity)
+    if (!Number.isFinite(opacity) || opacity < 0 || opacity > 100) {
+      throw new ApiError(400, 'pageBackgroundOpacity must be between 0 and 100')
+    }
+    out.pageBackgroundOpacity = String(Math.round(opacity))
   }
   return out
 }
@@ -69,6 +118,13 @@ function pickEnum(source, key, allowed, layout, label) {
   layout[key] = source[key]
 }
 
+function pickSectionOrder(value, fallback = SECTION_ORDER) {
+  const requested = Array.isArray(value) ? value : fallback
+  const valid = requested.filter((id) => SECTION_ORDER.includes(id))
+  const unique = [...new Set(valid)]
+  return [...unique, ...SECTION_ORDER.filter((id) => !unique.includes(id))]
+}
+
 function pickLayout(source = {}, fallback = {}) {
   const layout = { ...fallback }
   pickEnum(source, 'heroStyle', HERO_STYLES, layout)
@@ -77,7 +133,18 @@ function pickLayout(source = {}, fallback = {}) {
   pickEnum(source, 'fontScale', FONT_SCALES, layout)
   pickEnum(source, 'buttonStyle', BUTTON_STYLES, layout)
   pickEnum(source, 'cardStyle', CARD_STYLES, layout)
+  pickEnum(source, 'cardLayout', CARD_LAYOUTS, layout)
+  pickEnum(source, 'hotDealLayout', HOT_DEAL_LAYOUTS, layout)
   pickEnum(source, 'headingWeight', HEADING_WEIGHTS, layout)
+  pickEnum(source, 'pageWidth', PAGE_WIDTHS, layout)
+  pickEnum(source, 'pageStyle', PAGE_STYLES, layout)
+  pickEnum(source, 'productLayout', PRODUCT_LAYOUTS, layout)
+  pickEnum(source, 'productColumns', PRODUCT_COLUMNS, layout)
+  pickEnum(source, 'colorMode', COLOR_MODES, layout)
+  pickEnum(source, 'logoStyle', LOGO_STYLES, layout)
+  pickEnum(source, 'logoPadding', LOGO_PADDINGS, layout)
+  pickEnum(source, 'logoFit', LOGO_FITS, layout)
+  layout.sectionOrder = pickSectionOrder(source.sectionOrder, fallback.sectionOrder)
   return layout
 }
 
@@ -94,7 +161,17 @@ export async function getThemeSettings() {
       fontScales: FONT_SCALES,
       buttonStyles: BUTTON_STYLES,
       cardStyles: CARD_STYLES,
+      cardLayouts: CARD_LAYOUTS,
+      hotDealLayouts: HOT_DEAL_LAYOUTS,
       headingWeights: HEADING_WEIGHTS,
+      pageWidths: PAGE_WIDTHS,
+      pageStyles: PAGE_STYLES,
+      productLayouts: PRODUCT_LAYOUTS,
+      productColumns: PRODUCT_COLUMNS,
+      colorModes: COLOR_MODES,
+      logoStyles: LOGO_STYLES,
+      logoFits: LOGO_FITS,
+      logoPaddings: LOGO_PADDINGS,
     },
   }
 }
@@ -127,12 +204,13 @@ export async function updateThemeSettings(body = {}) {
   if (body.presetId != null) {
     const requested = String(body.presetId)
     const known = listThemePresets().some((p) => p.id === requested)
-    if (!known) throw new ApiError(400, 'Unknown theme preset')
-    const preset = getThemePreset(requested)
-    presetId = preset.id
-    if (applyingPresetOnly) {
-      tokens = { ...preset.tokens }
-      layout = { ...preset.layout }
+    if (known) {
+      const preset = getThemePreset(requested)
+      presetId = preset.id
+      if (applyingPresetOnly) {
+        tokens = { ...preset.tokens }
+        layout = { ...preset.layout }
+      }
     }
   }
 
@@ -162,7 +240,17 @@ export async function updateThemeSettings(body = {}) {
       fontScales: FONT_SCALES,
       buttonStyles: BUTTON_STYLES,
       cardStyles: CARD_STYLES,
+      cardLayouts: CARD_LAYOUTS,
+      hotDealLayouts: HOT_DEAL_LAYOUTS,
       headingWeights: HEADING_WEIGHTS,
+      pageWidths: PAGE_WIDTHS,
+      pageStyles: PAGE_STYLES,
+      productLayouts: PRODUCT_LAYOUTS,
+      productColumns: PRODUCT_COLUMNS,
+      colorModes: COLOR_MODES,
+      logoStyles: LOGO_STYLES,
+      logoFits: LOGO_FITS,
+      logoPaddings: LOGO_PADDINGS,
     },
   }
 }

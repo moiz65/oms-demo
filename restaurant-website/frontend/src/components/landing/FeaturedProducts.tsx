@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { ProductSection } from "./ProductSection";
 import { useMenuStore } from "@/store/MenuStore";
 import { useMenuLoading } from "@/hooks/useMenuProducts";
-import { toDisplayProduct, type DisplayProduct, type MenuCategory } from "@/lib/api";
+import { resolveMediaUrl, toDisplayProduct, type DisplayProduct, type MenuCategory } from "@/lib/api";
 
 function getCategoryIcon(slug?: string) {
   switch (slug) {
@@ -174,35 +174,48 @@ export function FeaturedProducts() {
           <div className="space-y-12">
             {categorySubsections.map(({ category, products }) => {
               const Icon = getCategoryIcon(category.slug);
+              const backgroundImage = resolveMediaUrl(category.image);
 
               return (
                 <div key={category.id} id={`category-${category.slug || category.id}`} className="theme-scroll-clear">
                   <div className="relative rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-primary/40 p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    {backgroundImage ? (
+                      <>
+                        <img
+                          src={backgroundImage}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/70" aria-hidden="true" />
+                      </>
+                    ) : null}
                     <div className="relative z-10">
-                      <span className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-primary-foreground/15 text-primary-foreground border border-primary-foreground/20 mb-2 inline-block">
+                      <span className={`text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border mb-2 inline-block ${backgroundImage ? "bg-white/15 text-white border-white/20" : "bg-primary-foreground/15 text-primary-foreground border-primary-foreground/20"}`}>
                         CATEGORY SELECTION
                       </span>
-                      <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display text-primary-foreground">
+                      <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display ${backgroundImage ? "text-white" : "text-primary-foreground"}`}>
                         {category.name} RANGE
                       </h2>
-                      <p className="text-xs sm:text-sm text-primary-foreground/80 mt-1 max-w-xl">
+                      <p className={`text-xs sm:text-sm mt-1 max-w-xl ${backgroundImage ? "text-white/80" : "text-primary-foreground/80"}`}>
                         Handcrafted with signature ingredients — order online for quick Karachi delivery.
                       </p>
                     </div>
 
                     <div className="relative z-10 shrink-0 flex items-center gap-2">
-                      <span className="text-xs font-bold bg-primary-foreground text-primary px-3 py-1.5 rounded-full shadow-md">
+                      <span className={`text-xs font-bold px-3 py-1.5 rounded-full shadow-md ${backgroundImage ? "bg-white text-black" : "bg-primary-foreground text-primary"}`}>
                         {products.length} {products.length === 1 ? "Item" : "Items"}
                       </span>
                     </div>
 
-                    <Icon className="absolute -right-4 -bottom-6 h-36 w-36 text-primary-foreground/10 pointer-events-none" />
+                    <Icon className={`absolute -right-4 -bottom-6 h-36 w-36 pointer-events-none ${backgroundImage ? "text-white/10" : "text-primary-foreground/10"}`} />
                   </div>
 
                   <ProductSection
                     showHeader={false}
                     products={products}
                     loading={false}
+                    smartSort
                     emptyMessage="No items in this section."
                   />
                 </div>

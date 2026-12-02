@@ -531,7 +531,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 
                 <div className="space-y-4">
                   {/* Title and Full Name */}
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="text-sm font-semibold block mb-2">Title</label>
                       <select
@@ -544,7 +544,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         <option value="Mrs.">Mrs.</option>
                       </select>
                     </div>
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <label className="text-sm font-semibold block mb-2">Full Name *</label>
                       <div className="relative">
                         <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -560,7 +560,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
 
                   {/* Mobile Numbers */}
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="text-sm font-semibold block mb-2">Mobile Number *</label>
                       <div className="relative">
@@ -637,7 +637,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   {/* Delivery Type */}
                   <div>
                     <label className="text-sm font-semibold block mb-2">Delivery Type *</label>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <button
                         onClick={() => setDeliveryType("delivery")}
                         className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 transition-all cursor-pointer ${

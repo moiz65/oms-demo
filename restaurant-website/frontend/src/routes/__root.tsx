@@ -13,7 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { fetchPublicAppearance } from "@/lib/api";
 import { MetaPixelSpaPageViews } from "@/components/MetaPixel";
-import { ThemeProvider } from "@/components/ThemeProvider";
+import { ThemeProvider, useWebsiteTheme } from "@/components/ThemeProvider";
 
 const WEBSITE_THEME_VARIABLES = {
   background: "--background",
@@ -168,8 +168,8 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <WebsiteThemeSync />
       <ThemeProvider>
+        <WebsiteThemeSync />
         <MetaPixelSpaPageViews />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
@@ -179,6 +179,7 @@ function RootComponent() {
 }
 
 function WebsiteThemeSync() {
+  const { isPreview } = useWebsiteTheme();
   const { data: theme, error } = useQuery({
     queryKey: ["public-appearance"],
     queryFn: fetchPublicAppearance,
@@ -191,7 +192,7 @@ function WebsiteThemeSync() {
   }, [error]);
 
   useEffect(() => {
-    if (!theme) return;
+    if (!theme || isPreview) return;
     const root = document.documentElement;
     Object.values(WEBSITE_THEME_VARIABLES).forEach((variable) => {
       root.style.removeProperty(variable);
@@ -202,7 +203,7 @@ function WebsiteThemeSync() {
         root.style.setProperty(variable, color);
       }
     }
-  }, [theme]);
+  }, [theme, isPreview]);
 
   return null;
 }

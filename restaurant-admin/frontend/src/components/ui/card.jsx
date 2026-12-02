@@ -1,13 +1,17 @@
 import * as React from "react"
+import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
 function Card({
   className,
+  asChild = false,
   ...props
 }) {
+  const Comp = asChild ? Slot.Root : "div"
+
   return (
-    <div
+    <Comp
       data-slot="card"
       className={cn(
         "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
@@ -34,10 +38,13 @@ function CardHeader({
 
 function CardTitle({
   className,
+  asChild = false,
   ...props
 }) {
+  const Comp = asChild ? Slot.Root : "div"
+
   return (
-    <div
+    <Comp
       data-slot="card-title"
       className={cn("leading-none font-semibold", className)}
       {...props} />
@@ -73,9 +80,12 @@ function CardAction({
 
 function CardContent({
   className,
+  asChild = false,
   ...props
 }) {
-  return (<div data-slot="card-content" className={cn("px-6", className)} {...props} />);
+  const Comp = asChild ? Slot.Root : "div"
+
+  return (<Comp data-slot="card-content" className={cn("px-6", className)} {...props} />);
 }
 
 function CardFooter({
