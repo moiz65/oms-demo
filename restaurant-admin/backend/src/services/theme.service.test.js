@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import pool from '../config/database.js'
 import { getThemeSettings, updateThemeSettings } from './theme.service.js'
+import { mapThemeSettings } from '../models/theme.model.js'
 
 test('exposes and saves all supported navbar styles while rejecting invalid styles', async (t) => {
   let row
@@ -19,6 +20,35 @@ test('exposes and saves all supported navbar styles while rejecting invalid styl
       return [{ affectedRows: 1 }]
     }
     throw new Error(`Unexpected query: ${sql}`)
+  })
+
+  test('retires product overlay layouts while preserving existing themes', async (t) => {
+    for (const cardLayout of ['glass', 'overlay']) {
+      const mapped = mapThemeSettings({ layout: JSON.stringify({ cardLayout, hotDealLayout: 'overlay' }) })
+      assert.equal(mapped.layout.cardLayout, 'classic')
+      assert.equal(mapped.layout.hotDealLayout, 'overlay')
+    }
+
+    let row = { layout: JSON.stringify({ cardLayout: 'glass', hotDealLayout: 'overlay' }) }
+    t.mock.method(pool, 'query', async (sql, params) => {
+      if (sql.startsWith('SELECT * FROM website_theme_settings')) return [[row]]
+      if (sql.includes('INSERT INTO website_theme_settings')) {
+        row = { id: params.id, preset_id: params.presetId, tokens: params.tokens, layout: params.layout }
+        return [{ affectedRows: 1 }]
+      }
+      throw new Error(`Unexpected query: ${sql}`)
+    })
+
+    const settings = await getThemeSettings()
+    assert.equal(settings.layout.cardLayout, 'classic')
+    assert.ok(!settings.options.cardLayouts.includes('glass'))
+    assert.ok(!settings.options.cardLayouts.includes('overlay'))
+    assert.ok(settings.options.hotDealLayouts.includes('overlay'))
+    const saved = await updateThemeSettings({ layout: { density: 'compact' } })
+    assert.equal(saved.layout.cardLayout, 'classic')
+    assert.equal(saved.layout.hotDealLayout, 'overlay')
+    await assert.rejects(updateThemeSettings({ layout: { cardLayout: 'glass' } }), /cardLayout must be one of/)
+    await assert.rejects(updateThemeSettings({ layout: { cardLayout: 'overlay' } }), /cardLayout must be one of/)
   })
 
   const styles = ['tall', 'comfortable', 'compact', 'minimal', 'split', 'centered', 'sidebar', 'pill']

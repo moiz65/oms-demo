@@ -81,7 +81,7 @@ const LAYOUT_PRESETS = [
       fontScale: 'md',
       buttonStyle: 'pill',
       cardStyle: 'glass',
-      cardLayout: 'glass',
+      cardLayout: 'classic',
       hotDealLayout: 'overlay',
       headingWeight: 'black',
       pageWidth: 'wide',
@@ -197,7 +197,7 @@ function Wireframe({ preset }) {
             className={cn(
               'overflow-hidden border border-border/60 bg-card',
               cardLayout === 'list' ? 'flex h-3 items-center gap-1 p-0.5' : 'h-6',
-              cardLayout === 'overlay' || cardLayout === 'glass' ? 'rounded-lg border-primary/20 bg-primary/15' : 'rounded-md',
+              'rounded-md',
               cardLayout === 'minimal' && 'border-transparent bg-transparent',
             )}
           >

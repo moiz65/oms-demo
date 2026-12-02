@@ -1,5 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Minus, Plus, ShoppingBag, Star, Utensils, X } from "lucide-react";
+import {
+  Loader2,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Star,
+  Utensils,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SectionHeader } from "./HotDeals";
 import { Skeleton } from "../ui/skeleton";
@@ -15,45 +23,39 @@ import {
 } from "@/lib/api";
 import { formatAmount } from "@/lib/formatters";
 import { META_CURRENCY, trackViewContent } from "@/lib/metaPixel";
+import fallbackProductImage from "@/assets/pr1.jpg";
 
 /* ================================================================== */
 /* Layout definitions                                                  */
 /* ================================================================== */
 
 export type ProductCardLayout =
-  | "classic" // vertical card, 4:3 image on top
-  | "horizontal" // image left, details right
-  | "overlay" // 4:5 poster, gradient + text on image
-  | "tile" // compact square tile, centered text
-  | "row" // text-first menu row, thumbnail right
-  | "minimal" // borderless, big square image, clean text below
-  | "glass" // 4:5 image with floating frosted info panel
-  | "banner" // wide hero card, text left / big image right
-  | "round" // circular image overlapping the card top
-  | "mini"; // dense one-line item with small thumbnail
+  | "classic"
+  | "horizontal"
+  | "tile"
+  | "row"
+  | "minimal"
+  | "banner"
+  | "round"
+  | "mini";
 
 export const PRODUCT_CARD_LAYOUTS: { id: ProductCardLayout; label: string }[] = [
   { id: "classic", label: "Classic" },
   { id: "horizontal", label: "Split" },
-  { id: "overlay", label: "Poster" },
   { id: "tile", label: "Compact" },
   { id: "row", label: "List" },
   { id: "minimal", label: "Minimal" },
-  { id: "glass", label: "Glass" },
   { id: "banner", label: "Banner" },
   { id: "round", label: "Round" },
   { id: "mini", label: "Dense" },
 ];
 
-/** Grid classes tuned for each layout (used on the grid wrapper). */
 export const layoutGridClass: Record<ProductCardLayout, string> = {
   classic: "grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6",
   horizontal: "grid-cols-2 sm:grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-5",
-  overlay: "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5",
   tile: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4",
   row: "grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 sm:gap-x-6 gap-y-0",
   minimal: "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6",
-  glass: "grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6",
   banner: "grid-cols-2 sm:grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6",
   round: "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-14 pt-12",
   mini: "grid-cols-2 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3",
@@ -62,11 +64,9 @@ export const layoutGridClass: Record<ProductCardLayout, string> = {
 const SKELETON_COUNT: Record<ProductCardLayout, number> = {
   classic: 4,
   horizontal: 4,
-  overlay: 4,
   tile: 4,
   row: 4,
   minimal: 4,
-  glass: 3,
   banner: 2,
   round: 4,
   mini: 6,
@@ -74,7 +74,6 @@ const SKELETON_COUNT: Record<ProductCardLayout, number> = {
 
 const LAYOUT_IDS = PRODUCT_CARD_LAYOUTS.map((l) => l.id) as string[];
 
-/** Maps the theme's `cardLayout` value to a card layout. Accepts layout ids directly, plus aliases. */
 function cardLayoutForTheme(value: string): ProductCardLayout {
   if (LAYOUT_IDS.includes(value)) return value as ProductCardLayout;
   switch (value) {
@@ -115,9 +114,7 @@ type ProductSectionProps = {
   showHeader?: boolean;
   enableDrinks?: boolean;
   sectionId?: string;
-  /** Force a specific card layout. When omitted, the website theme decides. */
   cardLayout?: ProductCardLayout;
-  /** Rank available, popular, tagged, and discounted products first. */
   smartSort?: boolean;
 };
 
@@ -237,7 +234,6 @@ export function ProductSection({
     const base = Number(
       selectedVariation ? selectedVariation.price || 0 : selectedProduct.price,
     );
-    // A selected size uses ONLY its own sale price (never the product-level one).
     const rawSale = selectedVariation
       ? selectedVariation.discountedPrice
       : selectedProduct.discountedPrice;
@@ -582,7 +578,7 @@ function OptionGroup({ title, children }: { title: string; children: ReactNode }
 }
 
 /* ================================================================== */
-/* Skeletons (one per layout so loading never "jumps")                 */
+/* Skeletons                                                           */
 /* ================================================================== */
 
 function ProductSkeleton({ layout, compactDesktop }: { layout: ProductCardLayout; compactDesktop: boolean }) {
@@ -613,9 +609,6 @@ function ProductSkeleton({ layout, compactDesktop }: { layout: ProductCardLayout
           </div>
         </div>
       );
-    case "overlay":
-    case "glass":
-      return <Skeleton className="aspect-[4/5] rounded-3xl" />;
     case "tile":
       return (
         <div className="rounded-3xl border border-border bg-card p-3">
@@ -647,7 +640,7 @@ function ProductSkeleton({ layout, compactDesktop }: { layout: ProductCardLayout
             <Skeleton className="h-3 w-2/3" />
             <Skeleton className="mt-4 h-10 w-32 rounded-full" />
           </div>
-          <Skeleton className={`m-3 mb-0 aspect-[4/3] shrink-0 rounded-2xl sm:mb-3 sm:aspect-auto sm:w-[45%] ${compactDesktop ? "lg:mb-0 lg:aspect-[4/3] lg:w-auto" : ""}`} />
+          <Skeleton className={`m-3 mb-0 aspect-[4/3] w-full shrink-0 rounded-2xl sm:mb-3 sm:aspect-auto sm:w-[45%] ${compactDesktop ? "lg:mb-0 lg:aspect-[4/3] lg:w-full" : ""}`} />
         </div>
       );
     case "round":
@@ -767,11 +760,10 @@ function SeoMeta({
   );
 }
 
-/**
- * Image area. The parent MUST be `relative` with a definite size
- * (aspect ratio, fixed w/h, or stretched flex/absolute). The image fills it
- * with absolute positioning so it can never collapse or overflow.
- */
+/* ================================================================== */
+/* ImageBox — always visible, never collapses                          */
+/* ================================================================== */
+
 function ImageBox({
   className = "",
   onClick,
@@ -784,32 +776,61 @@ function ImageBox({
   return (
     <div
       onClick={onClick}
-      className={`relative overflow-hidden bg-transparent ${className}`}
+      className={`relative overflow-hidden bg-muted/20 ${className}`}
     >
       {children}
     </div>
   );
 }
 
+/* ================================================================== */
+/* ProductImage — lazy + spinner + fallback                            */
+/* ================================================================== */
+
 function ProductImage({ p, unavailable }: { p: DisplayProduct; unavailable: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setLoaded(false);
+  }, [p.src]);
+
   if (!p.src) {
     return (
-      <div className="absolute inset-0 z-10 grid place-items-center">
+      <div className="absolute inset-0 z-10 grid place-items-center bg-muted/30">
         <Utensils className="h-10 w-10 text-muted-foreground/40" />
       </div>
     );
   }
+
   return (
-    <img
-      src={p.src}
-      alt={p.name}
-      itemProp="image"
-      loading="lazy"
-      decoding="async"
-      className={`absolute inset-0 z-10 h-full w-full object-cover transition-transform duration-500 ${
-        unavailable ? "opacity-55 grayscale" : "group-hover:scale-105"
-      }`}
-    />
+    <>
+      {!loaded ? (
+        <div className="absolute inset-0 z-0 grid place-items-center bg-muted/30">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground/40" />
+        </div>
+      ) : null}
+      <img
+        key={p.src}
+        src={p.src}
+        alt={p.name}
+        itemProp="image"
+        data-product-image
+        loading="lazy"
+        decoding="async"
+        style={{ objectFit: "cover", objectPosition: "center" }}
+        onLoad={() => setLoaded(true)}
+        onError={(event) => {
+          if (!event.currentTarget.dataset.fallbackApplied) {
+            event.currentTarget.dataset.fallbackApplied = "true";
+            event.currentTarget.src = fallbackProductImage;
+            setLoaded(true);
+          }
+        }}
+        className={`absolute inset-0 z-10 h-full w-full object-cover transition-transform duration-500 ${
+          unavailable ? "opacity-55 grayscale" : "group-hover:scale-105"
+        }`}
+      />
+    </>
   );
 }
 
@@ -890,7 +911,6 @@ function Price({
   );
 }
 
-/** Round "+" button (or an "Unavailable" chip). */
 function AddButton({
   p,
   onAdd,
@@ -925,7 +945,6 @@ function AddButton({
   );
 }
 
-/** Full-width pill button used by the tile and round layouts. */
 function WideAddButton({
   p,
   onAdd,
@@ -979,7 +998,7 @@ const cardBorder = (unavailable: boolean) =>
   unavailable ? "border-border opacity-90" : "border-border hover:border-primary/50";
 
 /* ================================================================== */
-/* 1. Classic — vertical card, 4:3 image on top                        */
+/* 1. Classic                                                          */
 /* ================================================================== */
 
 function ClassicCard({ p, i, onAddToCart }: CardProps) {
@@ -988,7 +1007,7 @@ function ClassicCard({ p, i, onAddToCart }: CardProps) {
     <motion.article
       {...articleAttrs}
       {...motionProps(i, unavailable)}
-      className={`group flex h-full flex-col overflow-hidden rounded-3xl border bg-card shadow-sm transition-colors ${cardBorder(unavailable)}`}
+      className={`group flex h-full flex-col overflow-hidden rounded-3xl border bg-transparent shadow-sm transition-colors ${cardBorder(unavailable)}`}
     >
       <ImageBox className="aspect-[4/3] cursor-pointer" onClick={onAddToCart}>
         <div className="absolute inset-0 bg-radial-glow opacity-30" />
@@ -1030,7 +1049,7 @@ function ClassicCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 2. Horizontal — image left, details right                           */
+/* 2. Horizontal — FIXED                                               */
 /* ================================================================== */
 
 function HorizontalCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
@@ -1039,9 +1058,14 @@ function HorizontalCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
     <motion.article
       {...articleAttrs}
       {...motionProps(i, unavailable)}
-      className={`group flex h-full min-h-[8.5rem] flex-col overflow-hidden rounded-3xl border bg-card shadow-sm transition-colors sm:flex-row ${compactDesktop ? "lg:flex-col" : ""} ${cardBorder(unavailable)}`}
+      className={`group flex h-full min-h-[8.5rem] flex-col overflow-hidden rounded-3xl border bg-transparent shadow-sm transition-colors sm:flex-row ${compactDesktop ? "lg:flex-col" : ""} ${cardBorder(unavailable)}`}
     >
-      <ImageBox className={`aspect-[4/3] w-full shrink-0 cursor-pointer sm:aspect-auto sm:w-44 ${compactDesktop ? "lg:aspect-[4/3] lg:w-full" : ""}`} onClick={onAddToCart}>
+      <ImageBox
+        className={`aspect-[4/3] w-full shrink-0 cursor-pointer sm:aspect-auto sm:w-44 ${
+          compactDesktop ? "lg:aspect-[4/3] lg:w-full" : ""
+        }`}
+        onClick={onAddToCart}
+      >
         <ProductImage p={p} unavailable={unavailable} />
         <StatusBadge
           unavailable={unavailable}
@@ -1075,55 +1099,7 @@ function HorizontalCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
 }
 
 /* ================================================================== */
-/* 3. Overlay — 4:5 poster, gradient + text on image                   */
-/* ================================================================== */
-
-function OverlayCard({ p, i, onAddToCart }: CardProps) {
-  const { hasDiscount, currentPrice, unavailable } = getPricing(p);
-  return (
-    <motion.article
-      {...articleAttrs}
-      {...motionProps(i, unavailable)}
-      onClick={onAddToCart}
-      className={`group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-3xl border bg-card shadow-sm transition-colors ${cardBorder(unavailable)}`}
-    >
-      <ImageBox className="absolute inset-0">
-        <ProductImage p={p} unavailable={unavailable} />
-      </ImageBox>
-      {/* readable-text gradient (always on top of the image) */}
-      <div className="gradient-image-overlay pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-
-      <StatusBadge
-        unavailable={unavailable}
-        product={p}
-        className="absolute top-3 left-3"
-      />
-      <RatingChip rating={p.rating} className="absolute top-3 right-3" />
-
-      <div className="absolute inset-x-0 bottom-0 z-30 flex flex-wrap items-end justify-between gap-2 p-3 sm:gap-3 sm:p-4">
-        <div className="min-w-0">
-          <h3
-            itemProp="name"
-            className="line-clamp-2 text-base leading-snug font-bold text-white drop-shadow"
-          >
-            {p.name}
-          </h3>
-          <p itemProp="description" className="mt-1 line-clamp-1 text-[11px] text-white/80">
-            {p.desc || DEFAULT_DESC}
-          </p>
-          <div className="mt-2">
-            <Price p={p} currentPrice={currentPrice} hasDiscount={hasDiscount} onImage />
-          </div>
-        </div>
-        <AddButton p={p} onAdd={onAddToCart} unavailable={unavailable} />
-      </div>
-      <SeoMeta p={p} currentPrice={currentPrice} unavailable={unavailable} />
-    </motion.article>
-  );
-}
-
-/* ================================================================== */
-/* 4. Tile — compact square tile, centered text                        */
+/* 4. Tile                                                             */
 /* ================================================================== */
 
 function TileCard({ p, i, onAddToCart }: CardProps) {
@@ -1132,7 +1108,7 @@ function TileCard({ p, i, onAddToCart }: CardProps) {
     <motion.article
       {...articleAttrs}
       {...motionProps(i, unavailable)}
-      className={`group flex h-full flex-col items-center rounded-3xl border bg-card p-3 text-center shadow-sm transition-colors ${cardBorder(unavailable)}`}
+      className={`group flex h-full flex-col items-center rounded-3xl border bg-transparent p-3 text-center shadow-sm transition-colors ${cardBorder(unavailable)}`}
     >
       <ImageBox
         className="aspect-square w-full cursor-pointer rounded-2xl"
@@ -1166,7 +1142,7 @@ function TileCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 5. Row — text-first menu row, thumbnail on the right                */
+/* 5. Row                                                              */
 /* ================================================================== */
 
 function RowCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
@@ -1224,7 +1200,7 @@ function RowCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
 }
 
 /* ================================================================== */
-/* 6. Minimal — borderless, big square image, clean text               */
+/* 6. Minimal                                                          */
 /* ================================================================== */
 
 function MinimalCard({ p, i, onAddToCart }: CardProps) {
@@ -1274,48 +1250,7 @@ function MinimalCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 7. Glass — 4:5 image with floating frosted info panel               */
-/* ================================================================== */
-
-function GlassCard({ p, i, onAddToCart }: CardProps) {
-  const { hasDiscount, currentPrice, unavailable } = getPricing(p);
-  return (
-    <motion.article
-      {...articleAttrs}
-      {...motionProps(i, unavailable)}
-      onClick={onAddToCart}
-      className={`group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-3xl border bg-card shadow-sm transition-colors ${cardBorder(unavailable)}`}
-    >
-      <ImageBox className="absolute inset-0">
-        <ProductImage p={p} unavailable={unavailable} />
-      </ImageBox>
-
-      <StatusBadge
-        unavailable={unavailable}
-        product={p}
-        className="absolute top-3 left-3"
-      />
-      <RatingChip rating={p.rating} className="absolute top-3 right-3" />
-
-      <div className="absolute inset-x-3 bottom-3 z-30 rounded-2xl border border-border/60 bg-background/80 p-3.5 backdrop-blur-md">
-        <h3 itemProp="name" className="line-clamp-1 text-base font-bold">
-          {p.name}
-        </h3>
-        <p itemProp="description" className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-          {p.desc || DEFAULT_DESC}
-        </p>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <Price p={p} currentPrice={currentPrice} hasDiscount={hasDiscount} />
-          <AddButton p={p} onAdd={onAddToCart} unavailable={unavailable} size="sm" />
-        </div>
-      </div>
-      <SeoMeta p={p} currentPrice={currentPrice} unavailable={unavailable} />
-    </motion.article>
-  );
-}
-
-/* ================================================================== */
-/* 8. Banner — wide hero card, text left / big image right             */
+/* 8. Banner — FIXED                                                   */
 /* ================================================================== */
 
 function BannerCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
@@ -1324,7 +1259,7 @@ function BannerCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
     <motion.article
       {...articleAttrs}
       {...motionProps(i, unavailable)}
-      className={`group flex h-full min-h-[12rem] flex-col-reverse overflow-hidden rounded-3xl border bg-gradient-to-br from-card to-surface shadow-sm transition-colors sm:flex-row ${compactDesktop ? "lg:flex-col-reverse" : ""} ${cardBorder(unavailable)}`}
+      className={`group flex h-full min-h-[12rem] flex-col-reverse overflow-hidden rounded-3xl border bg-transparent shadow-sm transition-colors sm:flex-row ${compactDesktop ? "lg:flex-col-reverse" : ""} ${cardBorder(unavailable)}`}
     >
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 p-3 sm:p-6">
         <div className="min-w-0">
@@ -1369,7 +1304,9 @@ function BannerCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
       </div>
 
       <ImageBox
-        className={`m-3 mb-0 aspect-[4/3] shrink-0 cursor-pointer rounded-2xl sm:mb-3 sm:aspect-auto sm:w-[45%] ${compactDesktop ? "lg:mb-0 lg:aspect-[4/3] lg:w-auto" : ""}`}
+        className={`m-3 mb-0 aspect-[4/3] w-full shrink-0 cursor-pointer rounded-2xl sm:mb-3 sm:aspect-auto sm:w-[45%] ${
+          compactDesktop ? "lg:mb-0 lg:aspect-[4/3] lg:w-full" : ""
+        }`}
         onClick={onAddToCart}
       >
         <ProductImage p={p} unavailable={unavailable} />
@@ -1380,7 +1317,7 @@ function BannerCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
 }
 
 /* ================================================================== */
-/* 9. Round — circular image overlapping the card top                  */
+/* 9. Round — FIXED (added bg-muted fallback)                          */
 /* ================================================================== */
 
 function RoundCard({ p, i, onAddToCart }: CardProps) {
@@ -1389,11 +1326,11 @@ function RoundCard({ p, i, onAddToCart }: CardProps) {
     <motion.article
       {...articleAttrs}
       {...motionProps(i, unavailable)}
-      className={`group relative flex h-full flex-col items-center rounded-3xl border bg-card px-3 pt-20 pb-4 text-center shadow-sm transition-colors sm:pt-24 ${cardBorder(unavailable)}`}
+      className={`group relative flex h-full flex-col items-center rounded-3xl border bg-transparent px-3 pt-20 pb-4 text-center shadow-sm transition-colors sm:pt-24 ${cardBorder(unavailable)}`}
     >
       <div className="absolute -top-10 left-1/2 -translate-x-1/2">
         <ImageBox
-          className="h-28 w-28 cursor-pointer rounded-full border-4 border-background shadow-lg sm:h-32 sm:w-32"
+          className="h-28 w-28 cursor-pointer rounded-full border-4 border-background bg-muted shadow-lg sm:h-32 sm:w-32"
           onClick={onAddToCart}
         >
           <ProductImage p={p} unavailable={unavailable} />
@@ -1429,7 +1366,7 @@ function RoundCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 10. Mini — dense one-line item with small thumbnail                 */
+/* 10. Mini — FIXED                                                    */
 /* ================================================================== */
 
 function MiniCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
@@ -1438,9 +1375,14 @@ function MiniCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
     <motion.article
       {...articleAttrs}
       {...motionProps(i, unavailable, false)}
-      className={`group flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-2.5 pr-3 shadow-sm transition-colors sm:flex-nowrap ${compactDesktop ? "lg:flex-wrap" : ""} ${cardBorder(unavailable)}`}
+      className={`group flex flex-wrap items-center gap-3 rounded-2xl border bg-transparent p-2.5 pr-3 shadow-sm transition-colors sm:flex-nowrap ${compactDesktop ? "lg:flex-wrap" : ""} ${cardBorder(unavailable)}`}
     >
-      <ImageBox className={`aspect-[4/3] w-full shrink-0 cursor-pointer rounded-xl sm:aspect-auto sm:h-16 sm:w-16 ${compactDesktop ? "lg:aspect-[4/3] lg:h-auto lg:w-full" : ""}`} onClick={onAddToCart}>
+      <ImageBox
+        className={`aspect-[4/3] w-full shrink-0 cursor-pointer rounded-xl sm:aspect-auto sm:h-16 sm:w-16 ${
+          compactDesktop ? "lg:aspect-[4/3] lg:w-full" : ""
+        }`}
+        onClick={onAddToCart}
+      >
         <ProductImage p={p} unavailable={unavailable} />
       </ImageBox>
 
@@ -1477,16 +1419,12 @@ export function ProductCard({ layout = "classic", ...props }: CardProps) {
   switch (layout) {
     case "horizontal":
       return <HorizontalCard {...props} />;
-    case "overlay":
-      return <OverlayCard {...props} />;
     case "tile":
       return <TileCard {...props} />;
     case "row":
       return <RowCard {...props} />;
     case "minimal":
       return <MinimalCard {...props} />;
-    case "glass":
-      return <GlassCard {...props} />;
     case "banner":
       return <BannerCard {...props} />;
     case "round":

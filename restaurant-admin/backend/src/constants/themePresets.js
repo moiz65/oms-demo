@@ -28,9 +28,7 @@ export const CARD_LAYOUTS = [
   'split',
   'compact',
   'list',
-  'overlay',
   'minimal',
-  'glass',
   'banner',
   'round',
   'mini',
@@ -261,7 +259,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'cinematic',
-      navStyle: 'minimal',
+      navStyle: 'compact',
       density: 'spacious',
       fontScale: 'lg',
       buttonStyle: 'square',
@@ -271,7 +269,7 @@ export const THEME_PRESETS = {
       pageStyle: 'editorial',
       productLayout: 'grid',
       cardLayout: 'split',
-      sectionOrder: ['hero', 'featuredProducts', 'reviews', 'categories', 'menuSearch', 'offers', 'hotDeals'],
+      sectionOrder: ['hero', 'categories', 'menuSearch', 'featuredProducts', 'hotDeals', 'offers', 'reviews'],
     },
   },
   fresh_market: {

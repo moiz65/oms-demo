@@ -110,9 +110,7 @@ const CARD_LAYOUT_LABELS = {
   split: 'Split media',
   compact: 'Compact tile',
   list: 'Horizontal list',
-  overlay: 'Image overlay',
   minimal: 'Minimal',
-  glass: 'Glass panel',
   banner: 'Featured banner',
   round: 'Round media',
   mini: 'Dense row',
@@ -278,6 +276,7 @@ function preserveChanges(saved, before, current) {
 
 function mergeLayout(layout) {
   const merged = { ...emptyLayout, ...(layout || {}) }
+  if (merged.cardLayout === 'glass' || merged.cardLayout === 'overlay') merged.cardLayout = 'classic'
   return { ...merged, sectionOrder: normalizeSectionOrder(merged.sectionOrder) }
 }
 
@@ -1128,7 +1127,8 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
   }, [])
 
   const scale = box.w > 0 ? box.w / PREVIEW_DESKTOP_WIDTH : 1
-  const iframeHeight = box.h > 0 ? Math.max(box.h / Math.max(scale, 0.01), 900) : 900
+  const safeScale = Math.min(1, Math.max(scale, 0.35))
+  const iframeHeight = box.h > 0 ? Math.max(box.h / safeScale, 900) : 900
 
   return (
     <div ref={boxRef} className="relative h-full min-h-[420px] w-full overflow-hidden bg-muted/40">
@@ -1161,7 +1161,8 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
         style={{
           width: PREVIEW_DESKTOP_WIDTH,
           height: iframeHeight,
-          transform: `scale(${scale})`,
+          transform: `scale(${safeScale})`,
+          transformOrigin: 'top left',
         }}
       />
     </div>
@@ -1227,7 +1228,11 @@ export default function ThemePage() {
     setFontAllowlist(settings.fontAllowlist || [])
     setOptions(Object.fromEntries(
       Object.entries(DEFAULT_OPTIONS).map(([key, fallback]) => [
-        key, Array.isArray(settings.options?.[key]) ? settings.options[key] : fallback,
+        key, Array.isArray(settings.options?.[key])
+          ? key === 'cardLayouts'
+            ? settings.options[key].filter((value) => value !== 'glass' && value !== 'overlay')
+            : settings.options[key]
+          : fallback,
       ]),
     ))
     setSavedSignature(stableStringify({ presetId: nextPresetId, tokens: resolvedTokens, layout: mergedLayout }))
@@ -1512,8 +1517,8 @@ export default function ThemePage() {
         </CardContent>
       </Card>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <Card className="xl:sticky xl:top-16 xl:max-h-[calc(100vh-5.5rem)] xl:overflow-hidden flex flex-col">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <Card className="lg:sticky lg:top-16 lg:h-[calc(100vh-5.5rem)] lg:max-h-[calc(100vh-5.5rem)] lg:overflow-hidden lg:flex lg:flex-col">
           <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-3 space-y-0 pb-3">
             <div>
               <CardTitle className="text-base">Fine-tune</CardTitle>
@@ -1535,7 +1540,7 @@ export default function ThemePage() {
                 <TabsTrigger value="layout" className="gap-1.5"><LayoutGrid className="h-3.5 w-3.5" />Layout</TabsTrigger>
               </TabsList>
 
-              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <div className="min-h-0 flex-1 overflow-y-scroll overscroll-contain pr-1 [scrollbar-gutter:stable]">
                 <TabsContent value="colors" className="mt-0 outline-none">
                   <div className="grid gap-2">
                     <div className="grid gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
@@ -1919,7 +1924,7 @@ export default function ThemePage() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden xl:sticky xl:top-16 xl:flex xl:h-[calc(100vh-5.5rem)] xl:flex-col">
+        <Card className="overflow-hidden lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-5.5rem)] lg:flex-col">
           <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-3 space-y-0 pb-3">
             <div>
               <CardTitle className="text-base">Live storefront</CardTitle>
