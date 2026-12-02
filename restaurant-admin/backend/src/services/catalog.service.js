@@ -1451,7 +1451,7 @@ export async function sendCartOfferEmail(id, body, actor) {
       discountPercent,
       expiresAt,
     })
-    if (!result.sent) throw new ApiError(503, 'Email is not configured. Set SMTP_HOST and SMTP_FROM, then restart the API.')
+    if (!result.sent) throw new ApiError(503, 'Email is not configured. Activate an email configuration in Settings > Integrations.')
     return { sent: true, email: cart.email }
   } catch (err) {
     if (err instanceof ApiError) throw err
