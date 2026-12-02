@@ -21,7 +21,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { formatAmount } from "@/lib/formatters";
 import { useCartStore, type CartItem } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
-import { resolveMediaUrl } from "@/lib/api";
+import { isMenuItemAvailable, resolveMediaUrl } from "@/lib/api";
 
 type CartProps = {
   isOpen: boolean;
@@ -169,33 +169,13 @@ function getEstimatedDeliveryInfo() {
   };
 }
 
-// Fallback items matching the demo image shakes & drinks
-const DEFAULT_POPULAR_ITEMS = [
-  {
-    id: "pop-pb-shake",
-    name: "Peanut Butter Shake",
-    price: 590,
-    src: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=300&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "pop-choco-oreo",
-    name: "Choco Oreo",
-    price: 550,
-    src: "https://images.unsplash.com/photo-1579954115545-a95591f28bfc?w=300&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "pop-cookies-cream",
-    name: "Cookies n Cream Shake",
-    price: 550,
-    src: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=300&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "pop-chocolate-shake",
-    name: "Chocolate Shake",
-    price: 500,
-    src: "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=300&auto=format&fit=crop&q=80",
-  },
-];
+const POPULAR_ITEMS_LIMIT = 8;
+const FALLBACK_ITEM_IMAGE =
+  "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=300&auto=format&fit=crop&q=80";
+// Categories that pair well with almost any order (drinks, sides, desserts)
+const COMPLEMENT_CATEGORY_PATTERN = /drink|beverage|shake|juice|side|fries|dessert|sweet/;
+
+type PopularItem = { id: string; name: string; price: number; src: string };
 
 export function Cart({
   isOpen,
@@ -231,36 +211,56 @@ export function Cart({
 
   const deliveryEstimate = useMemo(() => getEstimatedDeliveryInfo(), [isOpen]);
 
-  // Build "Popular with your order" list from menu drinks / products or defaults
-  const popularItems = useMemo(() => {
-    if (menuDrinks && menuDrinks.length > 0) {
-      return menuDrinks.slice(0, 8).map((d) => ({
+  // "Popular with your order": suggestions driven by what is currently in the cart
+  const popularItems = useMemo<PopularItem[]>(() => {
+    const inCartIds = new Set<string>();
+    for (const item of items) {
+      inCartIds.add(item.productId);
+      for (const line of item.offerBundle?.lines ?? []) inCartIds.add(line.productId);
+    }
+    const cartCategoryIds = new Set(
+      (menuProducts ?? [])
+        .filter((p) => inCartIds.has(p.id) && p.categoryId)
+        .map((p) => p.categoryId as string),
+    );
+
+    const scored: Array<PopularItem & { score: number; rating: number }> = [];
+
+    for (const p of menuProducts ?? []) {
+      if (inCartIds.has(p.id) || !isMenuItemAvailable(p)) continue;
+      let score = 0;
+      if (p.categoryId && cartCategoryIds.has(p.categoryId)) score += 3;
+      if (COMPLEMENT_CATEGORY_PATTERN.test(p.categorySlug ?? "")) score += 2;
+      if (p.isFeatured) score += 1;
+      // Variation products are added with their first variation, like the product popup default
+      const variation = p.variations?.[0];
+      scored.push({
+        id: p.id,
+        name: variation ? `${p.name} (${variation.name})` : p.name,
+        price: variation ? variation.discountedPrice || variation.price : p.discountedPrice || p.price,
+        src: resolveMediaUrl(p.image) || FALLBACK_ITEM_IMAGE,
+        score,
+        rating: p.rating ?? 0,
+      });
+    }
+
+    for (const d of menuDrinks ?? []) {
+      if (inCartIds.has(d.id) || !isMenuItemAvailable(d)) continue;
+      scored.push({
         id: d.id,
         name: d.name,
         price: d.price,
-        src: resolveMediaUrl(d.image) || DEFAULT_POPULAR_ITEMS[0].src,
-      }));
+        src: resolveMediaUrl(d.image) || FALLBACK_ITEM_IMAGE,
+        score: 2,
+        rating: 0,
+      });
     }
-    if (menuProducts && menuProducts.length > 0) {
-      const drinksOrSides = menuProducts.filter(
-        (p) =>
-          p.categorySlug?.includes("drink") ||
-          p.categorySlug?.includes("beverage") ||
-          p.categorySlug?.includes("shake") ||
-          p.categorySlug?.includes("side") ||
-          p.categorySlug?.includes("dessert")
-      );
-      if (drinksOrSides.length > 0) {
-        return drinksOrSides.slice(0, 8).map((p) => ({
-          id: p.id,
-          name: p.name,
-          price: p.discountedPrice || p.price,
-          src: resolveMediaUrl(p.image) || DEFAULT_POPULAR_ITEMS[0].src,
-        }));
-      }
-    }
-    return DEFAULT_POPULAR_ITEMS;
-  }, [menuDrinks, menuProducts]);
+
+    return scored
+      .sort((a, b) => b.score - a.score || b.rating - a.rating)
+      .slice(0, POPULAR_ITEMS_LIMIT)
+      .map(({ id, name, price, src }) => ({ id, name, price, src }));
+  }, [items, menuDrinks, menuProducts]);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "auto";
@@ -294,12 +294,7 @@ export function Cart({
     }
   };
 
-  const handleAddPopular = (item: {
-    id: string;
-    name: string;
-    price: number;
-    src: string;
-  }) => {
+  const handleAddPopular = (item: PopularItem) => {
     addItem({
       id: `popular-${item.id}-${Date.now()}`,
       productId: item.id,
@@ -652,6 +647,7 @@ export function Cart({
                   </button>
 
                   {/* Popular with your order Section */}
+                  {popularItems.length > 0 && (
                   <div className="space-y-2.5 pt-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -723,6 +719,7 @@ export function Cart({
                       ))}
                     </div>
                   </div>
+                  )}
 
                   {/* Summary / Bill Card */}
                   <div className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-xs space-y-3 mt-2">
