@@ -551,6 +551,8 @@ export type DisplayProduct = {
   currency: string;
   rating: number;
   tag?: string;
+  isFeatured?: boolean;
+  sortOrder?: number;
   src: string;
   discountedPrice?: number;
   stock?: number | null;
@@ -612,6 +614,8 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
     currency: "Rs ",
     rating: Number(product.rating ?? 4.5),
     tag: product.tag || (hasValidDiscount ? "OFFER" : undefined),
+    isFeatured: Boolean(product.isFeatured),
+    sortOrder: Number(product.sortOrder ?? 0),
     src,
     discountedPrice,
     stock: product.stock ?? null,
@@ -723,18 +727,38 @@ export type PublicWebsiteTheme = {
   presetId: string;
   tokens: Record<string, string>;
   layout: {
+    sectionOrder?: string[];
     heroStyle?: "inset" | "fullBleed" | "framed" | "cinematic" | "compact" | string;
     navStyle?: "tall" | "comfortable" | "compact" | "minimal" | string;
     density?: "dense" | "comfortable" | "compact" | "airy" | "spacious" | string;
     fontScale?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | string;
     buttonStyle?: "pill" | "soft" | "rounded" | "square" | "sharp" | string;
     cardStyle?: "elevated" | "soft" | "flat" | "outline" | "glass" | string;
+    cardLayout?:
+      | "classic"
+      | "split"
+      | "compact"
+      | "list"
+      | "overlay"
+      | "minimal"
+      | "glass"
+      | "banner"
+      | "round"
+      | "mini"
+      | string;
+    hotDealLayout?: "classic" | "split" | "overlay" | "compact" | "banner" | string;
     headingWeight?: "regular" | "medium" | "semibold" | "bold" | "black" | string;
+    pageWidth?: "compact" | "standard" | "wide" | "full" | string;
+    pageStyle?: "standard" | "editorial" | "immersive" | "minimal" | string;
+    productLayout?: "grid" | "compact" | "list" | string;
+    colorMode?: "solid" | "gradient" | string;
   };
 };
 
 export async function fetchWebsiteTheme(): Promise<PublicWebsiteTheme> {
-  const data = await parseResponse(await fetch(`${API_BASE}/public/theme`));
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/theme`, { cache: "no-store" }),
+  );
   const theme = data.theme || data;
   return {
     presetId: theme.presetId || "midnight_ember",

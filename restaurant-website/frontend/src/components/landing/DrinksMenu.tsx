@@ -40,6 +40,7 @@ export function DrinksMenu() {
   return (
     <div id="drinks" className="scroll-mt-28 md:scroll-mt-[7.25rem]">
       <ProductSection
+        sectionId="drinks-products"
         title="Drinks"
         eyebrow="Beverages"
         subtitle="Order on their own — or pick one when included with a combo deal."

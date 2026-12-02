@@ -42,9 +42,12 @@ export function Hero() {
   const framed = heroStyle === "framed";
   const compactHero = heroStyle === "compact";
   const cinematic = heroStyle === "cinematic";
+  const inset = heroStyle === "inset";
+  const framedCinematic = framed;
   const [remoteSlides, setRemoteSlides] = useState<Slide[] | null>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [direction, setDirection] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -71,13 +74,28 @@ export function Hero() {
   }, [remoteSlides]);
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length <= 1 || paused) return;
     const timer = setInterval(() => {
       setDirection(1);
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 4500);
     return () => window.clearInterval(timer);
-  }, [slides.length]);
+  }, [slides.length, paused]);
+
+  useEffect(() => {
+    if (!slides.length) return;
+    const preload = slides.slice(0, 4).map((slide) => {
+      const image = new Image();
+      image.src = slide.image;
+      return image;
+    });
+    return () => {
+      preload.forEach((image) => {
+        image.onload = null;
+        image.onerror = null;
+      });
+    };
+  }, [slides]);
 
   useEffect(() => {
     if (currentSlide >= slides.length) setCurrentSlide(0);
@@ -100,20 +118,62 @@ export function Hero() {
     <img
       src={active.image}
       alt={active.title}
-      className="h-full w-full object-cover object-top"
+      loading={currentSlide === 0 ? "eager" : "lazy"}
+      fetchPriority={currentSlide === 0 ? "high" : "low"}
+      decoding="async"
+      className="h-full w-full object-cover object-center"
     />
+  );
+
+  const heroCopy = (
+    <div
+      className={cn(
+        "absolute z-20",
+        cinematic
+          ? "inset-x-0 bottom-0 flex flex-col items-center px-4 pb-10 text-center sm:pb-12"
+          : compactHero
+            ? "right-3 bottom-3 max-w-[58%] text-right sm:right-5 sm:bottom-5"
+            : framedCinematic
+              ? "left-4 bottom-4 max-w-[75%] sm:left-7 sm:bottom-7"
+              : fullBleed
+                ? "left-5 bottom-5 max-w-[68%] sm:left-10 sm:bottom-10"
+                : "left-4 bottom-4 max-w-[72%] sm:left-6 sm:bottom-6",
+      )}
+    >
+      <span className="mb-2 inline-flex rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-bold tracking-[0.18em] text-white backdrop-blur-md sm:text-[10px]">
+        FRESHLY PREPARED
+      </span>
+      <h2
+        className={cn(
+          "line-clamp-2 font-display font-black leading-tight text-white drop-shadow-[0_3px_18px_rgba(0,0,0,0.55)]",
+          cinematic ? "text-2xl sm:text-4xl" : compactHero ? "text-base sm:text-xl" : "text-xl sm:text-3xl",
+        )}
+      >
+        {active.title}
+      </h2>
+      {active.ctaUrl ? (
+        <a
+          href={active.ctaUrl}
+          className="mt-3 inline-flex h-9 items-center rounded-full bg-gradient-primary px-4 text-xs font-bold text-primary-foreground shadow-glow sm:h-10 sm:px-5"
+        >
+          Order now
+        </a>
+      ) : null}
+    </div>
   );
 
   return (
     <section
       className={cn(
-        "relative pb-4 lg:pb-6",
-        fullBleed
-          ? "pt-20 sm:pt-24 md:pt-24 lg:pt-24"
-          : compactHero
-            ? "pt-24 sm:pt-28 md:pt-28 lg:pt-32"
-            : "pt-28 sm:pt-32 md:pt-36 lg:pt-40",
+        "theme-hero-section relative pb-4 lg:pb-6",
+        fullBleed ? "theme-hero-section--flush" : "theme-hero-section--inset",
+        compactHero && "theme-hero-section--compact",
       )}
+      data-theme-hero-style={heroStyle}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
     >
       <div
         className={cn(
@@ -136,10 +196,20 @@ export function Hero() {
             fullBleed
               ? "rounded-none border-y border-border/40 shadow-none"
               : framed
-                ? "rounded-xl sm:rounded-2xl border-2 border-border/80 shadow-2xl ring-1 ring-primary/15"
+                ? "rounded-xl sm:rounded-2xl border-2 border-border/80 shadow-2xl"
                 : "rounded-2xl sm:rounded-3xl border border-border/60 shadow-xl",
           )}
         >
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-0 z-10",
+              cinematic
+                ? "bg-gradient-to-t from-black/80 via-black/20 to-transparent"
+                : compactHero
+                  ? "bg-gradient-to-l from-black/75 via-black/20 to-transparent"
+                  : "bg-gradient-to-t from-black/65 via-black/10 to-transparent",
+            )}
+          />
           <AnimatePresence initial={false} custom={direction} mode="wait">
             <motion.div
               key={active.id}
@@ -159,6 +229,8 @@ export function Hero() {
               )}
             </motion.div>
           </AnimatePresence>
+
+          {heroCopy}
 
           {slides.length > 1 ? (
             <div className="absolute inset-x-0 bottom-4 flex justify-center items-center gap-2 z-10">

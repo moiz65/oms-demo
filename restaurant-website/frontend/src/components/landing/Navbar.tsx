@@ -1,8 +1,11 @@
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Menu, X, Phone, MapPin, ShoppingCart, Search, ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
-import logo from "@/assets/bunmates.jpg";
+import {
+  Menu, X, Phone, MapPin, ShoppingCart, Search, ChevronDown,
+  Flame, Tag, UtensilsCrossed, Star, Home, Sparkles,
+  Grid2x2, ArrowRight,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Cart } from "./Cart";
 import { DeliveryPopup } from "./DeliveryPopup";
 import { useCartStore } from "../../store/CartStore";
@@ -10,15 +13,141 @@ import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
 import { fetchTrackingSettings } from "@/lib/api";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
+import defaultLogo from "@/assets/bunmates.JPG?url";
 import { cn } from "@/lib/utils";
+import type { NavStyle } from "@/lib/theme";
 
-const links = [
-  { label: "Deals", href: "#deals" },
-  { label: "Offers", href: "#offers" },
-  { label: "Menu", href: "#menu-products" },
-  { label: "Reviews", href: "#reviews" },
+const LINKS = [
+  { label: "Home", href: "#top", icon: Home },
+  { label: "Deals", href: "#deals", icon: Flame },
+  { label: "Offers", href: "#offers", icon: Tag },
+  { label: "Menu", href: "#menu-products", icon: UtensilsCrossed },
+  { label: "Reviews", href: "#reviews", icon: Star },
 ];
 
+const FALLBACK_LOGO = defaultLogo;
+
+// ─────────────────────────────────────────────────────────────
+// NAYE NAV LAYOUTS (purane 4 bhi supported hain fallback ke liye)
+// ─────────────────────────────────────────────────────────────
+const NAV_DESIGNS = {
+  // ── PURANE (unchanged, backward compat) ──
+  tall:        { header: "border-b border-border/60 bg-background/90 backdrop-blur-xl" },
+  comfortable: { header: "px-2 py-2 sm:px-3 sm:py-2.5" },
+  compact:     { header: "border-b border-border bg-card/95 shadow-sm backdrop-blur-md" },
+  minimal:     { header: "border-b border-border/40 bg-background/85 backdrop-blur-md" },
+
+  // ── NAYE LAYOUTS ──
+  split: {
+    header: "border-b border-border/50 bg-gradient-to-r from-card via-background to-card",
+  },
+  centered: {
+    header: "border-b border-border/40 bg-background/95 backdrop-blur-xl",
+  },
+  sidebar: {
+    header: "border-r border-border/40 bg-card/95 backdrop-blur-md",
+  },
+  pill: {
+    header: "bg-transparent", // pill body hi floating hai
+  },
+} as const satisfies Record<NavStyle, { header: string }>;
+
+// ─────────────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────────────
+function NavLinkItem({
+  link,
+  active,
+  variant,
+}: {
+  link: (typeof LINKS)[number];
+  active: boolean;
+  variant: NavStyle;
+}) {
+  const Icon = link.icon;
+
+  const styles = {
+    // Split: underline slide
+    split: {
+      base: "relative inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors",
+      active: "text-primary",
+      idle: "text-muted-foreground hover:text-foreground",
+      indicator: "inset-x-3 bottom-0 h-0.5 rounded-full bg-primary",
+    },
+    // Centered: dot under label
+    centered: {
+      base: "relative inline-flex flex-col items-center gap-1 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors",
+      active: "text-primary",
+      idle: "text-muted-foreground hover:text-foreground",
+      indicator: "left-1/2 top-0 h-1 w-1 -translate-x-1/2 rounded-full bg-primary",
+    },
+    // Sidebar: left accent bar
+    sidebar: {
+      base: "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+      active: "bg-primary/10 text-primary",
+      idle: "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+      indicator: "absolute left-0 top-1/2 h-6 w-0.5 -translate-y-1/2 rounded-r bg-primary",
+    },
+    // Pill: chip
+    pill: {
+      base: "relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+      active: "text-primary-foreground",
+      idle: "text-muted-foreground hover:text-foreground",
+      indicator: "absolute inset-0 -z-10 rounded-full bg-gradient-primary",
+    },
+    // Purane fallback
+    tall: {
+      base: "relative inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold uppercase tracking-widest transition-colors xl:px-5",
+      active: "text-primary",
+      idle: "text-muted-foreground hover:text-foreground",
+      indicator: "inset-x-3 bottom-0 h-0.5 rounded-full bg-primary",
+    },
+    compact: {
+      base: "relative inline-flex items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors h-10",
+      active: "text-primary",
+      idle: "text-muted-foreground hover:text-foreground",
+      indicator: "inset-x-2 bottom-0 h-0.5 rounded-full bg-primary",
+    },
+    comfortable: {
+      base: "relative inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors",
+      active: "text-primary-foreground",
+      idle: "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+      indicator: "inset-0 -z-10 rounded-full bg-gradient-primary",
+    },
+    minimal: {
+      base: "relative inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+      active: "text-primary",
+      idle: "text-muted-foreground hover:text-foreground",
+      indicator: "inset-x-3 bottom-0 h-0.5 rounded-full bg-primary",
+    },
+  };
+
+  const v = styles[variant] || styles.tall;
+
+  return (
+    <a
+      href={link.href}
+      className={cn(v.base, active ? v.active : v.idle)}
+    >
+      {active && (
+        <motion.span
+          layoutId={`nav-indicator-${variant}`}
+          aria-hidden
+          className={cn("absolute", v.indicator)}
+          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+        />
+      )}
+      {variant === "compact" && <Icon className="relative h-4 w-4 shrink-0" />}
+      {variant === "sidebar" && <Icon className="relative h-4 w-4 shrink-0" />}
+      {variant === "centered" && <Icon className="relative h-3.5 w-3.5" />}
+      <span className="relative">{link.label}</span>
+    </a>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// MAIN NAVBAR
+// ─────────────────────────────────────────────────────────────
 export function Navbar() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -27,250 +156,697 @@ export function Navbar() {
   const [activeHash, setActiveHash] = useState("");
   const [branchLabel, setBranchLabel] = useState("Select branch");
   const [phone, setPhone] = useState("");
+  const headerRef = useRef<HTMLElement>(null);
   const { items, updateQuantity, removeItem } = useCartStore();
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
-  const { layout } = useWebsiteTheme();
-  const navStyle = layout.navStyle || "tall";
-  const compactNav = navStyle === "compact" || navStyle === "minimal";
-  const comfortableNav = navStyle === "comfortable";
-  const minimalNav = navStyle === "minimal";
 
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const { layout, logoUrl } = useWebsiteTheme();
+  const navStyle = layout.navStyle;
+  const design = NAV_DESIGNS[navStyle];
 
+  // Sticky offset
   useEffect(() => {
-    const syncHash = () => setActiveHash(window.location.hash || "#menu-products");
-    syncHash();
-    window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
+    const header = headerRef.current;
+    if (!header) return;
+    const update = () => {
+      document.documentElement.style.setProperty(
+        "--nav-sticky-offset",
+        navStyle === "pill" || (navStyle === "sidebar" && window.matchMedia("(min-width: 1024px)").matches)
+          ? "0px"
+          : `${header.offsetHeight + 1}px`,
+      );
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(header);
+    const raf = requestAnimationFrame(update);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      document.documentElement.style.removeProperty("--nav-sticky-offset");
+    };
+  }, [navStyle]);
+
+  // Logo fallback
+  const [logoSrc, setLogoSrc] = useState(logoUrl || FALLBACK_LOGO);
+  useEffect(() => setLogoSrc(logoUrl || FALLBACK_LOGO), [logoUrl]);
+  const totalItems = items.reduce((s, i) => s + i.quantity, 0);
+
+  // Active hash
+  useEffect(() => {
+    const sync = () => setActiveHash(window.location.hash || "");
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   }, []);
 
+  // Branch
   useEffect(() => {
-    const syncBranch = () => {
+    const sync = () => {
       const stored = getStoredDeliveryLocation();
-      if (stored?.type === "delivery" && stored.areaName) {
-        setBranchLabel(`${stored.areaName}`);
-      } else {
-        setBranchLabel(stored?.branchName || "Select branch");
-      }
+      setBranchLabel(
+        stored?.type === "delivery" && stored.areaName
+          ? stored.areaName
+          : stored?.branchName || "Select branch",
+      );
     };
-    syncBranch();
-    window.addEventListener("branch-selected", syncBranch);
-    return () => window.removeEventListener("branch-selected", syncBranch);
+    sync();
+    window.addEventListener("branch-selected", sync);
+    return () => window.removeEventListener("branch-selected", sync);
   }, [selectedBranchId]);
 
+  // Phone
   useEffect(() => {
     let active = true;
     fetchTrackingSettings()
-      .then((s) => {
-        if (active && s.phone?.trim()) setPhone(s.phone.trim());
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+      .then((s) => active && s.phone?.trim() && setPhone(s.phone.trim()))
+      .catch((error) => {
+        if (active) console.error("Unable to load contact number", error);
+      });
+    return () => { active = false; };
   }, []);
 
+  // Drawer scroll lock
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
+
+  // Outside + Esc
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (e.target instanceof Node && headerRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || navStyle === "minimal" || navStyle === "pill") return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    closeOnDesktop();
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [open, navStyle]);
+
+  // Actions
   const openBranchPicker = () => {
     setOpen(false);
     window.dispatchEvent(new Event("open-branch-picker"));
   };
-
   const handleCheckout = () => {
     setIsCartOpen(false);
     navigate({ to: "/checkout" });
   };
-
   const handleTrackOrder = () => {
     const id = trackOrderId.trim().replace(/^#/, "").toUpperCase();
     if (!id) return;
     setOpen(false);
-    navigate({ to: "/track/$orderId", params: { orderId: id }, search: {} } as any);
+    navigate({ to: "/track/$orderId", params: { orderId: id }, search: { phone: undefined } });
   };
 
-  const navLinkClass = (href: string) =>
-    `px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-      activeHash === href
-        ? "bg-primary/15 text-primary"
-        : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-    }`;
+  // ── Shared UI ──
+  const logo = (size = "default") => (
+    <Link
+      to="/"
+      className="flex shrink-0 items-center justify-center"
+      aria-label="Bun Mates home"
+    >
+      <div
+        className={cn(
+          "theme-navbar-logo flex items-center justify-center overflow-hidden",
+          size === "large" && "scale-110",
+        )}
+        data-theme-navbar-logo
+      >
+        {logoSrc ? (
+          <img
+            src={logoSrc}
+            alt="Bun Mates"
+            className="h-full w-full object-contain"
+            data-theme-logo-image
+            onError={() => {
+              if (logoSrc !== FALLBACK_LOGO && FALLBACK_LOGO) setLogoSrc(FALLBACK_LOGO);
+            }}
+          />
+        ) : null}
+      </div>
+    </Link>
+  );
+
+  const branchButton = (
+    <button
+      type="button"
+      onClick={openBranchPicker}
+      className="inline-flex h-9 min-w-0 max-w-[9rem] items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 text-xs text-foreground transition hover:border-primary/40 hover:bg-primary/5 sm:max-w-[13rem] sm:px-3 sm:text-sm"
+      title="Change branch"
+    >
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+      <span className="truncate font-medium">{branchLabel}</span>
+      <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
+    </button>
+  );
+
+  const phoneLink = phone ? (
+    <a
+      href={`tel:${phone.replace(/\s+/g, "")}`}
+      className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+    >
+      <Phone className="h-3.5 w-3.5" />
+      {phone}
+    </a>
+  ) : null;
+
+  const trackBox = (cls?: string) => (
+    <div className={cn("relative items-center", cls)}>
+      <input
+        type="text"
+        placeholder="Track order: K7M2XP"
+        aria-label="Order ID"
+        value={trackOrderId}
+        onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
+        onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
+        className="h-9 w-full rounded-full border border-border bg-surface pl-3.5 pr-10 text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
+      />
+      <button
+        type="button"
+        onClick={handleTrackOrder}
+        aria-label="Track order"
+        className="absolute right-1 grid h-7 w-7 place-items-center rounded-full text-primary hover:bg-primary/10"
+      >
+        <Search className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  const cartButton = (
+    <button
+      type="button"
+      onClick={() => setIsCartOpen(true)}
+      className="relative inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full bg-gradient-primary px-2.5 text-sm font-semibold text-primary-foreground shadow-glow transition hover:scale-[1.03] active:scale-[0.97] sm:h-10 sm:min-w-10 sm:px-4"
+      aria-label={`Open cart (${totalItems} items)`}
+    >
+      <ShoppingCart className="h-4 w-4" />
+      <span className="hidden sm:inline">Cart</span>
+      {totalItems > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-bold text-background sm:-right-1.5 sm:-top-1.5 sm:h-5 sm:min-w-5">
+          {totalItems > 99 ? "99+" : totalItems}
+        </span>
+      )}
+    </button>
+  );
+
+  const menuButton = (cls?: string) => (
+    <button
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      className={cn(
+        "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-surface transition hover:border-primary/40 sm:h-10 sm:w-10",
+        cls,
+      )}
+      aria-label="Toggle menu"
+      aria-expanded={open}
+      aria-controls="theme-nav-drawer"
+    >
+      {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+    </button>
+  );
+
+  const island =
+    "flex h-14 items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-2 shadow-lg shadow-black/10 backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-2.5";
+
+  // ═════════════════════════════════════════════════════════
+  // NAYE LAYOUTS
+  // ═════════════════════════════════════════════════════════
+  const newLayouts = {
+    // ─────────────────────────────────────────────
+    // SPLIT — diagonal gradient header, logo left, nav right
+    // ─────────────────────────────────────────────
+    split: (
+      <div className="theme-navbar-inner mx-auto max-w-7xl px-3 sm:px-6">
+        <div className="flex h-16 items-center justify-between gap-2 sm:h-[4.5rem]">
+          {/* Left: logo + branch */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            {logo("large")}
+            <div className="hidden min-w-0 sm:block">{branchButton}</div>
+          </div>
+
+          {/* Center: nav (lg+) — diagonal accent underline */}
+          <nav
+            className="hidden items-center gap-0.5 rounded-full border border-border/60 bg-card/60 p-1 shadow-sm backdrop-blur-md lg:flex"
+            aria-label="Main"
+          >
+            {LINKS.map((l) => (
+              <NavLinkItem
+                key={l.href}
+                link={l}
+                active={activeHash === l.href}
+                variant="split"
+              />
+            ))}
+          </nav>
+
+          {/* Right: track + cart + menu */}
+          <div className="flex shrink-0 items-center gap-2">
+            {trackBox("hidden w-44 xl:flex")}
+            {phoneLink && (
+              <div className="hidden 2xl:block">{phoneLink}</div>
+            )}
+            {cartButton}
+            {menuButton("lg:hidden")}
+          </div>
+        </div>
+        {/* Diagonal accent strip */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-gradient-to-r from-transparent via-primary/60 to-transparent"
+        />
+      </div>
+    ),
+
+    // ─────────────────────────────────────────────
+    // CENTERED — logo top, nav below, magazine style
+    // ─────────────────────────────────────────────
+    centered: (
+      <div className="theme-navbar-inner mx-auto max-w-7xl">
+        {/* Row 1: utility + logo centered */}
+        <div className="relative flex h-14 items-center justify-between px-3 sm:h-16 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            {menuButton("lg:hidden")}
+            <div className="hidden min-w-0 sm:block">{branchButton}</div>
+            <div className="hidden md:block">{phoneLink}</div>
+          </div>
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            {logo("large")}
+          </div>
+          <div className="flex items-center gap-2">
+            {trackBox("hidden w-40 lg:flex")}
+            {cartButton}
+          </div>
+        </div>
+        {/* Row 2: nav centered (lg+) */}
+        <div className="hidden border-t border-border/40 lg:block">
+          <nav
+            className="flex items-center justify-center gap-1 py-2"
+            aria-label="Main"
+          >
+            {LINKS.map((l) => (
+              <NavLinkItem
+                key={l.href}
+                link={l}
+                active={activeHash === l.href}
+                variant="centered"
+              />
+            ))}
+          </nav>
+        </div>
+      </div>
+    ),
+
+    // ─────────────────────────────────────────────
+    // SIDEBAR — vertical left rail (desktop), top bar (mobile)
+    // ─────────────────────────────────────────────
+    sidebar: (
+      <>
+        {/* ── Desktop: vertical rail ── */}
+        <div className="theme-navbar-inner hidden h-screen w-64 flex-col border-r border-border/40 bg-card/95 px-3 py-4 lg:flex">
+          {/* Logo */}
+          <div className="mb-4 flex items-center justify-center">
+            {logo("large")}
+          </div>
+
+          {/* Branch + phone */}
+          <div className="mb-3 flex flex-col gap-2">
+            {branchButton}
+            {phoneLink && (
+              <div className="px-2 text-center">{phoneLink}</div>
+            )}
+          </div>
+
+          <div className="my-2 h-px bg-border/60" />
+
+          {/* Nav links (vertical) */}
+          <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
+            {LINKS.map((l) => (
+              <NavLinkItem
+                key={l.href}
+                link={l}
+                active={activeHash === l.href}
+                variant="sidebar"
+              />
+            ))}
+          </nav>
+
+          {/* Track + cart at bottom */}
+          <div className="mt-3 flex flex-col gap-2">
+            {trackBox("w-full")}
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="relative flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-glow"
+              aria-label={`Open cart (${totalItems} items)`}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Cart
+              {totalItems > 0 && (
+                <span className="ml-1 rounded-full bg-foreground px-1.5 text-[10px] font-bold text-background">
+                  {totalItems > 99 ? "99+" : totalItems}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* ── Mobile: compact top bar ── */}
+        <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-6 lg:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            {menuButton()}
+            {logo()}
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:block">{branchButton}</div>
+            {cartButton}
+          </div>
+        </div>
+      </>
+    ),
+
+    // ─────────────────────────────────────────────
+    // PILL — floating capsule at the BOTTOM
+    // ─────────────────────────────────────────────
+    pill: (
+      <>
+        {/* Spacer so content isn't hidden behind pill */}
+        <div className="h-2" />
+
+        {/* Floating pill */}
+        <div className="theme-navbar-inner pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-3 sm:bottom-6">
+          <motion.div
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            className="pointer-events-auto flex w-full max-w-2xl items-center gap-1 rounded-full border border-border/70 bg-card/95 px-1.5 py-1.5 shadow-2xl shadow-black/20 backdrop-blur-xl"
+          >
+            {/* Logo (clickable) */}
+            <Link
+              to="/"
+              className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface"
+              aria-label="Home"
+            >
+              {logoSrc ? (
+                <img
+                  src={logoSrc}
+                  alt="Bun Mates"
+                  className="h-full w-full object-contain"
+                  data-theme-logo-image
+                  onError={() => {
+                    if (logoSrc !== FALLBACK_LOGO && FALLBACK_LOGO) setLogoSrc(FALLBACK_LOGO);
+                  }}
+                />
+              ) : null}
+            </Link>
+
+            {/* Nav chips (md+) */}
+            <nav className="hidden flex-1 items-center justify-center gap-0.5 md:flex" aria-label="Main">
+              {LINKS.map((l) => (
+                <NavLinkItem
+                  key={l.href}
+                  link={l}
+                  active={activeHash === l.href}
+                  variant="pill"
+                />
+              ))}
+            </nav>
+
+            {/* Mobile: just "Menu" button */}
+            <button
+              type="button"
+              onClick={() => setOpen((value) => !value)}
+              className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground md:hidden"
+              aria-label="Open menu"
+              aria-expanded={open}
+              aria-controls="theme-nav-drawer"
+            >
+              <Menu className="h-4 w-4" />
+              Menu
+            </button>
+
+            {/* Branch (md+) */}
+            <div className="hidden md:block">
+              <button
+                type="button"
+                onClick={openBranchPicker}
+                className="flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                title={branchLabel}
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="hidden max-w-[8rem] truncate lg:inline">{branchLabel}</span>
+              </button>
+            </div>
+
+            {/* Cart */}
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="relative flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full bg-gradient-primary px-3 text-sm font-semibold text-primary-foreground shadow-glow"
+              aria-label={`Open cart (${totalItems} items)`}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              {totalItems > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-bold text-background">
+                  {totalItems > 99 ? "99+" : totalItems}
+                </span>
+              )}
+            </button>
+          </motion.div>
+        </div>
+      </>
+    ),
+  };
+
+  // ═════════════════════════════════════════════════════════
+  // PURANE LAYOUTS (fallback — touch nahi kiya)
+  // ═════════════════════════════════════════════════════════
+  const oldLayouts = {
+    tall: (
+      <>
+        <div className="hidden border-b border-border/40 lg:block">
+          <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-6 xl:px-8">
+            <div className="flex items-center gap-4">{branchButton}{phoneLink}</div>
+            <div className="flex items-center gap-3">{trackBox("flex w-56")}{cartButton}</div>
+          </div>
+        </div>
+        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:h-[4.5rem] sm:px-6 lg:h-20">
+          <div className="min-w-0">
+            <nav className="hidden justify-end gap-1 lg:flex" aria-label="Primary">
+              {LINKS.slice(0, 2).map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="tall" />)}
+            </nav>
+            <div className="flex items-center gap-2 lg:hidden">{menuButton()}{branchButton}</div>
+          </div>
+          <div className="lg:px-6">{logo()}</div>
+          <div className="flex items-center justify-end gap-2">
+            <nav className="hidden gap-1 lg:flex" aria-label="Secondary">
+              {LINKS.slice(2).map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="tall" />)}
+            </nav>
+            {cartButton}
+          </div>
+        </div>
+      </>
+    ),
+    comfortable: (
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2 py-2 sm:px-3 sm:py-2.5">
+        <div className={cn(island, "min-w-0")}>{logo()}<div className="hidden min-w-0 sm:block">{branchButton}</div></div>
+        <nav className={cn(island, "hidden lg:flex lg:gap-1")} aria-label="Main">
+          {LINKS.map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="comfortable" />)}
+        </nav>
+        <div className={island}>{trackBox("hidden w-48 2xl:flex")}{cartButton}{menuButton("lg:hidden")}</div>
+      </div>
+    ),
+    compact: (
+      <>
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:h-[4.5rem] sm:gap-4 sm:px-6">
+          {logo()}<div className="hidden min-w-0 sm:block">{branchButton}</div>
+          <div className="flex min-w-0 flex-1 justify-center">{trackBox("hidden w-full max-w-xl md:flex")}</div>
+          {cartButton}{menuButton("lg:hidden")}
+        </div>
+        <div className="hidden border-t border-border/60 lg:block">
+          <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-6">
+            <nav className="flex" aria-label="Main">
+              {LINKS.map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="compact" />)}
+            </nav>
+            {phoneLink}
+          </div>
+        </div>
+      </>
+    ),
+    minimal: (
+      <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:h-[4.5rem] sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">{menuButton()}<div className="hidden min-w-0 sm:block">{branchButton}</div></div>
+        {logo()}
+        <div className="flex items-center justify-end gap-2">{cartButton}</div>
+      </div>
+    ),
+  };
+
+  const layouts = { ...oldLayouts, ...newLayouts };
+  const isSidebar = navStyle === "sidebar";
+  const isPill = navStyle === "pill";
+
+  // Sidebar drawer hiding
+  const drawerHidden = {
+    tall: "lg:hidden",
+    comfortable: "lg:hidden",
+    compact: "lg:hidden",
+    minimal: "",
+    split: "lg:hidden",
+    centered: "lg:hidden",
+    sidebar: "lg:hidden",
+    pill: "",
+  }[navStyle];
+
+  const isSideDrawer = navStyle === "minimal" || navStyle === "sidebar";
 
   return (
     <>
       <motion.header
-        initial={{ y: -24, opacity: 0 }}
+        ref={headerRef}
+        initial={{ y: isPill ? 24 : -24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
+        data-theme-navbar
+        data-nav-style={navStyle}
+        data-nav-design={navStyle}
         className={cn(
-          "fixed top-0 inset-x-0 z-50 border-b border-border/60",
-          minimalNav
-            ? "backdrop-blur-md bg-background/75"
-            : "backdrop-blur-xl bg-background/90",
+          "theme-navbar z-50",
+          isSidebar && "fixed inset-x-0 top-0 lg:inset-x-auto lg:left-0 lg:h-screen lg:w-64",
+          isPill && "pointer-events-none fixed inset-0",
+          !isSidebar && !isPill && "fixed inset-x-0 top-0",
+          design.header,
         )}
       >
-        <div
-          className={cn(
-            "mx-auto max-w-7xl px-3 sm:px-6 lg:px-8",
-            minimalNav
-              ? "py-1.5 sm:py-2"
-              : compactNav
-                ? "pt-2 sm:pt-3 lg:pt-3 pb-2 sm:pb-3 lg:pb-3"
-                : comfortableNav
-                  ? "pt-2.5 sm:pt-4 lg:pt-5 pb-2.5 sm:pb-4 lg:pb-5"
-                  : "pt-3 sm:pt-6 lg:pt-8 pb-3 sm:pb-6 lg:pb-8",
-          )}
-        >
-          <div
-            className={cn(
-              "flex items-center justify-between gap-2 sm:gap-3 relative",
-              minimalNav ? "h-11 sm:h-11" : compactNav ? "h-12 sm:h-12" : "h-14 sm:h-16",
-            )}
-          >
-            {/* Left: phone + branch */}
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-              {phone ? (
-                <a
-                  href={`tel:${phone.replace(/\s+/g, "")}`}
-                  className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 shrink-0"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  {phone}
-                </a>
-              ) : null}
-              <button
-                type="button"
-                onClick={openBranchPicker}
-                className="inline-flex items-center gap-1.5 h-8 max-w-[8.5rem] xs:max-w-[10rem] sm:max-w-[14rem] px-2.5 sm:px-3 rounded-full bg-surface text-foreground text-[11px] sm:text-xs border border-border hover:border-primary/40 hover:bg-primary/5 transition-colors cursor-pointer shrink-0"
-                title="Change branch"
-              >
-                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="truncate font-medium">{branchLabel}</span>
-                <ChevronDown className="h-3 w-3 text-muted-foreground shrink-0" />
-              </button>
-            </div>
+        {layouts[navStyle]}
 
-            {/* Center: logo */}
-            <div className="absolute left-1/2 -translate-x-1/2 shrink-0 pointer-events-none">
-              <Link to="/" className="flex items-center justify-center pointer-events-auto">
-                <div className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[80px] lg:w-[80px] rounded-full bg-card border border-border flex items-center justify-center overflow-hidden">
-                  <img
-                    src={logo}
-                    alt="Bun Mates"
-                    className="h-20 w-20 sm:h-14 sm:w-14 lg:h-[95px] lg:w-[150px] object-contain"
-                  />
-                </div>
-              </Link>
-            </div>
-
-            {/* Right: track + cart + menu */}
-            <div className="flex items-center gap-1.5 sm:gap-2 ml-auto flex-1 justify-end">
-              {/* Track order — desktop only */}
-              <div className="hidden lg:flex items-center gap-2 mr-1">
-                <input
-                  type="text"
-                  placeholder="e.g. K7M2XP"
-                  value={trackOrderId}
-                  onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
-                  className="h-8 w-32 rounded-full border border-border bg-surface px-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                <button
-                  onClick={handleTrackOrder}
-                  className="inline-flex items-center gap-1 h-8 px-3 rounded-full border border-border bg-surface hover:bg-primary/10 text-xs font-medium transition-colors cursor-pointer"
-                >
-                  <Search className="h-3.5 w-3.5" />
-                  Track
-                </button>
-              </div>
-
-              {/* Cart */}
-              <button
-                onClick={() => setIsCartOpen(true)}
-                className="relative inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-4 rounded-full bg-gradient-primary text-primary-foreground text-xs sm:text-sm font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
-                aria-label="Open cart"
-              >
-                <ShoppingCart className="h-4 w-4" />
-                <span className="hidden sm:inline">Cart</span>
-                {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 w-4 sm:h-5 sm:w-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
-                    {totalItems > 99 ? "99+" : totalItems}
-                  </span>
-                )}
-              </button>
-
-              {/* Menu toggle */}
-              {/* <button
-                onClick={() => setOpen((v) => !v)}
-                className="lg:hidden grid place-items-center h-9 w-9 rounded-full border border-border bg-surface cursor-pointer"
-                aria-label="Toggle menu"
-                aria-expanded={open}
-              >
-                {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-              </button> */}
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile drawer */}
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="lg:hidden border-t border-border bg-background/95 backdrop-blur-xl max-h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain"
-          >
-            <nav className="flex flex-col p-4 gap-1">
-              <button
-                type="button"
-                onClick={openBranchPicker}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left bg-primary/5 text-primary font-medium cursor-pointer"
-              >
-                <MapPin className="h-4 w-4 shrink-0" />
-                <span className="truncate">Change branch · {branchLabel}</span>
-              </button>
-
-              {links.map((l) => (
-                <a
-                  key={l.href}
-                  href={l.href}
+        {/* ── Drawer ── */}
+        <AnimatePresence>
+          {open && (
+            <>
+              {isSideDrawer && (
+                <motion.div
+                  key="nav-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
                   onClick={() => setOpen(false)}
-                  className={`px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                    activeHash === l.href
-                      ? "bg-primary/10 text-primary font-medium"
-                      : "text-muted-foreground hover:bg-card hover:text-foreground"
-                  }`}
-                >
-                  {l.label}
-                </a>
-              ))}
-
-              <div className="px-3 py-2 flex gap-2">
-                <input
-                  type="text"
-                  placeholder="e.g. K7M2XP"
-                  value={trackOrderId}
-                  onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
-                  className="flex-1 min-w-0 h-10 rounded-lg border border-border bg-surface px-3 text-sm"
+                  aria-hidden
                 />
-                <button
-                  onClick={handleTrackOrder}
-                  className="h-10 px-4 rounded-lg bg-primary/10 text-primary text-sm font-medium cursor-pointer shrink-0"
-                >
-                  Track
-                </button>
-              </div>
+              )}
 
-              {phone ? (
-                <a
-                  href={`tel:${phone.replace(/\s+/g, "")}`}
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:bg-card hover:text-foreground transition-colors"
-                >
-                  <Phone className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{phone}</span>
-                </a>
-              ) : null}
-            </nav>
-          </motion.div>
-        )}
+              <motion.div
+                key={`drawer-${navStyle}`}
+                id="theme-nav-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
+                initial={isSideDrawer ? { x: "-100%" } : { opacity: 0, y: -8 }}
+                animate={isSideDrawer ? { x: 0 } : { opacity: 1, y: 0 }}
+                exit={isSideDrawer ? { x: "-100%" } : { opacity: 0, y: -8 }}
+                transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                className={cn(
+                  "pointer-events-auto overflow-y-auto overscroll-contain border-border bg-background/95 backdrop-blur-xl",
+                  isSideDrawer
+                    ? cn(
+                        "fixed left-0 z-50 h-screen w-80 max-w-[85vw] border-r shadow-2xl",
+                        isSidebar ? "lg:hidden" : "top-[var(--nav-sticky-offset)]",
+                      )
+                    : isPill
+                      ? "absolute inset-x-3 bottom-24 z-50 max-h-[calc(100dvh-7rem)] rounded-2xl border shadow-xl"
+                      : "absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-var(--nav-sticky-offset))] border-t shadow-xl",
+                  !isSideDrawer && navStyle === "comfortable" && "mx-2 mt-2 rounded-[1.75rem] border",
+                  drawerHidden,
+                )}
+              >
+                <nav className="flex flex-col gap-1 p-3 sm:p-4">
+                  <button
+                    type="button"
+                    onClick={openBranchPicker}
+                    className="flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-2.5 text-left text-sm font-medium text-primary"
+                  >
+                    <MapPin className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Change branch · {branchLabel}</span>
+                  </button>
+
+                  {LINKS.map((l) => {
+                    const Icon = l.icon;
+                    const active = activeHash === l.href;
+                    return (
+                      <a
+                        key={l.href}
+                        href={l.href}
+                        onClick={() => setOpen(false)}
+                        className={cn(
+                          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+                          active
+                            ? "bg-primary/10 font-medium text-primary"
+                            : "text-muted-foreground hover:bg-card hover:text-foreground",
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span>{l.label}</span>
+                      </a>
+                    );
+                  })}
+
+                  <div className="mt-1 flex gap-2 px-1 py-2">
+                    <input
+                      type="text"
+                      placeholder="Order ID e.g. K7M2XP"
+                      aria-label="Order ID"
+                      value={trackOrderId}
+                      onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
+                      className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleTrackOrder}
+                      className="h-10 shrink-0 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15"
+                    >
+                      Track
+                    </button>
+                  </div>
+
+                  {phone ? (
+                    <a
+                      href={`tel:${phone.replace(/\s+/g, "")}`}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-card hover:text-foreground"
+                    >
+                      <Phone className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{phone}</span>
+                    </a>
+                  ) : null}
+
+                  <div className="mt-1 flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Freshly baked, delivered with love.
+                  </div>
+                </nav>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
       </motion.header>
 
       <Cart
