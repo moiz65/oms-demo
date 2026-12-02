@@ -156,6 +156,7 @@ export function Navbar() {
   const [activeHash, setActiveHash] = useState("");
   const [branchLabel, setBranchLabel] = useState("Select branch");
   const [phone, setPhone] = useState("");
+  const [brandName, setBrandName] = useState("Bun Mates");
   const headerRef = useRef<HTMLElement>(null);
   const { items, updateQuantity, removeItem } = useCartStore();
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
@@ -216,11 +217,15 @@ export function Navbar() {
     return () => window.removeEventListener("branch-selected", sync);
   }, [selectedBranchId, isPreview]);
 
-  // Phone
+  // Phone + brand name
   useEffect(() => {
     let active = true;
     fetchTrackingSettings()
-      .then((s) => active && s.phone?.trim() && setPhone(s.phone.trim()))
+      .then((s) => {
+        if (!active) return;
+        if (s.phone?.trim()) setPhone(s.phone.trim());
+        if (s.restaurantName?.trim()) setBrandName(s.restaurantName.trim());
+      })
       .catch((error) => {
         if (active) console.error("Unable to load contact number", error);
       });
@@ -283,7 +288,7 @@ export function Navbar() {
     <Link
       to="/"
       className="flex shrink-0 items-center justify-center"
-      aria-label="Bun Mates home"
+      aria-label={`${brandName} home`}
     >
       <div
         className={cn(
@@ -295,7 +300,7 @@ export function Navbar() {
         {logoSrc ? (
           <img
             src={logoSrc}
-            alt="Bun Mates"
+            alt={brandName}
             className="h-full w-full object-contain"
             data-theme-logo-image
             onError={() => {
@@ -386,7 +391,7 @@ export function Navbar() {
   );
 
   const island =
-    "flex h-14 items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-2 shadow-lg shadow-black/10 backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-2.5";
+    "flex h-14 items-center gap-1.5 rounded-full border border-border/60 bg-[color-mix(in_oklab,var(--navbar-background)_92%,transparent)] px-2 shadow-lg shadow-black/10 backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-2.5";
 
   // ═════════════════════════════════════════════════════════
   // NAYE LAYOUTS
@@ -482,7 +487,7 @@ export function Navbar() {
     sidebar: (
       <>
         {/* ── Desktop: vertical rail ── */}
-        <div className="theme-navbar-inner hidden h-screen w-64 flex-col border-r border-border/40 bg-card/95 px-3 py-4 lg:flex">
+        <div className="theme-navbar-inner hidden h-screen w-64 flex-col border-r border-border/40 bg-[color-mix(in_oklab,var(--navbar-background)_96%,transparent)] px-3 py-4 lg:flex">
           {/* Logo */}
           <div className="mb-4 flex items-center justify-center">
             {logo("large")}
@@ -558,7 +563,7 @@ export function Navbar() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2 }}
-            className="pointer-events-auto flex w-full max-w-2xl items-center gap-1 rounded-full border border-border/70 bg-card/95 px-1.5 py-1.5 shadow-2xl shadow-black/20 backdrop-blur-xl"
+            className="pointer-events-auto flex w-full max-w-2xl items-center gap-1 rounded-full border border-border/70 bg-[color-mix(in_oklab,var(--navbar-background)_96%,transparent)] px-1.5 py-1.5 shadow-2xl shadow-black/20 backdrop-blur-xl"
           >
             {/* Logo (clickable) */}
             <Link
@@ -569,7 +574,7 @@ export function Navbar() {
               {logoSrc ? (
                 <img
                   src={logoSrc}
-                  alt="Bun Mates"
+                  alt={brandName}
                   className="h-full w-full object-contain"
                   data-theme-logo-image
                   onError={() => {

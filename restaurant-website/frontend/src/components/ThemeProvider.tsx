@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { fetchWebsiteTheme } from "@/lib/api";
+import { fetchWebsiteTheme, resolveMediaUrl } from "@/lib/api";
 import { getStoredBranchId } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
 import {
@@ -76,7 +76,9 @@ function pickLogoUrl(theme: WebsiteTheme | null | undefined): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
   if (/^data:image\//i.test(trimmed)) return trimmed;
-  if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+  // A root-relative path such as /uploads/logo.png lives on the API server,
+  // not on the website's own domain.
+  if (/^\/(?!\/)/.test(trimmed)) return resolveMediaUrl(trimmed);
   if (/^\/\//.test(trimmed)) return trimmed;
   if (/^https?:\/\//i.test(trimmed)) {
     try {

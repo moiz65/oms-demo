@@ -228,7 +228,7 @@ html[data-color-mode="solid"] body {
 }
 
 html[data-color-mode="solid"] [data-theme-navbar]:not([data-nav-style="comfortable"]):not([data-nav-style="pill"]) {
-  background: color-mix(in oklab, var(--background) 94%, var(--surface));
+  background: color-mix(in oklab, var(--navbar-background) 94%, transparent);
 }
 
 html[data-color-mode="solid"] [data-theme-card],
@@ -601,6 +601,18 @@ html[data-nav-style="comfortable"] {
 html[data-nav-style="tall"] {
   --nav-sticky-offset: 4.75rem;
 }
+html[data-nav-style="split"] {
+  --nav-sticky-offset: 4.0625rem;
+}
+html[data-nav-style="centered"] {
+  --nav-sticky-offset: 3.5625rem;
+}
+html[data-nav-style="sidebar"] {
+  --nav-sticky-offset: 4.0625rem;
+}
+html[data-nav-style="pill"] {
+  --nav-sticky-offset: 0px;
+}
 
 @media (min-width: 640px) {
   html[data-nav-style="minimal"] {
@@ -615,6 +627,12 @@ html[data-nav-style="tall"] {
   html[data-nav-style="tall"] {
     --nav-sticky-offset: 7.0625rem;
   }
+  html[data-nav-style="split"] {
+    --nav-sticky-offset: 4.5625rem;
+  }
+  html[data-nav-style="centered"] {
+    --nav-sticky-offset: 4.0625rem;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -623,6 +641,12 @@ html[data-nav-style="tall"] {
   }
   html[data-nav-style="tall"] {
     --nav-sticky-offset: 8.0625rem;
+  }
+  html[data-nav-style="centered"] {
+    --nav-sticky-offset: 6.8125rem;
+  }
+  html[data-nav-style="sidebar"] {
+    --nav-sticky-offset: 0px;
   }
 }
 
@@ -689,7 +713,7 @@ body:has([data-theme-navbar][data-nav-style="pill"]) {
 html[data-logo-style="circle"] [data-theme-navbar-logo] {
   border-radius: 999px;
   aspect-ratio: 1;
-  width: var(--logo-height);
+  width: min(var(--logo-height, 3.75rem), var(--logo-cap, 4rem));
 }
 html[data-logo-style="soft"] [data-theme-navbar-logo] {
   border-color: transparent;
@@ -756,6 +780,34 @@ html[data-logo-fit="cover"] [data-theme-logo-image] {
   .theme-navbar-logo {
     flex-shrink: 0;
   }
+}
+
+/* A custom logo must never be taller/wider than the navbar bar it sits in */
+:root {
+  --logo-cap: 3.5rem;
+}
+@media (min-width: 640px) {
+  :root {
+    --logo-cap: 4rem;
+  }
+}
+@media (min-width: 1024px) {
+  html[data-nav-style="sidebar"] {
+    --logo-cap: 12rem;
+  }
+}
+/* Centered header scales its logo up 10%, so leave room for it in the shorter rows */
+html[data-nav-style="centered"] {
+  --logo-cap: 3.1rem;
+}
+@media (min-width: 640px) {
+  html[data-nav-style="centered"] {
+    --logo-cap: 3.6rem;
+  }
+}
+.theme-navbar-logo {
+  max-height: var(--logo-cap);
+  max-width: min(var(--logo-width, 3.75rem), 42vw);
 }
 
 .theme-navbar[data-nav-style="minimal"] {
