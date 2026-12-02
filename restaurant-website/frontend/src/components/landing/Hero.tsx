@@ -187,7 +187,7 @@ export function Hero() {
       >
         <div
           className={cn(
-            "relative w-full overflow-hidden bg-card",
+            "relative w-full overflow-hidden bg-transparent",
             cinematic
               ? "aspect-[21/9] sm:aspect-[2.4/1]"
               : compactHero

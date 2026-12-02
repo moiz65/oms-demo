@@ -178,17 +178,14 @@ export function FeaturedProducts() {
 
               return (
                 <div key={category.id} id={`category-${category.slug || category.id}`} className="theme-scroll-clear">
-                  <div className="relative rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-primary/40 p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="relative rounded-3xl bg-transparent p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     {backgroundImage ? (
-                      <>
-                        <img
-                          src={backgroundImage}
-                          alt=""
-                          aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/70" aria-hidden="true" />
-                      </>
+                      <img
+                        src={backgroundImage}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
                     ) : null}
                     <div className="relative z-10">
                       <span className={`text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border mb-2 inline-block ${backgroundImage ? "bg-white/15 text-white border-white/20" : "bg-primary-foreground/15 text-primary-foreground border-primary-foreground/20"}`}>

@@ -1150,6 +1150,7 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
 
 export default function ThemePage() {
   const { token } = useAppSelector(selectAuth)
+  const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const { canManage } = usePermission()
   const canEdit = canManage('settings')
   const iframeRef = useRef(null)
@@ -1254,13 +1255,17 @@ export default function ThemePage() {
     if (!frame?.contentWindow) return
     const timeout = window.setTimeout(() => {
       try {
-        frame.contentWindow.postMessage({ type: PREVIEW_MESSAGE, theme: draftTheme }, WEBSITE_URL)
+        frame.contentWindow.postMessage({
+          type: PREVIEW_MESSAGE,
+          theme: draftTheme,
+          previewBranchId: apiBranchParams(selectedBranchId).branchId || null,
+        }, WEBSITE_URL)
       } catch (error) {
         console.error('Unable to update website theme preview', error)
       }
     }, 120)
     return () => window.clearTimeout(timeout)
-  }, [draftTheme, iframeLoaded, iframeReady, loading, iframeKey])
+  }, [draftTheme, iframeLoaded, iframeReady, loading, iframeKey, selectedBranchId])
 
   useEffect(() => () => window.clearTimeout(reloadTimer.current), [])
 
@@ -1906,7 +1911,10 @@ export default function ThemePage() {
           <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-3 space-y-0 pb-3">
             <div>
               <CardTitle className="text-base">Live storefront</CardTitle>
-              <CardDescription>Desktop-scaled preview — edits apply instantly.</CardDescription>
+              <CardDescription>
+                Desktop-scaled preview — edits apply instantly.
+                {!apiBranchParams(selectedBranchId).branchId && ' Select a branch in the admin or preview to see its categories and menu.'}
+              </CardDescription>
             </div>
             <div className="flex gap-1.5 shrink-0">
               <Button type="button" variant="outline" size="icon" onClick={reloadPreview} title="Reload preview">

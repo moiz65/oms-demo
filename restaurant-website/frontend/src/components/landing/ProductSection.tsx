@@ -345,7 +345,7 @@ export function ProductSection({
                 <X className="h-4 w-4" />
               </button>
               <div className="grid gap-6 p-6 md:grid-cols-2">
-                <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface to-card">
+                <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-transparent">
                   {selectedProduct.src ? (
                     <img
                       src={selectedProduct.src}
@@ -784,7 +784,7 @@ function ImageBox({
   return (
     <div
       onClick={onClick}
-      className={`relative overflow-hidden bg-gradient-to-br from-surface to-card ${className}`}
+      className={`relative overflow-hidden bg-transparent ${className}`}
     >
       {children}
     </div>

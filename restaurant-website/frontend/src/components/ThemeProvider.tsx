@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { fetchWebsiteTheme } from "@/lib/api";
+import { getStoredBranchId } from "@/lib/branchSelection";
+import { useMenuStore } from "@/store/MenuStore";
 import {
   applyWebsiteTheme,
   DEFAULT_THEME,
@@ -93,6 +95,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isPreview, setIsPreview] = useState(false);
   const hasReceivedPreview = useRef(false);
+  const lastPreviewBranch = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     let active = true;
@@ -147,6 +150,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
       if (payload.type !== PREVIEW_MESSAGE) return;
       if (!payload.theme || typeof payload.theme !== "object") return;
+      if (
+        (payload.previewBranchId === null || typeof payload.previewBranchId === "string") &&
+        payload.previewBranchId !== lastPreviewBranch.current
+      ) {
+        lastPreviewBranch.current = payload.previewBranchId;
+        const branchId = typeof payload.previewBranchId === "string" && payload.previewBranchId.trim()
+          ? payload.previewBranchId
+          : getStoredBranchId();
+        const menu = useMenuStore.getState();
+        if (menu.selectedBranchId !== branchId) {
+          menu.setSelectedBranchId(branchId);
+          if (!branchId) void menu.loadMenu({ branchId: null });
+        }
+      }
       hasReceivedPreview.current = true;
       setIsPreview(true);
       const next = safeNormalize(payload.theme);

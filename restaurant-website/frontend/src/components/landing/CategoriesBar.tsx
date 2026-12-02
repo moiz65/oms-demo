@@ -9,6 +9,10 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(true);
   const categories = useMenuStore((s) => s.categories);
+  const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
+  const loading = useMenuStore((s) => s.loading);
+  const loaded = useMenuStore((s) => s.loaded);
+  const error = useMenuStore((s) => s.error);
   const products = useMenuStore((s) => s.products);
   const activeCategorySlug = useMenuStore((s) => s.activeCategorySlug);
   const setActiveCategorySlug = useMenuStore((s) => s.setActiveCategorySlug);
@@ -52,13 +56,12 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
     handleScroll();
   }, [chips.length]);
 
-  if (chips.length <= 1) return null;
-
   // Highlight only — do not filter other categories out of the menu.
   const isAllActive = !activeCategorySlug;
 
   return (
     <div
+      aria-label="Menu categories"
       className={cn(
         "w-full border-y border-border/70 bg-background/95 backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",
         sticky && "sticky z-40 theme-sticky-under-nav",
@@ -133,6 +136,25 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
               </motion.button>
             );
           })}
+          {!selectedBranchId ? (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("open-branch-picker"))}
+              className="shrink-0 rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Select a branch to view categories
+            </button>
+          ) : error ? (
+            <button
+              type="button"
+              onClick={() => void loadMenu()}
+              className="shrink-0 rounded-full border border-destructive/40 px-4 py-2 text-xs text-destructive"
+            >
+              Unable to load categories. Retry
+            </button>
+          ) : loaded && !loading && categories.length === 0 ? (
+            <span className="shrink-0 px-2 text-xs text-muted-foreground">No categories available for this branch</span>
+          ) : null}
         </div>
 
         {showRight && (

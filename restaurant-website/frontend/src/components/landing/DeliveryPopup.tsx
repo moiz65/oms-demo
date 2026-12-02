@@ -14,8 +14,10 @@ import {
 } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
 import { useCartStore } from "@/store/CartStore";
+import { useWebsiteTheme } from "@/components/ThemeProvider";
 
 export function DeliveryPopup() {
+  const { isPreview } = useWebsiteTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"delivery" | "pickup">("delivery");
   const [branches, setBranches] = useState<PublicBranch[]>([]);
@@ -83,6 +85,10 @@ export function DeliveryPopup() {
   }, [selectedBranchId, activeTab]);
 
   useEffect(() => {
+    if (isPreview) {
+      setIsOpen(false);
+      return;
+    }
     const stored = getStoredDeliveryLocation();
     const hasSelected = getStoredBranchId();
     if (stored) {
@@ -99,7 +105,7 @@ export function DeliveryPopup() {
       return () => clearTimeout(timer);
     }
     if (hasSelected) setSelectedBranchId(hasSelected);
-  }, []);
+  }, [isPreview]);
 
   useEffect(() => {
     const openPicker = () => {

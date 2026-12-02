@@ -160,7 +160,7 @@ export function Navbar() {
   const { items, updateQuantity, removeItem } = useCartStore();
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
 
-  const { layout, logoUrl } = useWebsiteTheme();
+  const { layout, logoUrl, isPreview } = useWebsiteTheme();
   const navStyle = layout.navStyle;
   const design = NAV_DESIGNS[navStyle];
 
@@ -204,7 +204,9 @@ export function Navbar() {
     const sync = () => {
       const stored = getStoredDeliveryLocation();
       setBranchLabel(
-        stored?.type === "delivery" && stored.areaName
+        isPreview && selectedBranchId && selectedBranchId !== stored?.branchId
+          ? "Preview branch"
+          : stored?.type === "delivery" && stored.areaName
           ? stored.areaName
           : stored?.branchName || "Select branch",
       );
@@ -212,7 +214,7 @@ export function Navbar() {
     sync();
     window.addEventListener("branch-selected", sync);
     return () => window.removeEventListener("branch-selected", sync);
-  }, [selectedBranchId]);
+  }, [selectedBranchId, isPreview]);
 
   // Phone
   useEffect(() => {
@@ -553,9 +555,9 @@ export function Navbar() {
         {/* Floating pill */}
         <div className="theme-navbar-inner pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-3 sm:bottom-6">
           <motion.div
-            initial={{ y: 24, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
             className="pointer-events-auto flex w-full max-w-2xl items-center gap-1 rounded-full border border-border/70 bg-card/95 px-1.5 py-1.5 shadow-2xl shadow-black/20 backdrop-blur-xl"
           >
             {/* Logo (clickable) */}
@@ -614,6 +616,17 @@ export function Navbar() {
                 <span className="hidden max-w-[8rem] truncate lg:inline">{branchLabel}</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setOpen((value) => !value)}
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/50 hover:text-foreground md:flex"
+              aria-label="Open order tracking"
+              aria-expanded={open}
+              aria-controls="theme-nav-drawer"
+            >
+              <Search className="h-4 w-4" />
+            </button>
 
             {/* Cart */}
             <button
