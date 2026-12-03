@@ -9,6 +9,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
+import { useTrackingSettings } from "@/hooks/useTrackingSettings";
 import {
   fetchPublicPaymentGateways,
   fetchPublicBranches,
@@ -82,6 +83,8 @@ type OrderData = {
 export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitError = null }: CheckoutPageProps) {
   const navigate = useNavigate();
   const { logoUrl: logo } = useWebsiteTheme();
+  const { data: settings } = useTrackingSettings();
+  const restaurantName = settings?.restaurantName?.trim() || "Restaurant";
   const storedLocation = typeof window !== "undefined" ? getStoredDeliveryLocation() : null;
   const [step, setStep] = useState(1);
   const [mobileTab, setMobileTab] = useState<"details" | "summary">("details");
@@ -484,7 +487,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           </button>
           
           <div className="flex items-center gap-3">
-            <img src={logo} alt="Studio 7teas" className="h-20 w-[200px] object-contain" />
+            <img src={logo} alt={restaurantName} className="h-20 w-[200px] object-contain" />
           </div>
           
           <div className="w-20" />
@@ -979,7 +982,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           <div className={`lg:order-2 lg:col-span-1 ${mobileTab === "summary" ? "" : "hidden lg:block"}`}>
             <div className="sticky top-24 lg:top-28 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-elegant">
               <div className="flex items-center gap-3 mb-5">
-                <img src={logo} alt="Studio 7teas" className="h-20 w-20 rounded-full object-contain bg-background p-1 border border-border" />
+                <img src={logo} alt={restaurantName} className="h-20 w-20 rounded-full object-contain bg-background p-1 border border-border" />
                 <div>
                   <h3 className="text-lg font-semibold leading-tight">Order Summary</h3>
                   <p className="text-xs text-muted-foreground">{items.length} item{items.length === 1 ? "" : "s"}</p>

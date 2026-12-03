@@ -68,6 +68,10 @@ const emptyTokens = {
   logoBorder: '',
   logoWidth: '3.75rem',
   logoHeight: '3.75rem',
+  heroMaxWidth: '',
+  heroHeight: '',
+  footerLogoWidth: '',
+  footerLogoHeight: '',
   footerBrand: '',
   footerTagline: '',
   footerEmail: '',
@@ -85,6 +89,9 @@ const emptyTokens = {
 const emptyLayout = {
   footerStyle: 'columns',
   footerLogo: 'show',
+  footerLogoStyle: 'framed',
+  footerLogoPadding: 'small',
+  footerLogoFit: 'contain',
   footerLinks: 'show',
   footerContact: 'show',
   footerSocial: 'show',
@@ -663,7 +670,7 @@ function ColorPickerField({ label, hint, value, disabled, onChange }) {
   return (
     <div
       className={cn(
-        'flex items-center gap-2.5 rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2 transition',
+        'flex min-w-0 flex-wrap items-center gap-2.5 rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2 transition',
         disabled ? 'opacity-60' : 'hover:border-primary/40',
       )}
     >
@@ -894,7 +901,7 @@ function PageBackgroundField({ value, opacity, disabled, onChange, onOpacityChan
   }
 
   return (
-    <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border border-border/70 bg-muted/20 p-3">
       <div>
         <Label>Page background image</Label>
         <p className="mt-1 text-[11px] text-muted-foreground">
@@ -964,12 +971,11 @@ function PageBackgroundField({ value, opacity, disabled, onChange, onOpacityChan
   )
 }
 
-function CategoryBannerField({ token, onSaved }) {
-  const dispatch = useAppDispatch()
+function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage, onUploadChange }) {
   const branchId = useAppSelector(selectSelectedBranchId)
   const { can, canManage } = usePermission()
   const canView = can('products.view') || can('pos.view')
-  const canEdit = canManage('products')
+  const canEdit = canManage('products') && canSave
   const [categories, setCategories] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [loading, setLoading] = useState(false)
@@ -997,18 +1003,9 @@ function CategoryBannerField({ token, onSaved }) {
     return () => { active = false }
   }, [token, branchId, canView])
 
-  const category = categories.find((item) => item.id === selectedId)
-  const image = resolveMediaUrl(category?.image)
-
-  const saveImage = async (value) => {
-    const updated = await updateCategoryRequest(token, category.id, {
-      image: value,
-      slug: category.slug,
-    })
-    setCategories((items) => items.map((item) => item.id === updated.id ? updated : item))
-    dispatch(updateCategory(updated))
-    onSaved()
-  }
+  const category = savedCategories[selectedId] || categories.find((item) => item.id === selectedId)
+  const imageValue = drafts[selectedId]?.image ?? category?.image
+  const image = resolveMediaUrl(imageValue)
 
   const handleUpload = async (event) => {
     const input = event.target
@@ -1020,29 +1017,23 @@ function CategoryBannerField({ token, onSaved }) {
       return
     }
     setBusy(true)
+    onUploadChange(1)
     try {
       const url = await uploadCatalogImage(token, file)
-      await saveImage(url)
-      toast.success('Category banner updated')
+      onStage(category, url)
+      toast.message('Category banner ready — press Save changes to publish')
     } catch (err) {
-      toast.error(err.message || 'Failed to update category banner')
+      toast.error(err.message || 'Failed to upload category banner')
     } finally {
       setBusy(false)
+      onUploadChange(-1)
       input.value = ''
     }
   }
 
-  const handleRemove = async () => {
+  const handleRemove = () => {
     if (!category || !token || !canEdit) return
-    setBusy(true)
-    try {
-      await saveImage('')
-      toast.success('Category banner removed')
-    } catch (err) {
-      toast.error(err.message || 'Failed to remove category banner')
-    } finally {
-      setBusy(false)
-    }
+    onStage(category, '')
   }
 
   return (
@@ -1050,7 +1041,7 @@ function CategoryBannerField({ token, onSaved }) {
       <div>
         <Label>Category banner image</Label>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Choose a category to upload its heading background. Changes save immediately, separately from the theme.
+          Choose a category to upload its heading background. The image appears on the storefront preview after saving.
         </p>
       </div>
       {!canView ? (
@@ -1086,13 +1077,13 @@ function CategoryBannerField({ token, onSaved }) {
                   Upload image
                 </Button>
                 <Input ref={inputRef} type="file" accept="image/*" className="hidden" disabled={!canEdit || busy} onChange={handleUpload} />
-                {category.image ? (
+                {imageValue ? (
                   <Button type="button" variant="outline" size="sm" disabled={!canEdit || busy} onClick={handleRemove}>
                     Remove
                   </Button>
                 ) : null}
               </div>
-              {!canEdit ? <p className="text-xs text-muted-foreground">Products manage permission is required to change images.</p> : null}
+              {!canEdit ? <p className="text-xs text-muted-foreground">Products and settings manage permissions are required to change images here.</p> : null}
             </>
           ) : null}
         </>
@@ -1109,7 +1100,7 @@ function LogoDimensionField({ label, value, disabled, onChange }) {
     const safeValue = Number.isFinite(parsed) ? Math.min(unitLimit, Math.max(0, parsed)) : 0
     onChange(`${safeValue}${size.unit}`)
   }
-  const updateUnit = (unit) => onChange(`${size.value}${unit}`)
+  const updateUnit = (unit) => onChange(`${Math.min(size.value, unit === '%' || unit === 'vh' ? 100 : 9999)}${unit}`)
 
   return (
     <div className="grid gap-2">
@@ -1210,6 +1201,7 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
 }
 
 export default function ThemePage() {
+  const dispatch = useAppDispatch()
   const { token } = useAppSelector(selectAuth)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const { canManage } = usePermission()
@@ -1221,9 +1213,10 @@ export default function ThemePage() {
   const [loadError, setLoadError] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [applyingPreset, setApplyingPreset] = useState(false)
   const [activeUploads, setActiveUploads] = useState(0)
   const [pendingAction, setPendingAction] = useState(null)
+  const [categoryDrafts, setCategoryDrafts] = useState({})
+  const [savedCategories, setSavedCategories] = useState({})
   const [iframeKey, setIframeKey] = useState(0)
   const [iframeReady, setIframeReady] = useState(false)
   const [iframeLoaded, setIframeLoaded] = useState(false)
@@ -1249,7 +1242,8 @@ export default function ThemePage() {
   )
 
   const draftSignature = useMemo(() => stableStringify(draftTheme), [draftTheme])
-  const isDirty = !loading && savedSignature !== '' && draftSignature !== savedSignature
+  const themeDirty = !loading && savedSignature !== '' && draftSignature !== savedSignature
+  const isDirty = themeDirty || Object.keys(categoryDrafts).length > 0
   const orderedSections = useMemo(() => normalizeSectionOrder(layout.sectionOrder), [layout.sectionOrder])
 
   const applyPayload = (settings, before) => {
@@ -1342,7 +1336,7 @@ export default function ThemePage() {
   const displayFonts = fontAllowlist.filter((f) => f.role === 'display' || f.role === 'both')
   const sansFonts = fontAllowlist.filter((f) => f.role === 'sans' || f.role === 'both')
 
-  const selectPreset = async (id) => {
+  const selectPreset = (id) => {
     const preset = presets.find((p) => p.id === id)
     if (!preset || !canEdit || !token || saving || applyingPreset || activeUploads) return
     const before = { tokens, layout }
@@ -1412,7 +1406,7 @@ export default function ThemePage() {
   }
 
   const requestPreset = (type, preset) => {
-    if (isDirty) setPendingAction({ type, preset })
+    if (themeDirty) setPendingAction({ type, preset })
     else if (type === 'theme') selectPreset(preset)
     else selectLayoutPreset(preset)
   }
@@ -1430,21 +1424,50 @@ export default function ThemePage() {
     })
   }
 
+  const stageCategoryImage = (category, image) => {
+    setCategoryDrafts((current) => {
+      const next = { ...current }
+      if (image === (category.image || '')) delete next[category.id]
+      else next[category.id] = { category, image }
+      return next
+    })
+  }
+
   const handleSave = async () => {
-    if (!canEdit || !token || saving || applyingPreset || activeUploads || !isDirty) return
+    if (!canEdit || !token || saving || activeUploads || !isDirty) return
     const before = { tokens, layout }
+    let savedAny = false
     setSaving(true)
     try {
-      const settings = await updateThemeSettings(token, {
-        tokens: resolveTokens(tokens, activePreset),
-        layout: mergeLayout(layout),
-      })
-      applyPayload(settings, before)
-      toast.success('Website theme saved')
-      reloadPreview()
+      if (themeDirty) {
+        const settings = await updateThemeSettings(token, {
+          presetId: toServerPresetId(presetId),
+          tokens: resolveTokens(tokens, activePreset),
+          layout: mergeLayout(layout),
+        })
+        applyPayload(settings, before)
+        savedAny = true
+      }
+      for (const draft of Object.values(categoryDrafts)) {
+        const updated = await updateCategoryRequest(token, draft.category.id, {
+          image: draft.image,
+          slug: draft.category.slug,
+        })
+        dispatch(updateCategory(updated))
+        setSavedCategories((current) => ({ ...current, [updated.id]: updated }))
+        setCategoryDrafts((current) => {
+          const next = { ...current }
+          delete next[updated.id]
+          return next
+        })
+        savedAny = true
+      }
+      toast.success('Website changes saved')
     } catch (err) {
-      toast.error(err.message || 'Failed to save theme')
+      const message = err.message || 'Failed to save website changes'
+      toast.error(savedAny ? `Some changes were saved. ${message} Remaining changes are unsaved.` : message)
     } finally {
+      if (savedAny) reloadPreview()
       setSaving(false)
     }
   }
@@ -1484,7 +1507,7 @@ export default function ThemePage() {
           <Badge variant={isDirty ? 'outline' : 'default'} className={isDirty ? 'border-amber-500/40 text-amber-600' : ''}>
             {isDirty ? 'Unsaved changes' : 'Saved'}
           </Badge>
-          <span>Active: <strong className="font-medium text-foreground">{selectedPreset.name}</strong></span>
+          <span>{themeDirty ? 'Selected' : 'Active'}: <strong className="font-medium text-foreground">{selectedPreset.name}</strong></span>
         </div>
       ) : null}
 
@@ -1503,7 +1526,7 @@ export default function ThemePage() {
                 <button
                   key={preset.id}
                   type="button"
-                  disabled={!canEdit || saving || applyingPreset || activeUploads > 0}
+                  disabled={!canEdit || saving || activeUploads > 0}
                   aria-pressed={active}
                   onClick={() => requestPreset('theme', preset.id)}
                   className={cn(
@@ -1557,34 +1580,46 @@ export default function ThemePage() {
         </CardContent>
       </Card>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <Card className="lg:sticky lg:top-16 lg:h-[calc(100vh-5.5rem)] lg:max-h-[calc(100vh-5.5rem)] lg:overflow-hidden lg:flex lg:flex-col">
-          <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-3 space-y-0 pb-3">
-            <div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <Card className="min-w-0 lg:sticky lg:top-16 lg:h-[calc(100vh-5.5rem)] lg:max-h-[calc(100vh-5.5rem)] lg:overflow-hidden lg:flex lg:flex-col">
+          <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-3 space-y-0 px-4 pb-3 sm:px-6">
+            <div className="min-w-0">
               <CardTitle className="text-base">Fine-tune</CardTitle>
               <CardDescription>Tabs for each area. Overview + live site update together.</CardDescription>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={resetToPreset} disabled={!canEdit || saving || applyingPreset || activeUploads > 0}>
+            <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={resetToPreset} disabled={!canEdit || saving || activeUploads > 0}>
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
               Reset
             </Button>
           </CardHeader>
-          <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden pt-0">
-            <fieldset disabled={saving} className="flex min-h-0 flex-1 flex-col">
-            <Tabs value={fineTuneTab} onValueChange={setFineTuneTab} className="flex min-h-0 flex-1 flex-col gap-3">
-              <TabsList className="grid h-auto w-full shrink-0 grid-cols-3 gap-1 sm:grid-cols-6">
-                <TabsTrigger value="colors" className="gap-1.5"><Palette className="h-3.5 w-3.5" />Colors</TabsTrigger>
-                <TabsTrigger value="typography" className="gap-1.5"><Type className="h-3.5 w-3.5" />Type</TabsTrigger>
-                <TabsTrigger value="brand" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" />Brand</TabsTrigger>
-                <TabsTrigger value="components" className="gap-1.5"><SlidersHorizontal className="h-3.5 w-3.5" />UI</TabsTrigger>
-                <TabsTrigger value="layout" className="gap-1.5"><LayoutGrid className="h-3.5 w-3.5" />Layout</TabsTrigger>
-                <TabsTrigger value="footer" className="gap-1.5"><PanelBottom className="h-3.5 w-3.5" />Footer</TabsTrigger>
+          <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 pt-0 sm:px-6">
+            <fieldset disabled={saving} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <Tabs value={fineTuneTab} onValueChange={setFineTuneTab} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+              <TabsList aria-label="Theme settings" className="flex h-auto w-full min-w-0 shrink-0 items-center justify-start gap-1 overflow-x-auto bg-muted/50 p-1">
+                <TabsTrigger value="colors" className="shrink-0 gap-1.5 px-3">
+                  <Palette className="h-3.5 w-3.5" />Colors
+                </TabsTrigger>
+                <TabsTrigger value="typography" className="shrink-0 gap-1.5 px-3">
+                  <Type className="h-3.5 w-3.5" />Type
+                </TabsTrigger>
+                <TabsTrigger value="brand" className="shrink-0 gap-1.5 px-3">
+                  <Sparkles className="h-3.5 w-3.5" />Brand
+                </TabsTrigger>
+                <TabsTrigger value="components" className="shrink-0 gap-1.5 px-3">
+                  <SlidersHorizontal className="h-3.5 w-3.5" />UI
+                </TabsTrigger>
+                <TabsTrigger value="layout" className="shrink-0 gap-1.5 px-3">
+                  <LayoutGrid className="h-3.5 w-3.5" />Layout
+                </TabsTrigger>
+                <TabsTrigger value="footer" className="shrink-0 gap-1.5 px-3">
+                  <PanelBottom className="h-3.5 w-3.5" />Footer
+                </TabsTrigger>
               </TabsList>
 
-              <div className="min-h-0 flex-1 overflow-y-scroll overscroll-contain pr-1 [scrollbar-gutter:stable]">
+              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
                 <TabsContent value="colors" className="mt-0 outline-none">
-                  <div className="grid gap-2">
-                    <div className="grid gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
                       <Label>Color treatment</Label>
                       <Select
                         value={layout.colorMode || 'solid'}
@@ -1607,6 +1642,7 @@ export default function ThemePage() {
                       opacity={tokens.pageBackgroundOpacity || '25'}
                       disabled={!canEdit}
                       token={token}
+                      canSave={canEdit}
                       onUploadChange={(delta) => setActiveUploads((count) => count + delta)}
                       onChange={(next) => setTokens((prev) => ({ ...prev, pageBackgroundUrl: next }))}
                       onOpacityChange={(next) => setTokens((prev) => ({ ...prev, pageBackgroundOpacity: next }))}
@@ -1701,7 +1737,13 @@ export default function ThemePage() {
 
                 <TabsContent value="brand" className="mt-0 outline-none">
                   <div className="grid gap-3">
-                    <CategoryBannerField token={token} onSaved={reloadPreview} />
+                    <CategoryBannerField
+                      token={token}
+                      drafts={categoryDrafts}
+                      savedCategories={savedCategories}
+                      onStage={stageCategoryImage}
+                      onUploadChange={(delta) => setActiveUploads((count) => count + delta)}
+                    />
                     <LogoField
                       value={tokens.logoUrl || ''}
                       disabled={!canEdit}
@@ -1734,7 +1776,7 @@ export default function ThemePage() {
                         onChange={(value) => setTokens((prev) => ({ ...prev, logoHeight: value }))}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                       <div className="grid gap-2">
                         <Label>Logo fit</Label>
                         <Select value={layout.logoFit || 'contain'} disabled={!canEdit} onValueChange={(v) => setLayout((prev) => ({ ...prev, logoFit: v }))}>
@@ -1831,7 +1873,7 @@ export default function ThemePage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                       {FOOTER_TOGGLES.map(({ key, label }) => (
                         <label key={key} className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-sm">
                           {label}
@@ -1843,6 +1885,45 @@ export default function ThemePage() {
                             onChange={(e) => setLayout((prev) => ({ ...prev, [key]: e.target.checked ? 'show' : 'hide' }))}
                           />
                         </label>
+                      ))}
+                    </div>
+                    <div className="grid gap-3 rounded-lg border border-border/70 p-3">
+                      <p className="text-sm font-medium">Footer logo adjustment</p>
+                      <p className="text-xs text-muted-foreground">Uses the logo from Brand. Default size depends on the footer layout.</p>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                        {[
+                          { key: 'footerLogoWidth', label: 'Footer logo width' },
+                          { key: 'footerLogoHeight', label: 'Footer logo height' },
+                        ].map(({ key, label }) => (
+                          <div key={key} className="grid gap-1">
+                            <LogoDimensionField
+                              label={label}
+                              value={tokens[key] || (layout.footerStyle === 'minimal' ? '3rem' : '4rem')}
+                              disabled={!canEdit}
+                              onChange={(value) => setTokens((prev) => ({ ...prev, [key]: value }))}
+                            />
+                            {tokens[key] ? (
+                              <button type="button" className="justify-self-end text-xs text-muted-foreground underline" disabled={!canEdit} onClick={() => setTokens((prev) => ({ ...prev, [key]: '' }))}>
+                                Use layout default
+                              </button>
+                            ) : <span className="text-xs text-muted-foreground">Using layout default</span>}
+                          </div>
+                        ))}
+                      </div>
+                      {[
+                        { key: 'footerLogoStyle', label: 'Footer logo container', fallback: 'framed', values: options.logoStyles, labels: LOGO_STYLE_LABELS },
+                        { key: 'footerLogoFit', label: 'Footer logo fit', fallback: 'contain', values: options.logoFits, labels: LOGO_FIT_LABELS },
+                        { key: 'footerLogoPadding', label: 'Footer logo padding', fallback: 'small', values: options.logoPaddings, labels: LOGO_PADDING_LABELS },
+                      ].map(({ key, label, fallback, values, labels }) => (
+                        <div key={key} className="grid gap-2">
+                          <Label>{label}</Label>
+                          <Select value={layout[key] || fallback} disabled={!canEdit} onValueChange={(value) => setLayout((prev) => ({ ...prev, [key]: value }))}>
+                            <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {values.map((value) => <SelectItem key={value} value={value}>{labels[value] || value}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       ))}
                     </div>
                     {FOOTER_TEXT_FIELDS.map(({ key, label, placeholder, max }) => (
@@ -1910,6 +1991,58 @@ export default function ThemePage() {
                           {options.heroStyles.map((v) => (<SelectItem key={v} value={v}>{HERO_STYLE_LABELS[v] || v}</SelectItem>))}
                         </SelectContent>
                       </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="hero-max-width">Hero maximum width</Label>
+                        <span className="text-xs text-muted-foreground">{tokens.heroMaxWidth || 'Layout default'}</span>
+                      </div>
+                      <input
+                        id="hero-max-width"
+                        type="range"
+                        min="320"
+                        max="2560"
+                        step="10"
+                        value={tokens.heroMaxWidth ? Number.parseInt(tokens.heroMaxWidth, 10) : 1280}
+                        disabled={!canEdit}
+                        onChange={(event) => setTokens((prev) => ({ ...prev, heroMaxWidth: `${event.target.value}px` }))}
+                        className="w-full accent-primary"
+                      />
+                      <p className="text-xs text-muted-foreground">320–2560px. The hero fits smaller screens automatically.</p>
+                      <button
+                        type="button"
+                        className="justify-self-end text-xs text-muted-foreground underline"
+                        disabled={!canEdit}
+                        onClick={() => setTokens((prev) => ({ ...prev, heroMaxWidth: prev.heroMaxWidth ? '' : '1280px' }))}
+                      >
+                        {tokens.heroMaxWidth ? 'Use layout default' : 'Set custom width'}
+                      </button>
+                    </div>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="hero-height">Hero height</Label>
+                        <span className="text-xs text-muted-foreground">{tokens.heroHeight || 'Layout default'}</span>
+                      </div>
+                      <input
+                        id="hero-height"
+                        type="range"
+                        min="120"
+                        max="1000"
+                        step="10"
+                        value={tokens.heroHeight ? Number.parseInt(tokens.heroHeight, 10) : 400}
+                        disabled={!canEdit}
+                        onChange={(event) => setTokens((prev) => ({ ...prev, heroHeight: `${event.target.value}px` }))}
+                        className="w-full accent-primary"
+                      />
+                      <p className="text-xs text-muted-foreground">120–1000px, limited to 80% of screen height.</p>
+                      <button
+                        type="button"
+                        className="justify-self-end text-xs text-muted-foreground underline"
+                        disabled={!canEdit}
+                        onClick={() => setTokens((prev) => ({ ...prev, heroHeight: prev.heroHeight ? '' : '400px' }))}
+                      >
+                        {tokens.heroHeight ? 'Use layout default' : 'Set custom height'}
+                      </button>
                     </div>
                     <div className="grid gap-2">
                       <Label>Nav style</Label>
@@ -2041,8 +2174,8 @@ export default function ThemePage() {
               </div>
 
               <div className="shrink-0 border-t pt-3">
-                <Button type="button" className="w-full" onClick={handleSave} disabled={!canEdit || saving || applyingPreset || activeUploads > 0 || !isDirty}>
-                  {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</> : applyingPreset ? 'Applying preset…' : activeUploads > 0 ? 'Uploading image…' : isDirty ? 'Save changes' : 'No changes'}
+                <Button type="button" className="w-full" onClick={handleSave} disabled={!canEdit || saving || activeUploads > 0 || !isDirty}>
+                  {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</> : activeUploads > 0 ? 'Uploading image…' : isDirty ? 'Save changes' : 'No changes'}
                 </Button>
               </div>
             </Tabs>
@@ -2050,12 +2183,12 @@ export default function ThemePage() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-5.5rem)] lg:flex-col">
+        <Card className="min-w-0 overflow-hidden lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-5.5rem)] lg:flex-col">
           <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-3 space-y-0 pb-3">
             <div>
               <CardTitle className="text-base">Live storefront</CardTitle>
               <CardDescription>
-                Desktop-scaled preview — edits apply instantly.
+                Desktop-scaled preview — theme drafts appear here; the public website updates after saving.
                 {!apiBranchParams(selectedBranchId).branchId && ' Select a branch in the admin or preview to see its categories and menu.'}
               </CardDescription>
             </div>
@@ -2088,9 +2221,9 @@ export default function ThemePage() {
       <ConfirmDialog
         open={Boolean(pendingAction)}
         onOpenChange={(open) => { if (!open) setPendingAction(null) }}
-        title="Apply a different preset?"
-        description="This applies the selected preset immediately and may replace unsaved changes. Save your changes first if you want to keep them."
-        confirmLabel="Apply preset"
+        title="Select a different preset?"
+        description="This replaces unsaved theme changes in the editor. Save your changes first if you want to keep them."
+        confirmLabel="Select preset"
         variant="default"
         onConfirm={() => {
           if (pendingAction?.type === 'theme') selectPreset(pendingAction.preset)

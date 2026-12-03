@@ -8,7 +8,7 @@ const faqs = [
   { q: "What payment methods do you accept?", a: "Credit/debit cards, Apple Pay, Google Pay, PayPal, and cash on delivery." },
   { q: "Can I customize my order?", a: "Yes — pick variants, add toppings, leave kitchen notes. The full menu supports addons." },
   { q: "Do you offer refunds?", a: "If anything's wrong with your order, refunds are processed within 24 hours, no questions asked." },
-  { q: "Is Studio 7teas available in my city?", a: "We're live in 40+ cities and expanding weekly. Enter your address at checkout to confirm." },
+  { q: "Do you deliver to my city?", a: "Enter your address at checkout to confirm delivery availability." },
 ];
 
 export function FAQ() {

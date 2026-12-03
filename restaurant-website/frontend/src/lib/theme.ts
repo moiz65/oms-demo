@@ -38,6 +38,9 @@ export type ThemeLayout = {
   logoFit: "auto" | "contain" | "cover" | string;
   footerStyle: "columns" | "centered" | "minimal" | string;
   footerLogo: "show" | "hide" | string;
+  footerLogoStyle: "framed" | "soft" | "bare" | "circle" | string;
+  footerLogoPadding: "none" | "small" | "medium" | string;
+  footerLogoFit: "auto" | "contain" | "cover" | string;
   footerLinks: "show" | "hide" | string;
   footerContact: "show" | "hide" | string;
   footerSocial: "show" | "hide" | string;
@@ -131,6 +134,9 @@ export const DEFAULT_THEME: WebsiteTheme = {
     logoFit: "contain",
     footerStyle: "columns",
     footerLogo: "show",
+    footerLogoStyle: "framed",
+    footerLogoPadding: "small",
+    footerLogoFit: "contain",
     footerLinks: "show",
     footerContact: "show",
     footerSocial: "show",

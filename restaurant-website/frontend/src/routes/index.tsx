@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
 import { DEFAULT_SECTION_ORDER } from "@/lib/theme";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
 import { Navbar } from "@/components/landing/Navbar";
@@ -14,11 +14,12 @@ import { Reviews } from "@/components/landing/Reviews";
 import { Footer } from "@/components/landing/Footer";
 import { CatalogLiveSync } from "@/components/landing/CatalogLiveSync";
 import { useLandingScrollRestoration } from "@/hooks/useLandingScrollRestoration";
+import { useTrackingSettings } from "@/hooks/useTrackingSettings";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Studio 7teas — Online Ordering & Full Menu" },
+      { title: "Restaurant — Online Ordering & Full Menu" },
       {
         name: "description",
         content: "Order food and tea online — hot deals, exclusive offers, categorized menu, and fast Karachi delivery.",
@@ -29,8 +30,15 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
-  useLandingScrollRestoration();
-  const { layout } = useWebsiteTheme();
+  const { layout, loading } = useWebsiteTheme();
+  const { data: settings } = useTrackingSettings();
+  useLandingScrollRestoration(!loading);
+  useEffect(() => {
+    const name = settings?.restaurantName?.trim();
+    if (!name) return;
+    document.title = `${name} — Online Ordering & Full Menu`;
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
+  }, [settings?.restaurantName]);
   const sections = {
     hero: <Hero />,
     categories: <Categories sticky />,

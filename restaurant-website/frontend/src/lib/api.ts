@@ -434,45 +434,6 @@ export async function fetchTrackingSettings(): Promise<TrackingSettings> {
   return data.settings;
 }
 
-/**
- * Flat theme-token map returned by /public/appearance.
- * Used only by `fetchPublicAppearance()` below.
- */
-export type PublicAppearanceTheme = Partial<
-  Record<
-    | "background"
-    | "foreground"
-    | "heading"
-    | "surface"
-    | "card"
-    | "cardForeground"
-    | "popover"
-    | "popoverForeground"
-    | "primary"
-    | "primaryGlow"
-    | "primaryForeground"
-    | "secondary"
-    | "secondaryForeground"
-    | "muted"
-    | "mutedForeground"
-    | "accent"
-    | "accentForeground"
-    | "destructive"
-    | "destructiveForeground"
-    | "border"
-    | "input"
-    | "ring",
-    string
-  >
->;
-
-export async function fetchPublicAppearance(): Promise<PublicAppearanceTheme> {
-  const data = await parseResponse(
-    await fetch(`${API_BASE}/public/appearance`, { cache: "no-store" }),
-  );
-  return data.theme;
-}
-
 export async function fetchPublicOrder(orderId: string, phone?: string): Promise<PublicOrder> {
   const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
   const data = await parseResponse(await fetch(`${API_BASE}/public/orders/${orderId}${query}`));
@@ -753,9 +714,9 @@ export type PublicWebsiteTheme = {
   };
 };
 
-export async function fetchWebsiteTheme(): Promise<PublicWebsiteTheme> {
+export async function fetchWebsiteTheme(signal?: AbortSignal): Promise<PublicWebsiteTheme> {
   const data = await parseResponse(
-    await fetch(`${API_BASE}/public/theme`, { cache: "no-store" }),
+    await fetch(`${API_BASE}/public/theme`, { cache: "no-store", signal }),
   );
   const theme = data.theme || data;
   return {

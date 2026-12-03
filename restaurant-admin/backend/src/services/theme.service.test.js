@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import pool from '../config/database.js'
-import { getThemeSettings, updateThemeSettings } from './theme.service.js'
+import { getPublicTheme, getThemeSettings, updateThemeSettings } from './theme.service.js'
 import { mapThemeSettings } from '../models/theme.model.js'
 
 test('saves footer settings, allows clearing text, and validates input', async (t) => {
@@ -28,6 +28,62 @@ test('saves footer settings, allows clearing text, and validates input', async (
   await assert.rejects(updateThemeSettings({ tokens: { footerFacebook: 'javascript:alert(1)' } }), /valid http\(s\) URL/)
   await assert.rejects(updateThemeSettings({ tokens: { footerEmail: 'nope' } }), /valid email/)
   await assert.rejects(updateThemeSettings({ layout: { footerStyle: 'bad' } }), /footerStyle must be one of/)
+})
+
+test('persists and validates independent footer logo adjustments', async (t) => {
+  let row
+  t.mock.method(pool, 'query', async (sql, params) => {
+    if (sql.startsWith('SELECT * FROM website_theme_settings')) return [row ? [row] : []]
+    if (sql.includes('INSERT INTO website_theme_settings')) {
+      row = { id: params.id, preset_id: params.presetId, tokens: params.tokens, layout: params.layout }
+      return [{ affectedRows: 1 }]
+    }
+    throw new Error(`Unexpected query: ${sql}`)
+  })
+
+  const saved = await updateThemeSettings({
+    tokens: { footerLogoWidth: '7.5rem', footerLogoHeight: '80px' },
+    layout: { footerLogoStyle: 'circle', footerLogoFit: 'cover', footerLogoPadding: 'none' },
+  })
+  assert.equal(saved.tokens.footerLogoWidth, '7.5rem')
+  assert.equal(saved.tokens.footerLogoHeight, '80px')
+  assert.equal(saved.layout.footerLogoStyle, 'circle')
+  assert.equal(saved.layout.footerLogoFit, 'cover')
+  assert.equal(saved.layout.footerLogoPadding, 'none')
+  const cleared = await updateThemeSettings({ tokens: { footerLogoWidth: '', footerLogoHeight: '' } })
+  assert.equal(cleared.tokens.footerLogoWidth, '')
+  assert.equal(cleared.tokens.footerLogoHeight, '')
+  await assert.rejects(updateThemeSettings({ tokens: { footerLogoWidth: 'calc(100% + 1px)' } }), /footerLogoWidth must use/)
+  await assert.rejects(updateThemeSettings({ layout: { footerLogoFit: 'stretch' } }), /footerLogoFit must be one of/)
+})
+
+test('persists, clears, and validates hero dimensions', async (t) => {
+  let row
+  t.mock.method(pool, 'query', async (sql, params) => {
+    if (sql.startsWith('SELECT * FROM website_theme_settings')) return [row ? [row] : []]
+    if (sql.includes('INSERT INTO website_theme_settings')) {
+      row = { id: params.id, preset_id: params.presetId, tokens: params.tokens, layout: params.layout }
+      return [{ affectedRows: 1 }]
+    }
+    throw new Error(`Unexpected query: ${sql}`)
+  })
+
+  const saved = await updateThemeSettings({ tokens: { heroMaxWidth: '1440px', heroHeight: '450px' } })
+  assert.equal(saved.tokens.heroMaxWidth, '1440px')
+  assert.equal(saved.tokens.heroHeight, '450px')
+  assert.equal((await getPublicTheme()).tokens.heroMaxWidth, '1440px')
+  assert.equal((await getPublicTheme()).tokens.heroHeight, '450px')
+  const cleared = await updateThemeSettings({ tokens: { heroMaxWidth: '', heroHeight: '' } })
+  assert.equal(cleared.tokens.heroMaxWidth, '')
+  assert.equal(cleared.tokens.heroHeight, '')
+  assert.equal((await getPublicTheme()).tokens.heroMaxWidth, '')
+  assert.equal((await getPublicTheme()).tokens.heroHeight, '')
+  for (const value of ['319px', '2561px', '80%', 'calc(100% - 1px)']) {
+    await assert.rejects(updateThemeSettings({ tokens: { heroMaxWidth: value } }), /heroMaxWidth must be/)
+  }
+  for (const value of ['119px', '1001px', '80%', 'calc(100% - 1px)']) {
+    await assert.rejects(updateThemeSettings({ tokens: { heroHeight: value } }), /heroHeight must be/)
+  }
 })
 
 test('exposes and saves all supported navbar styles while rejecting invalid styles', async (t) => {
