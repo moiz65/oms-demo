@@ -197,6 +197,14 @@ const FOOTER_TOGGLES = [
   { key: 'footerSocial', label: 'Social icons' },
 ]
 
+// Brand identity that theme/layout presets and Reset must never overwrite
+const BRAND_TOKEN_KEYS = ['logoUrl', 'logoWidth', 'logoHeight', 'logoBackground', 'logoBorder', 'pageBackgroundUrl', 'pageBackgroundOpacity']
+const BRAND_LAYOUT_KEYS = ['logoStyle', 'logoPadding', 'logoFit']
+
+function pickKeys(source, keys) {
+  return Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]))
+}
+
 function splitLogoSize(value, fallback = '3.75rem') {
   const match = String(value || fallback).match(/^(\d{1,5}(?:\.\d+)?)(%|px|rem|em|vh)$/)
   return match ? { value: Number(match[1]), unit: match[2] } : { value: 3.75, unit: 'rem' }
@@ -1123,6 +1131,16 @@ function LogoDimensionField({ label, value, disabled, onChange }) {
 
 const PREVIEW_DESKTOP_WIDTH = 1280
 
+const isLocalHost = (host) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host)
+// Built with a localhost preview URL but served from a real domain
+const PREVIEW_URL_IS_LOCALHOST_ON_SERVER = (() => {
+  try {
+    return isLocalHost(new URL(WEBSITE_URL).hostname) && !isLocalHost(window.location.hostname)
+  } catch {
+    return false
+  }
+})()
+
 function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, onLoad, onReload }) {
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -1150,7 +1168,9 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
           {timedOut ? (
             <>
               <p className="max-w-xs text-sm text-muted-foreground">
-                The website preview is not responding. Check that the website is running and allows embedding.
+                {PREVIEW_URL_IS_LOCALHOST_ON_SERVER
+                  ? `The preview URL is ${WEBSITE_URL}, which points to your own computer. Set VITE_WEBSITE_URL to the live website address and rebuild the admin frontend.`
+                  : `The website preview at ${WEBSITE_URL} is not responding. Check that the website is running, uses https like this admin, and does not block embedding (X-Frame-Options / frame-ancestors).`}
               </p>
               <Button type="button" variant="outline" size="sm" onClick={onReload}>Retry preview</Button>
             </>
@@ -1318,35 +1338,52 @@ export default function ThemePage() {
 
   const selectPreset = (id) => {
     const preset = presets.find((p) => p.id === id)
-    if (!preset || !canEdit || !token || saving || activeUploads) return
-    setPresetId(id)
-    setTokens({
-      ...resolveTokens(preset.tokens, preset),
-      logoUrl: tokens.logoUrl || '',
-      pageBackgroundUrl: tokens.pageBackgroundUrl || '',
-      pageBackgroundOpacity: tokens.pageBackgroundOpacity || '25',
-    })
-    setLayout(mergeLayout(preset.layout))
-    toast.message(`${preset.name} selected — press Save changes to publish`)
+    if (!preset || !canEdit || !token || saving || applyingPreset || activeUploads) return
+    const before = { tokens, layout }
+    setApplyingPreset(true)
+    try {
+      const settings = await updateThemeSettings(token, {
+        presetId: toServerPresetId(id),
+        tokens: {
+          ...resolveTokens(preset.tokens, preset),
+          ...pickKeys(tokens, BRAND_TOKEN_KEYS),
+        },
+        layout: { ...mergeLayout(preset.layout), ...pickKeys(layout, BRAND_LAYOUT_KEYS) },
+      })
+      applyPayload(settings, before)
+      toast.success(`${preset.name} applied to the website`)
+    } catch (err) {
+      toast.error(err.message || 'Failed to apply theme')
+    } finally {
+      setApplyingPreset(false)
+    }
   }
 
-  const selectLayoutPreset = (preset) => {
-    if (!canEdit || !token || saving || activeUploads) return
-    setTokens((current) => ({
-      ...current,
-      radius: preset.radius,
-      fontDisplay: preset.fonts?.display || current.fontDisplay,
-      fontSans: preset.fonts?.body || current.fontSans,
-    }))
-    setLayout(mergeLayout(preset.layout))
-    toast.message(`${preset.name} selected — press Save changes to publish`)
+  // Layout presets change page structure only; colors, fonts, radius and logo are kept
+  const selectLayoutPreset = async (preset) => {
+    if (!canEdit || !token || saving || applyingPreset || activeUploads) return
+    const before = { tokens, layout }
+    setApplyingPreset(true)
+    try {
+      const settings = await updateThemeSettings(token, {
+        presetId: toServerPresetId(presetId),
+        tokens: resolveTokens(tokens, activePreset),
+        layout: { ...mergeLayout(layout), ...preset.layout },
+      })
+      applyPayload(settings, before)
+      toast.success(`${preset.name} layout applied to the website`)
+    } catch (err) {
+      toast.error(err.message || 'Failed to apply layout')
+    } finally {
+      setApplyingPreset(false)
+    }
   }
 
   const resetToPreset = () => {
     if (!selectedPreset) return
-    setTokens(resolveTokens(selectedPreset.tokens, selectedPreset))
-    setLayout(mergeLayout(selectedPreset.layout))
-    toast.message(`Reset to ${selectedPreset.name} — press Save to apply`)
+    setTokens({ ...resolveTokens(selectedPreset.tokens, selectedPreset), ...pickKeys(tokens, BRAND_TOKEN_KEYS) })
+    setLayout({ ...mergeLayout(selectedPreset.layout), ...pickKeys(layout, BRAND_LAYOUT_KEYS) })
+    toast.message(`Reset to ${selectedPreset.name} — press Save to apply (logo is kept)`)
   }
 
   const reloadPreview = () => {
@@ -1478,7 +1515,7 @@ export default function ThemePage() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Theme gallery</CardTitle>
           <CardDescription>
-            Choose a complete theme pack. Selecting a pack applies its colors, typography, and layout.
+            Choose a complete theme pack. Selecting a pack applies its colors, typography, and base layout. Your logo and page background are kept.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -1527,9 +1564,7 @@ export default function ThemePage() {
 
       <LayoutGallery
         layout={layout}
-        radius={tokens.radius}
-        fonts={{ display: tokens.fontDisplay, body: tokens.fontSans }}
-        disabled={!canEdit || saving || activeUploads > 0}
+        disabled={!canEdit || saving || applyingPreset || activeUploads > 0}
         onSelect={(preset) => requestPreset('layout', preset)}
       />
 

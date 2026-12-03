@@ -8,8 +8,6 @@ const LAYOUT_PRESETS = [
     tag: 'Restaurant',
     name: 'Chef Market',
     description: 'Premium menu-first layout with a cinematic hero, split deals and elegant product cards.',
-    radius: '1.1rem',
-    fonts: { display: 'Sora', body: 'DM Sans' },
     layout: {
       heroStyle: 'cinematic',
       navStyle: 'tall',
@@ -32,8 +30,6 @@ const LAYOUT_PRESETS = [
     tag: 'Fast Casual',
     name: 'Fast Counter',
     description: 'High-speed ordering with compact cards, quick navigation and dense deal visibility.',
-    radius: '0.65rem',
-    fonts: { display: 'Outfit', body: 'Inter' },
     layout: {
       heroStyle: 'compact',
       navStyle: 'compact',
@@ -56,8 +52,6 @@ const LAYOUT_PRESETS = [
     tag: 'Editorial',
     name: 'Terrace Editorial',
     description: 'Warm, spacious dining brand with a framed hero and image-led menu storytelling.',
-    radius: '0.8rem',
-    fonts: { display: 'Playfair Display', body: 'Manrope' },
     layout: {
       heroStyle: 'framed',
       navStyle: 'comfortable',
@@ -80,8 +74,6 @@ const LAYOUT_PRESETS = [
     tag: 'Delivery',
     name: 'Midnight Delivery',
     description: 'Dark, high-impact delivery storefront with bold cards and deal-first merchandising.',
-    radius: '1.25rem',
-    fonts: { display: 'Space Grotesk', body: 'Inter' },
     layout: {
       heroStyle: 'fullBleed',
       navStyle: 'comfortable',
@@ -104,8 +96,6 @@ const LAYOUT_PRESETS = [
     tag: 'Menu App',
     name: 'Modern Menu',
     description: 'Clean app-style menu with compact navigation, horizontal rows and clear order actions.',
-    radius: '0.75rem',
-    fonts: { display: 'Sora', body: 'Source Sans 3' },
     layout: {
       heroStyle: 'inset',
       navStyle: 'minimal',
@@ -125,14 +115,9 @@ const LAYOUT_PRESETS = [
   },
 ]
 
-function isActive(preset, layout, radius, fonts) {
-  return (
-    preset.radius === radius &&
-    preset.fonts.display === fonts.display &&
-    preset.fonts.body === fonts.body &&
-    Object.entries(preset.layout).every(([key, value]) =>
-      Array.isArray(value) ? value.join() === (layout[key] || []).join() : layout[key] === value,
-    )
+function isActive(preset, layout) {
+  return Object.entries(preset.layout).every(([key, value]) =>
+    Array.isArray(value) ? value.join() === (layout[key] || []).join() : layout[key] === value,
   )
 }
 
@@ -273,7 +258,7 @@ function Wireframe({ preset }) {
   )
 }
 
-export function LayoutGallery({ layout, radius, fonts, disabled, onSelect }) {
+export function LayoutGallery({ layout, disabled, onSelect }) {
   return (
     <Card className="relative overflow-hidden border-border/60">
       <div className="pointer-events-none absolute -top-24 right-0 h-48 w-96 rounded-full bg-primary/10 blur-3xl" />
@@ -291,7 +276,7 @@ export function LayoutGallery({ layout, radius, fonts, disabled, onSelect }) {
       <CardContent className="relative">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {LAYOUT_PRESETS.map((preset) => {
-            const active = isActive(preset, layout, radius, fonts)
+            const active = isActive(preset, layout)
             return (
               <button
                 key={preset.id}
