@@ -1319,7 +1319,7 @@ export default function ThemePage() {
   const selectPreset = (id) => {
     const preset = presets.find((p) => p.id === id)
     if (!preset || !canEdit || !token || saving || activeUploads) return
-    setPresetId(id)
+    setPresetId(id) 
     setTokens({
       ...resolveTokens(preset.tokens, preset),
       logoUrl: tokens.logoUrl || '',
