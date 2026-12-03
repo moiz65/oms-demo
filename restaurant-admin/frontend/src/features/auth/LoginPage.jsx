@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
-  UtensilsCrossed,
   Eye,
   EyeOff,
   Mail,
@@ -25,6 +24,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 
+// ✅ Apni image yahan import karein
+import logoImage from '@/assets/logo.png'
+
 const FEATURES = [
   { icon: ShoppingBag, label: 'Live orders' },
   { icon: Store, label: 'Multi-branch' },
@@ -41,11 +43,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [branding, setBranding] = useState(null)
-  const [logoFailed, setLogoFailed] = useState(false)
 
   const from = location.state?.from?.pathname || '/'
   const restaurantName = branding?.restaurantName?.trim() || 'Restaurant'
-  const logoUrl = resolveMediaUrl(branding?.logoUrl?.trim() || '')
+  // Branding logo agar mila to use karo, warna imported image
+  const brandingLogo = resolveMediaUrl(branding?.logoUrl?.trim() || '')
+  const logoUrl = brandingLogo || logoImage
 
   useEffect(() => {
     let active = true
@@ -108,15 +111,14 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-[26rem]">
         {/* Brand */}
         <div className="mb-8 flex flex-col items-center text-center">
+          {/* ✅ Imported Image */}
           <div className="relative mb-4">
-            <div className="absolute inset-0 rounded-2xl bg-primary/40 blur-xl" />
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-orange-600 text-primary-foreground shadow-lg">
-              {logoUrl && !logoFailed ? (
-                <img src={logoUrl} alt={`${restaurantName} logo`} className="h-full w-full rounded-2xl object-contain p-1" onError={() => setLogoFailed(true)} />
-              ) : (
-                <UtensilsCrossed className="h-8 w-8" />
-              )}
-            </div>
+            <div className="absolute inset-0 rounded-2xl bg-primary/30 blur-xl" />
+            <img
+              src={logoUrl}
+              alt={`${restaurantName} logo`}
+              className="relative h-20 w-20 rounded-2xl border border-border bg-card object-contain p-2 shadow-lg"
+            />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">{restaurantName} Admin</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -229,21 +231,6 @@ export default function LoginPage() {
             </p>
           </div>
         </div>
-
-        {/* Feature strip */}
-        {/* <div className="mt-6 grid grid-cols-4 gap-2">
-          {FEATURES.map(({ icon: Icon, label }) => (
-            <div
-              key={label}
-              className="flex flex-col items-center gap-1.5 rounded-2xl border bg-card/50 px-2 py-3 text-center backdrop-blur"
-            >
-              <Icon className="h-4 w-4 text-primary" />
-              <span className="text-[10px] leading-tight font-medium text-muted-foreground">
-                {label}
-              </span>
-            </div>
-          ))}
-        </div> */}
       </div>
     </div>
   )
