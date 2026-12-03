@@ -20,6 +20,8 @@ import {
   LOGO_STYLES,
   LOGO_FITS,
   LOGO_PADDINGS,
+  FOOTER_STYLES,
+  FOOTER_TOGGLES,
 } from '../constants/themePresets.js'
 import {
   findThemeSettings,
@@ -37,6 +39,47 @@ const SECTION_ORDER = [
   'featuredProducts',
   'reviews',
 ]
+const FOOTER_URL_KEYS = ['footerInstagram', 'footerFacebook', 'footerTiktok', 'footerYoutube']
+const FOOTER_TEXT_KEYS = [
+  'footerBrand',
+  'footerTagline',
+  'footerEmail',
+  'footerPhone',
+  'footerAddress',
+  'footerCopyright',
+  'footerBackground',
+  'footerForeground',
+  ...FOOTER_URL_KEYS,
+]
+const FOOTER_MAX_LENGTH = {
+  footerBrand: 80,
+  footerTagline: 200,
+  footerEmail: 120,
+  footerPhone: 40,
+  footerAddress: 200,
+  footerCopyright: 160,
+  footerBackground: 80,
+  footerForeground: 80,
+}
+
+function pickFooterValue(key, raw) {
+  const value = String(raw).trim()
+  if (value === '') return ''
+  if (FOOTER_URL_KEYS.includes(key)) {
+    if (value.length > 300 || !/^https?:\/\/[^\s]+$/i.test(value)) {
+      throw new ApiError(400, `${key} must be a valid http(s) URL`)
+    }
+    return value
+  }
+  if (value.length > FOOTER_MAX_LENGTH[key]) {
+    throw new ApiError(400, `${key} must be at most ${FOOTER_MAX_LENGTH[key]} characters`)
+  }
+  if (key === 'footerEmail' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    throw new ApiError(400, 'footerEmail must be a valid email address')
+  }
+  return value
+}
+
 const TOKEN_KEYS = [
   'primary',
   'primaryGlow',
@@ -73,11 +116,16 @@ const TOKEN_KEYS = [
   'logoUrl',
   'pageBackgroundUrl',
   'pageBackgroundOpacity',
+  ...FOOTER_TEXT_KEYS,
 ]
 
 function pickTokens(source = {}, fallback = {}) {
   const out = { ...fallback }
   for (const key of TOKEN_KEYS) {
+    if (FOOTER_TEXT_KEYS.includes(key)) {
+      if (source[key] != null) out[key] = pickFooterValue(key, source[key])
+      continue
+    }
     if (key === 'logoUrl' || key === 'pageBackgroundUrl') {
       if (source[key] != null) out[key] = String(source[key]).trim()
       continue
@@ -144,6 +192,10 @@ function pickLayout(source = {}, fallback = {}) {
   pickEnum(source, 'logoStyle', LOGO_STYLES, layout)
   pickEnum(source, 'logoPadding', LOGO_PADDINGS, layout)
   pickEnum(source, 'logoFit', LOGO_FITS, layout)
+  pickEnum(source, 'footerStyle', FOOTER_STYLES, layout)
+  for (const key of ['footerLogo', 'footerLinks', 'footerContact', 'footerSocial']) {
+    pickEnum(source, key, FOOTER_TOGGLES, layout)
+  }
   layout.sectionOrder = pickSectionOrder(source.sectionOrder, fallback.sectionOrder)
   return layout
 }
@@ -172,6 +224,8 @@ export async function getThemeSettings() {
       logoStyles: LOGO_STYLES,
       logoFits: LOGO_FITS,
       logoPaddings: LOGO_PADDINGS,
+      footerStyles: FOOTER_STYLES,
+      footerToggles: FOOTER_TOGGLES,
     },
   }
 }
@@ -208,7 +262,10 @@ export async function updateThemeSettings(body = {}) {
       const preset = getThemePreset(requested)
       presetId = preset.id
       if (applyingPresetOnly) {
-        tokens = { ...preset.tokens }
+        const keptFooter = Object.fromEntries(
+          FOOTER_TEXT_KEYS.filter((k) => tokens[k] != null).map((k) => [k, tokens[k]]),
+        )
+        tokens = { ...preset.tokens, ...keptFooter }
         layout = { ...preset.layout }
       }
     }
@@ -251,6 +308,8 @@ export async function updateThemeSettings(body = {}) {
       logoStyles: LOGO_STYLES,
       logoFits: LOGO_FITS,
       logoPaddings: LOGO_PADDINGS,
+      footerStyles: FOOTER_STYLES,
+      footerToggles: FOOTER_TOGGLES,
     },
   }
 }

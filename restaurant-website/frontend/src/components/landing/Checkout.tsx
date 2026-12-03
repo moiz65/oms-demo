@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
-import logo from "@/assets/main_logo.png";
+import { useWebsiteTheme } from "@/components/ThemeProvider";
 import {
   fetchPublicPaymentGateways,
   fetchPublicBranches,
@@ -81,6 +81,7 @@ type OrderData = {
 
 export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitError = null }: CheckoutPageProps) {
   const navigate = useNavigate();
+  const { logoUrl: logo } = useWebsiteTheme();
   const storedLocation = typeof window !== "undefined" ? getStoredDeliveryLocation() : null;
   const [step, setStep] = useState(1);
   const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">(
@@ -482,7 +483,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           </button>
           
           <div className="flex items-center gap-3">
-            <img src={logo} alt="Studio 7teas" className="h-12 w-12 rounded-full object-contain bg-card p-1 border border-border" />
+            <img src={logo} alt="Studio 7teas" className="h-20 w-[200px] object-contain" />
           </div>
           
           <div className="w-20" />
@@ -960,7 +961,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           <div className="lg:col-span-1 mt-8 lg:mt-0">
             <div className="sticky top-24 lg:top-28 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-elegant">
               <div className="flex items-center gap-3 mb-5">
-                <img src={logo} alt="Studio 7teas" className="h-10 w-10 rounded-full object-contain bg-background p-1 border border-border" />
+                <img src={logo} alt="Studio 7teas" className="h-20 w-20 rounded-full object-contain bg-background p-1 border border-border" />
                 <div>
                   <h3 className="text-lg font-semibold leading-tight">Order Summary</h3>
                   <p className="text-xs text-muted-foreground">{items.length} item{items.length === 1 ? "" : "s"}</p>
@@ -1002,9 +1003,6 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 10))}
                       placeholder="COUPON8716"
-                      className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-border bg-surface text-sm font-mono uppercase focus:outline-none focus:border-primary"
-                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                      placeholder="e.g. WELCOME10"
                       className="theme-field flex-1 min-w-0 px-3 py-2 border text-sm font-mono uppercase focus:outline-none"
                       disabled={Boolean(appliedCoupon)}
                     />

@@ -140,7 +140,7 @@ export function Hero() {
                 : "left-4 bottom-4 max-w-[72%] sm:left-6 sm:bottom-6",
       )}
     >
-      <span className="mb-2 inline-flex rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-bold tracking-[0.18em] text-white backdrop-blur-md sm:text-[10px]">
+      {/* <span className="mb-2 inline-flex rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-bold tracking-[0.18em] text-white backdrop-blur-md sm:text-[10px]">
         FRESHLY PREPARED
       </span>
       <h2
@@ -150,7 +150,7 @@ export function Hero() {
         )}
       >
         {active.title}
-      </h2>
+      </h2> */}
       {active.ctaUrl ? (
         <a
           href={active.ctaUrl}
@@ -204,10 +204,10 @@ export function Hero() {
             className={cn(
               "pointer-events-none absolute inset-0 z-10",
               cinematic
-                ? "bg-black/50"
+                ? "bg-black/0"
                 : compactHero
-                  ? "bg-black/50"
-                  : "bg-black/50",
+                  ? "bg-black/0"
+                  : "bg-black/00",
             )}
           />
           <AnimatePresence initial={false} custom={direction} mode="wait">

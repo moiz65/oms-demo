@@ -318,7 +318,7 @@ export function ProductSection({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
             onClick={closePopup}
           >
             <motion.div
@@ -329,19 +329,19 @@ export function ProductSection({
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl"
+              className="relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-t-3xl border border-border bg-card shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl"
               onClick={(event) => event.stopPropagation()}
             >
               <button
                 type="button"
                 aria-label="Close product options"
                 onClick={closePopup}
-                className="absolute top-4 right-4 z-10 grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-background/80 backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground"
+                className="absolute top-3 right-3 z-10 grid h-9 w-9 sm:top-4 sm:right-4 sm:h-10 sm:w-10 cursor-pointer place-items-center rounded-full border border-border bg-background/80 backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
-              <div className="grid gap-6 p-6 md:grid-cols-2">
-                <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-transparent">
+              <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 md:grid-cols-2">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-transparent md:aspect-square">
                   {selectedProduct.src ? (
                     <img
                       src={selectedProduct.src}
@@ -357,7 +357,7 @@ export function ProductSection({
                 </div>
                 <div className="flex flex-col gap-4">
                   <div>
-                    <h2 className="text-2xl font-bold">{selectedProduct.name}</h2>
+                    <h2 className="text-xl font-bold break-words sm:text-2xl">{selectedProduct.name}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{selectedProduct.desc}</p>
                   </div>
                   <div className="flex items-center gap-3">
@@ -508,14 +508,14 @@ export function ProductSection({
                     />
                   </OptionGroup>
 
-                  <div className="mt-auto border-t border-border pt-4">
+                  <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border bg-card px-4 pt-4 pb-4 sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0">
                     {selectedProduct.outOfStock ? (
                       <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
                         This item is out of stock and cannot be added to the cart.
                       </p>
                     ) : (
-                      <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2 rounded-full border border-border bg-surface p-1">
+                      <div className="flex items-center gap-2 sm:gap-4">
+                        <div className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface p-1">
                           <button
                             type="button"
                             aria-label="Decrease quantity"
@@ -537,11 +537,13 @@ export function ProductSection({
                         <button
                           type="button"
                           onClick={handleAddToCart}
-                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-primary px-6 font-medium text-primary-foreground shadow-glow transition-all hover:scale-[1.02] active:scale-[0.98]"
+                          className="inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-primary px-3 text-sm font-medium sm:h-12 sm:px-6 sm:text-base text-primary-foreground shadow-glow transition-all hover:scale-[1.02] active:scale-[0.98]"
                         >
-                          <ShoppingBag className="h-4 w-4" />
-                          Add to Cart — {selectedProduct.currency}
-                          {formatAmount(pricing.unit * quantity)}
+                          <ShoppingBag className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            Add to Cart — {selectedProduct.currency}
+                            {formatAmount(pricing.unit * quantity)}
+                          </span>
                         </button>
                       </div>
                     )}
@@ -552,7 +554,7 @@ export function ProductSection({
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
-                        className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-lg"
+                        className="fixed bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-lg"
                       >
                         Added to cart!
                       </motion.div>

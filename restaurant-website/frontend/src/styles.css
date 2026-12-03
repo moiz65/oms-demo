@@ -780,7 +780,7 @@ html[data-logo-fit="cover"] [data-theme-logo-image] {
 }
 
 .theme-sticky-under-nav {
-  top: var(--nav-sticky-offset);
+  top: 150px;
 }
 
 .theme-scroll-clear {
