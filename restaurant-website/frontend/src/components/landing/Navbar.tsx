@@ -847,7 +847,7 @@ export function Navbar() {
 
                   <div className="mt-1 flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
                     <Sparkles className="h-3.5 w-3.5 text-primary" />
-                    Freshly baked, delivered with love.
+                    Freshly baked, delivered with love
                   </div>
                 </nav>
               </motion.div>
