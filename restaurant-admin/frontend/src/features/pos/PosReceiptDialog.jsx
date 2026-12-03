@@ -224,7 +224,7 @@ export function PosReceiptDialog({
               <img
                 src={logoUrl}
                 alt={businessName}
-                className="h-14 w-14 rounded-full object-cover"
+                className="w-[50%] object-cover"
               />
             ) : (
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-500 text-lg font-bold tracking-wide text-white">
