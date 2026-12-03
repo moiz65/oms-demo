@@ -82,7 +82,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="flex items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-8"
+          className="flex justify-center items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-8"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
           {chips.map((category) => {

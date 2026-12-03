@@ -722,6 +722,7 @@ html[data-logo-style="bare"] [data-theme-navbar-logo] {
   border-color: transparent;
   background: transparent !important;
   box-shadow: none;
+  border-radius: 10px;
 }
 html[data-logo-padding="none"] {
   --theme-logo-padding: 0;
