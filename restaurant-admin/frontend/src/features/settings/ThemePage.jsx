@@ -1213,6 +1213,7 @@ export default function ThemePage() {
   const [loadError, setLoadError] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [applyingPreset, setApplyingPreset] = useState(false)
   const [activeUploads, setActiveUploads] = useState(0)
   const [pendingAction, setPendingAction] = useState(null)
   const [categoryDrafts, setCategoryDrafts] = useState({})
@@ -1338,7 +1339,7 @@ export default function ThemePage() {
 
   const selectPreset = (id) => {
     const preset = presets.find((p) => p.id === id)
-    if (!preset || !canEdit || !token || saving || activeUploads) return
+    if (!preset || !canEdit || !token || saving || applyingPreset || activeUploads) return
     setPresetId(id) 
     setTokens({
       ...resolveTokens(preset.tokens, preset),
@@ -1425,7 +1426,7 @@ export default function ThemePage() {
   }
 
   const handleSave = async () => {
-    if (!canEdit || !token || saving || activeUploads || !isDirty) return
+    if (!canEdit || !token || saving || applyingPreset || activeUploads || !isDirty) return
     const before = { tokens, layout }
     let savedAny = false
     setSaving(true)
@@ -1517,7 +1518,7 @@ export default function ThemePage() {
                 <button
                   key={preset.id}
                   type="button"
-                  disabled={!canEdit || saving || activeUploads > 0}
+                  disabled={!canEdit || saving || applyingPreset || activeUploads > 0}
                   aria-pressed={active}
                   onClick={() => requestPreset('theme', preset.id)}
                   className={cn(
@@ -1578,13 +1579,13 @@ export default function ThemePage() {
               <CardTitle className="text-base">Fine-tune</CardTitle>
               <CardDescription>Tabs for each area. Overview + live site update together.</CardDescription>
             </div>
-            <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={resetToPreset} disabled={!canEdit || saving || activeUploads > 0}>
+            <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={resetToPreset} disabled={!canEdit || saving || applyingPreset || activeUploads > 0}>
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
               Reset
             </Button>
           </CardHeader>
           <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 pt-0 sm:px-6">
-            <fieldset disabled={saving} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <fieldset disabled={saving || applyingPreset} className="flex min-h-0 min-w-0 flex-1 flex-col">
             <Tabs value={fineTuneTab} onValueChange={setFineTuneTab} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
               <TabsList aria-label="Theme settings" className="flex h-auto w-full min-w-0 shrink-0 items-center justify-start gap-1 overflow-x-auto bg-muted/50 p-1">
                 <TabsTrigger value="colors" className="shrink-0 gap-1.5 px-3">
@@ -2165,7 +2166,7 @@ export default function ThemePage() {
               </div>
 
               <div className="shrink-0 border-t pt-3">
-                <Button type="button" className="w-full" onClick={handleSave} disabled={!canEdit || saving || activeUploads > 0 || !isDirty}>
+                <Button type="button" className="w-full" onClick={handleSave} disabled={!canEdit || saving || applyingPreset || activeUploads > 0 || !isDirty}>
                   {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving…</> : activeUploads > 0 ? 'Uploading image…' : isDirty ? 'Save changes' : 'No changes'}
                 </Button>
               </div>

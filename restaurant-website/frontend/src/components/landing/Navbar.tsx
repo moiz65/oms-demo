@@ -12,6 +12,7 @@ import { useCartStore } from "../../store/CartStore";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
+import { useTrackingSettings } from "@/hooks/useTrackingSettings";
 import defaultLogo from "@/assets/bunmates.jpg?url";
 import { cn } from "@/lib/utils";
 import type { NavStyle } from "@/lib/theme";
@@ -154,8 +155,9 @@ export function Navbar() {
   const [trackOrderId, setTrackOrderId] = useState("");
   const [activeHash, setActiveHash] = useState("");
   const [branchLabel, setBranchLabel] = useState("Select branch");
-  const [phone, setPhone] = useState("");
-  const [brandName, setBrandName] = useState("Bun Mates");
+  const { data: settings } = useTrackingSettings();
+  const phone = settings?.phone?.trim() || "";
+  const brandName = settings?.restaurantName?.trim() || "Bun Mates";
   const headerRef = useRef<HTMLElement>(null);
   const { items, updateQuantity, removeItem } = useCartStore();
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
@@ -218,21 +220,6 @@ export function Navbar() {
     window.addEventListener("branch-selected", sync);
     return () => window.removeEventListener("branch-selected", sync);
   }, [selectedBranchId, isPreview]);
-
-  // Phone + brand name
-  useEffect(() => {
-    let active = true;
-    fetchTrackingSettings()
-      .then((s) => {
-        if (!active) return;
-        if (s.phone?.trim()) setPhone(s.phone.trim());
-        if (s.restaurantName?.trim()) setBrandName(s.restaurantName.trim());
-      })
-      .catch((error) => {
-        if (active) console.error("Unable to load contact number", error);
-      });
-    return () => { active = false; };
-  }, []);
 
   // Drawer scroll lock
   useEffect(() => {
