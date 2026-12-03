@@ -29,8 +29,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
-  useLandingScrollRestoration();
-  const { layout } = useWebsiteTheme();
+  const { layout, loading } = useWebsiteTheme();
+  useLandingScrollRestoration(!loading);
   const sections = {
     hero: <Hero />,
     categories: <Categories sticky />,

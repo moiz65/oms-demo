@@ -333,16 +333,13 @@ export function ProductSection({
               onClick={(event) => event.stopPropagation()}
               className={cn(
                 "relative flex w-full flex-col overflow-hidden border border-border bg-card shadow-2xl",
-                "max-h-[92dvh] rounded-t-3xl",
+                "max-h-[92dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
                 "sm:max-h-[88dvh] sm:max-w-2xl sm:rounded-3xl",
-                "md:max-w-3xl",
-                "lg:max-w-4xl",
-                "xl:max-w-5xl",
+                "md:block md:max-h-[90dvh] md:max-w-4xl md:overflow-y-auto md:overscroll-contain md:pb-0",
               )}
-              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
             >
               {/* ── Header ── */}
-              <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
+              <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4 md:hidden">
                 <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30 sm:hidden" />
                 <div className="min-w-0 flex-1 pt-2 sm:pt-0">
                   <h2 className="truncate text-base font-bold sm:text-xl lg:text-2xl">
@@ -362,11 +359,20 @@ export function ProductSection({
                 </button>
               </div>
 
+              <button
+                type="button"
+                aria-label="Close product options"
+                onClick={closePopup}
+                className="absolute right-4 top-4 z-10 hidden h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-background/80 backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground md:grid"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
               {/* ── Scrollable body ── */}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:overflow-visible">
                 <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 md:grid-cols-2">
                   {/* Image */}
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted/20 sm:aspect-square">
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted/20 sm:aspect-square md:bg-transparent">
                     {selectedProduct.src ? (
                       <img
                         src={selectedProduct.src}
@@ -385,7 +391,11 @@ export function ProductSection({
 
                   {/* Options */}
                   <div className="flex min-w-0 flex-col gap-4">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <div className="hidden md:block">
+                      <h2 className="break-words text-2xl font-bold">{selectedProduct.name}</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">{selectedProduct.desc}</p>
+                    </div>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:items-center">
                       <span className="text-xl font-bold text-primary sm:text-2xl">
                         {selectedProduct.currency}
                         {formatAmount(pricing.unit * quantity)}
@@ -418,17 +428,18 @@ export function ProductSection({
                                   checked
                                     ? "border-primary bg-primary/5"
                                     : "border-border hover:border-primary/50",
+                                  "md:border-border md:bg-transparent md:hover:border-primary/50",
                                 )}
                               >
-                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium md:gap-3">
                                   <input
                                     type="radio"
                                     name="product-variation"
-                                    className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                                    className="h-4 w-4 shrink-0 cursor-pointer accent-primary md:accent-auto"
                                     checked={checked}
                                     onChange={() => setSelectedVariationId(variation.id)}
                                   />
-                                  <span className="truncate">{variation.name}</span>
+                                  <span className="truncate md:overflow-visible md:whitespace-normal">{variation.name}</span>
                                 </span>
                                 <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
                                   {sale != null ? (
@@ -501,12 +512,13 @@ export function ProductSection({
                                   checked
                                     ? "border-primary bg-primary/5"
                                     : "border-border hover:border-primary/50",
+                                  "md:border-border md:bg-transparent md:hover:border-primary/50",
                                 )}
                               >
-                                <span className="flex min-w-0 items-center gap-2.5 text-sm">
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm md:gap-3">
                                   <input
                                     type="checkbox"
-                                    className="h-4 w-4 shrink-0 cursor-pointer rounded accent-primary"
+                                    className="h-4 w-4 shrink-0 cursor-pointer rounded accent-primary md:accent-auto"
                                     checked={checked}
                                     onChange={() =>
                                       setSelectedAddonIds((current) =>
@@ -516,7 +528,7 @@ export function ProductSection({
                                       )
                                     }
                                   />
-                                  <span className="truncate">{addon.name}</span>
+                                  <span className="truncate md:overflow-visible md:whitespace-normal">{addon.name}</span>
                                 </span>
                                 <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
                                   {hasSale ? (
@@ -551,12 +563,53 @@ export function ProductSection({
                         className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors focus:border-primary focus:outline-none"
                       />
                     </OptionGroup>
+
+                    <div className="mt-auto hidden border-t border-border pt-4 md:block">
+                      {selectedProduct.outOfStock ? (
+                        <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
+                          This item is out of stock and cannot be added to the cart.
+                        </p>
+                      ) : (
+                        <div className="flex items-center gap-4">
+                          <div className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface p-1">
+                            <button
+                              type="button"
+                              aria-label="Decrease quantity"
+                              onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                              className="grid h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors hover:bg-primary/10"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-8 text-center text-sm font-medium">{quantity}</span>
+                            <button
+                              type="button"
+                              aria-label="Increase quantity"
+                              onClick={() => setQuantity((current) => current + 1)}
+                              className="grid h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors hover:bg-primary/10"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleAddToCart}
+                            className="inline-flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-primary px-6 text-base font-medium text-primary-foreground shadow-glow transition-all hover:scale-[1.02] active:scale-[0.98]"
+                          >
+                            <ShoppingBag className="h-4 w-4 shrink-0" />
+                            <span className="truncate">
+                              Add to Cart — {selectedProduct.currency}
+                              {formatAmount(pricing.unit * quantity)}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* ── Sticky footer ── */}
-              <div className="shrink-0 border-t border-border bg-card px-3 py-3 sm:px-6 sm:py-4">
+              <div className="shrink-0 border-t border-border bg-card px-3 py-3 sm:px-6 sm:py-4 md:hidden">
                 {selectedProduct.outOfStock ? (
                   <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
                     This item is out of stock and cannot be added to the cart.
@@ -608,7 +661,7 @@ export function ProductSection({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 10 }}
-                    className="pointer-events-none absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-gradient-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-lg"
+                    className="pointer-events-none absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-gradient-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-lg md:fixed md:px-6 md:py-3"
                   >
                     Added to cart!
                   </motion.div>
