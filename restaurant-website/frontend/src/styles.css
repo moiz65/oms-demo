@@ -595,6 +595,9 @@ html[data-nav-style="comfortable"] {
 html[data-nav-style="tall"] {
   --nav-sticky-offset: 4.75rem;
 }
+html[data-nav-style="pill"] {
+  --nav-sticky-offset: -5px;
+}
 
 @media (min-width: 640px) {
   html[data-nav-style="minimal"] {
@@ -612,6 +615,9 @@ html[data-nav-style="tall"] {
 }
 
 @media (min-width: 1024px) {
+  html[data-nav-style="sidebar"] {
+    --nav-sticky-offset: 0px;
+  }
   html[data-nav-style="comfortable"] {
     --nav-sticky-offset: 6.5625rem;
   }
@@ -780,13 +786,7 @@ html[data-logo-fit="cover"] [data-theme-logo-image] {
 }
 
 .theme-sticky-under-nav {
-  top: 150px;
-}
-
-@media (max-width: 639px) {
-  .theme-sticky-under-nav {
-    top: 75px;
-  }
+  top: var(--nav-sticky-offset);
 }
 
 .theme-scroll-clear {

@@ -100,24 +100,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let latestRequest = 0;
-    let hasAppliedTheme = false;
+    let currentTheme = DEFAULT_THEME;
+    let controller: AbortController | null = null;
 
     const loadTheme = async () => {
+      if (hasReceivedPreview.current) return;
       const requestId = ++latestRequest;
+      controller?.abort();
+      const requestController = new AbortController();
+      controller = requestController;
+      const timeout = window.setTimeout(() => requestController.abort(), 15_000);
       try {
-        const remote: unknown = await fetchWebsiteTheme();
+        const remote = await fetchWebsiteTheme(requestController.signal);
         if (!active || hasReceivedPreview.current || requestId !== latestRequest) return;
-        const next = safeNormalize(remote);
-        applyWebsiteTheme(next);
-        hasAppliedTheme = true;
-        setTheme(next);
+        currentTheme = safeNormalize(remote);
       } catch (error) {
         if (!active || hasReceivedPreview.current || requestId !== latestRequest) return;
         console.error("Unable to load public website theme", error);
-        if (!hasAppliedTheme) applyWebsiteTheme(DEFAULT_THEME);
       } finally {
-        if (active && requestId === latestRequest) setLoading(false);
+        window.clearTimeout(timeout);
       }
+      applyWebsiteTheme(currentTheme);
+      setTheme(currentTheme);
+      setLoading(false);
     };
 
     const refreshWhenVisible = () => {
@@ -125,11 +130,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
 
     void loadTheme();
+    const interval = window.setInterval(refreshWhenVisible, 30_000);
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
       active = false;
+      controller?.abort();
+      window.clearInterval(interval);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
@@ -193,7 +201,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     <ThemeContext.Provider value={value}>
       {loading && (
         <div
-          className="flex min-h-screen items-center justify-center bg-background text-foreground"
+          className="flex min-h-screen items-center justify-center bg-[#101010] text-white"
           role="status"
         >
           Loading...

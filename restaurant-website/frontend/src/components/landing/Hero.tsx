@@ -36,7 +36,7 @@ function toSlides(banners: WebsiteSection[]): Slide[] {
 
 export function Hero() {
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
-  const { layout } = useWebsiteTheme();
+  const { layout, theme } = useWebsiteTheme();
   const heroStyle = layout.heroStyle || "inset";
   const fullBleed = heroStyle === "fullBleed" || heroStyle === "cinematic";
   const framed = heroStyle === "framed";
@@ -44,6 +44,8 @@ export function Hero() {
   const cinematic = heroStyle === "cinematic";
   const inset = heroStyle === "inset";
   const framedCinematic = framed;
+  const heroMaxWidth = theme.tokens.heroMaxWidth;
+  const heroHeight = theme.tokens.heroHeight;
   const [remoteSlides, setRemoteSlides] = useState<Slide[] | null>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -178,27 +180,26 @@ export function Hero() {
       <div
         className={cn(
           "relative",
-          fullBleed
-            ? "mx-0 max-w-none px-0"
-            : framed
-              ? "mx-auto max-w-6xl px-5 sm:px-8 lg:px-10"
-              : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8",
+          heroMaxWidth ? "mx-auto w-full" : fullBleed ? "mx-0 max-w-none" : framed ? "mx-auto max-w-6xl" : "mx-auto max-w-7xl",
+          fullBleed ? "px-0" : framed ? "px-5 sm:px-8 lg:px-10" : "px-4 sm:px-6 lg:px-8",
         )}
+        style={heroMaxWidth ? { maxWidth: `min(100%, ${heroMaxWidth})` } : undefined}
       >
         <div
           className={cn(
             "relative w-full overflow-hidden bg-transparent",
-            cinematic
+            !heroHeight && (cinematic
               ? "aspect-[21/9] sm:aspect-[2.4/1]"
               : compactHero
                 ? "aspect-[2/1] sm:aspect-[2.6/1]"
-                : "aspect-[16/9] sm:aspect-[2/1]",
+                : "aspect-[16/9] sm:aspect-[2/1]"),
             fullBleed
               ? "rounded-none border-y border-border/40 shadow-none"
               : framed
                 ? "rounded-xl sm:rounded-2xl border-2 border-border/80 shadow-2xl"
                 : "rounded-2xl sm:rounded-3xl border border-border/60 shadow-xl",
           )}
+          style={heroHeight ? { height: `min(${heroHeight}, 80vh)` } : undefined}
         >
           <div
             className={cn(

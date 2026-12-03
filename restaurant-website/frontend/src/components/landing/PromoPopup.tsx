@@ -17,6 +17,11 @@ export function PromoPopup() {
 
   useEffect(() => {
     const branchId = selectedBranchId || getStoredBranchId();
+    if (!branchId) {
+      setPopup(null);
+      setOpen(false);
+      return;
+    }
     let active = true;
     let showTimer: ReturnType<typeof setTimeout> | undefined;
 

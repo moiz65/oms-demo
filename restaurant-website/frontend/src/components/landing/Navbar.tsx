@@ -11,8 +11,8 @@ import { DeliveryPopup } from "./DeliveryPopup";
 import { useCartStore } from "../../store/CartStore";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
-import { fetchTrackingSettings } from "@/lib/api";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
+import { useTrackingSettings } from "@/hooks/useTrackingSettings";
 import defaultLogo from "@/assets/bunmates.JPG?url";
 import { cn } from "@/lib/utils";
 import type { NavStyle } from "@/lib/theme";
@@ -155,7 +155,9 @@ export function Navbar() {
   const [trackOrderId, setTrackOrderId] = useState("");
   const [activeHash, setActiveHash] = useState("");
   const [branchLabel, setBranchLabel] = useState("Select branch");
-  const [phone, setPhone] = useState("");
+  const { data: settings } = useTrackingSettings();
+  const phone = settings?.phone?.trim() || "";
+  const restaurantName = settings?.restaurantName?.trim() || "Restaurant";
   const headerRef = useRef<HTMLElement>(null);
   const { items, updateQuantity, removeItem } = useCartStore();
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
@@ -168,20 +170,23 @@ export function Navbar() {
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
     const update = () => {
       document.documentElement.style.setProperty(
         "--nav-sticky-offset",
-        navStyle === "pill" || (navStyle === "sidebar" && window.matchMedia("(min-width: 1024px)").matches)
+        navStyle === "pill" || (navStyle === "sidebar" && desktop.matches)
           ? "0px"
-          : `${header.offsetHeight + 1}px`,
+          : `${header.offsetHeight}px`,
       );
     };
     const ro = new ResizeObserver(update);
     ro.observe(header);
+    desktop.addEventListener("change", update);
     const raf = requestAnimationFrame(update);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      desktop.removeEventListener("change", update);
       document.documentElement.style.removeProperty("--nav-sticky-offset");
     };
   }, [navStyle]);
@@ -215,17 +220,6 @@ export function Navbar() {
     window.addEventListener("branch-selected", sync);
     return () => window.removeEventListener("branch-selected", sync);
   }, [selectedBranchId, isPreview]);
-
-  // Phone
-  useEffect(() => {
-    let active = true;
-    fetchTrackingSettings()
-      .then((s) => active && s.phone?.trim() && setPhone(s.phone.trim()))
-      .catch((error) => {
-        if (active) console.error("Unable to load contact number", error);
-      });
-    return () => { active = false; };
-  }, []);
 
   // Drawer scroll lock
   useEffect(() => {
@@ -283,7 +277,7 @@ export function Navbar() {
     <Link
       to="/"
       className="flex shrink-0 items-center justify-center"
-      aria-label="Bun Mates home"
+      aria-label={`${restaurantName} home`}
     >
       <div
         className={cn(
@@ -295,7 +289,7 @@ export function Navbar() {
         {logoSrc ? (
           <img
             src={logoSrc}
-            alt="Bun Mates"
+            alt={restaurantName}
             className="h-full w-full object-contain"
             data-theme-logo-image
             onError={() => {
@@ -569,7 +563,7 @@ export function Navbar() {
               {logoSrc ? (
                 <img
                   src={logoSrc}
-                  alt="Bun Mates"
+                  alt={restaurantName}
                   className="h-full w-full object-contain"
                   data-theme-logo-image
                   onError={() => {
