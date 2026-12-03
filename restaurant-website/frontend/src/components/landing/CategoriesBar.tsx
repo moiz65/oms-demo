@@ -5,6 +5,7 @@ import { useMenuStore } from "@/store/MenuStore";
 import { cn } from "@/lib/utils";
 
 export function Categories({ sticky = false }: { sticky?: boolean }) {
+  const barRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(true);
@@ -18,6 +19,21 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   const setActiveCategorySlug = useMenuStore((s) => s.setActiveCategorySlug);
   const clearCategoryFilter = useMenuStore((s) => s.clearCategoryFilter);
   const loadMenu = useMenuStore((s) => s.loadMenu);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!sticky || !bar) return;
+    const update = () => {
+      document.documentElement.style.setProperty("--categories-bar-height", `${bar.offsetHeight}px`);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    update();
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--categories-bar-height");
+    };
+  }, [sticky]);
 
   useEffect(() => {
     loadMenu();
@@ -61,6 +77,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
 
   return (
     <div
+      ref={barRef}
       aria-label="Menu categories"
       className={cn(
         "w-full border-y border-border/70 bg-background backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",

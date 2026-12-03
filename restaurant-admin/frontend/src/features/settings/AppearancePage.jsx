@@ -64,7 +64,7 @@ export default function AppearancePage() {
           setWebsiteThemeRouteMissing(true)
           toast.error('Appearance API route is missing. Deploy or restart the latest backend.')
         } else {
-          toast.error(error.message || 'Failed to load website theme')
+          toast.error(error.message || 'Failed to load dark palette')
         }
       })
       .finally(() => {
@@ -82,13 +82,13 @@ export default function AppearancePage() {
       const settings = await updateAppearanceSettings(token, palettes.dark)
       setPalette('dark', settings.darkPalette)
       setWebsiteThemeRouteMissing(false)
-      toast.success('Website colors published')
+      toast.success('Dark palette saved')
     } catch (error) {
       if (error.status === 404) {
         setWebsiteThemeRouteMissing(true)
         toast.error('Appearance API route is missing. Deploy or restart the latest backend.')
       } else {
-        toast.error(error.message || 'Failed to publish website colors')
+        toast.error(error.message || 'Failed to save dark palette')
       }
     } finally {
       setSavingWebsiteTheme(false)
@@ -149,7 +149,7 @@ export default function AppearancePage() {
               Theme mode
             </CardTitle>
             <CardDescription>
-              Theme mode and font size are saved in this browser. Published dark colors are shared with the public website.
+              Theme mode and font size are saved in this browser. Website colors are managed in Website Theme.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -171,12 +171,12 @@ export default function AppearancePage() {
             <div className="grid gap-2">
               <CardTitle className="text-base">Color palette</CardTitle>
               <CardDescription>
-                Customize the {mode} palette. Publish dark colors to update the public website.
+                Customize the {mode} palette for the admin. Website colors are managed in Website Theme.
               </CardDescription>
               {websiteThemeRouteMissing && (
                 <p role="alert" className="text-sm text-destructive">
                   The API server does not have the appearance route yet. Deploy or restart the latest
-                  backend, then refresh this page before publishing.
+                  backend, then refresh this page before saving.
                 </p>
               )}
             </div>
@@ -199,7 +199,7 @@ export default function AppearancePage() {
                 {savingWebsiteTheme || loadingWebsiteTheme
                   ? <Loader2 className="mr-2 size-4 animate-spin" />
                   : null}
-                Publish website colors
+                Save dark palette
               </Button>
             </div>
           </CardHeader>

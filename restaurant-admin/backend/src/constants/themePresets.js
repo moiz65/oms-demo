@@ -49,6 +49,9 @@ export const FOOTER_TOGGLES = ['show', 'hide']
 const defaultLayoutExtras = {
   footerStyle: 'columns',
   footerLogo: 'show',
+  footerLogoStyle: 'framed',
+  footerLogoPadding: 'small',
+  footerLogoFit: 'contain',
   footerLinks: 'show',
   footerContact: 'show',
   footerSocial: 'show',

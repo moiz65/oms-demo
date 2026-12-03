@@ -630,6 +630,9 @@ html[data-nav-style="pill"] {
 }
 
 @media (min-width: 1024px) {
+  html[data-nav-style="sidebar"] {
+    --nav-sticky-offset: 0px;
+  }
   html[data-nav-style="comfortable"] {
     --nav-sticky-offset: 6.5625rem;
   }
@@ -833,13 +836,7 @@ html[data-nav-style="centered"] {
 }
 
 .theme-sticky-under-nav {
-  top: 150px;
-}
-
-@media (max-width: 639px) {
-  .theme-sticky-under-nav {
-    top: 75px;
-  }
+  top: var(--nav-sticky-offset);
 }
 
 .theme-scroll-clear {

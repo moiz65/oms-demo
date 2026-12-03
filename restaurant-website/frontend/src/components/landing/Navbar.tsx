@@ -11,7 +11,6 @@ import { DeliveryPopup } from "./DeliveryPopup";
 import { useCartStore } from "../../store/CartStore";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
-import { fetchTrackingSettings } from "@/lib/api";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
 import defaultLogo from "@/assets/bunmates.jpg?url";
 import { cn } from "@/lib/utils";
@@ -169,20 +168,23 @@ export function Navbar() {
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
     const update = () => {
       document.documentElement.style.setProperty(
         "--nav-sticky-offset",
-        navStyle === "pill" || (navStyle === "sidebar" && window.matchMedia("(min-width: 1024px)").matches)
+        navStyle === "pill" || (navStyle === "sidebar" && desktop.matches)
           ? "0px"
-          : `${header.offsetHeight + 1}px`,
+          : `${header.offsetHeight}px`,
       );
     };
     const ro = new ResizeObserver(update);
     ro.observe(header);
+    desktop.addEventListener("change", update);
     const raf = requestAnimationFrame(update);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      desktop.removeEventListener("change", update);
       document.documentElement.style.removeProperty("--nav-sticky-offset");
     };
   }, [navStyle]);

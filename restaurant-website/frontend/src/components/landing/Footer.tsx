@@ -10,11 +10,11 @@ import {
   ArrowUp,
   ShoppingBag,
 } from "lucide-react";
-import { fetchTrackingSettings, type TrackingSettings } from "@/lib/api";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
+import { useTrackingSettings } from "@/hooks/useTrackingSettings";
 import { cn } from "@/lib/utils";
 
-const FALLBACK_BRAND = "Studio 7teas";
+const FALLBACK_BRAND = "Restaurant";
 const FALLBACK_TAGLINE = "Order online · Fresh · Fast";
 
 const NAV_LINKS = [
@@ -67,41 +67,19 @@ function SectionHeading({ children, center }: { children: ReactNode; center?: bo
 export function Footer() {
   const { theme, layout, logoUrl } = useWebsiteTheme();
   const tokens = theme.tokens;
-  const [settings, setSettings] = useState<Partial<TrackingSettings>>({});
+  const { data: settings } = useTrackingSettings();
   const [logoFailed, setLogoFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    const load = () => {
-      fetchTrackingSettings()
-        .then((s) => active && setSettings(s))
-        .catch(() => {});
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") load();
-    };
-    load();
-    const timer = window.setInterval(load, 60_000);
-    window.addEventListener("focus", load);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", load);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, []);
 
   useEffect(() => setLogoFailed(false), [logoUrl]);
 
   const pick = (themeValue: string | undefined, fallback: string | undefined) =>
     themeValue?.trim() || fallback?.trim() || "";
 
-  const brand = pick(tokens.footerBrand, settings.restaurantName) || FALLBACK_BRAND;
+  const brand = pick(tokens.footerBrand, settings?.restaurantName) || FALLBACK_BRAND;
   const tagline = pick(tokens.footerTagline, "") || FALLBACK_TAGLINE;
-  const phone = pick(tokens.footerPhone, settings.phone);
-  const email = pick(tokens.footerEmail, settings.supportEmail);
-  const address = pick(tokens.footerAddress, settings.address);
+  const phone = pick(tokens.footerPhone, settings?.phone);
+  const email = pick(tokens.footerEmail, settings?.supportEmail);
+  const address = pick(tokens.footerAddress, settings?.address);
   const year = new Date().getFullYear();
   const copyright = tokens.footerCopyright?.trim() || `© ${year} ${brand}. All rights reserved.`;
 
@@ -138,14 +116,24 @@ export function Footer() {
     showLogo ? (
       <div
         className={cn(
-          "grid shrink-0 place-items-center overflow-hidden border border-border bg-background",
+          "grid max-w-[40vw] shrink-0 place-items-center overflow-hidden border border-border bg-background",
           size === "lg" ? "h-16 w-16 rounded-2xl" : "h-12 w-12 rounded-xl",
+          layout.footerLogoStyle === "soft" && "border-transparent shadow-md",
+          layout.footerLogoStyle === "bare" && "border-transparent bg-transparent",
+          layout.footerLogoStyle === "circle" && "rounded-full",
         )}
+        style={{ width: tokens.footerLogoWidth || undefined, height: tokens.footerLogoHeight || undefined, maxHeight: "50vh" }}
       >
         <img
           src={logoUrl}
           alt={brand}
-          className="h-full w-full object-contain p-1"
+          className={cn(
+            "h-full w-full",
+            layout.footerLogoFit === "auto" ? "h-auto w-auto max-h-full max-w-full" :
+              layout.footerLogoFit === "cover" ? "object-cover" : "object-contain",
+            layout.footerLogoPadding === "none" ? "p-0" :
+              layout.footerLogoPadding === "medium" ? "p-2.5" : "p-1",
+          )}
           loading="lazy"
           onError={() => setLogoFailed(true)}
         />

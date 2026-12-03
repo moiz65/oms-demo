@@ -103,6 +103,10 @@ const TOKEN_KEYS = [
   'logoBorder',
   'logoWidth',
   'logoHeight',
+  'heroMaxWidth',
+  'heroHeight',
+  'footerLogoWidth',
+  'footerLogoHeight',
   'accent',
   'accentForeground',
   'destructive',
@@ -128,6 +132,29 @@ function pickTokens(source = {}, fallback = {}) {
     }
     if (key === 'logoUrl' || key === 'pageBackgroundUrl') {
       if (source[key] != null) out[key] = String(source[key]).trim()
+      continue
+    }
+    if (key === 'heroMaxWidth' || key === 'heroHeight') {
+      if (source[key] != null) {
+        const value = String(source[key]).trim()
+        const match = /^(\d+)px$/.exec(value)
+        const min = key === 'heroMaxWidth' ? 320 : 120
+        const max = key === 'heroMaxWidth' ? 2560 : 1000
+        if (value && (!match || Number(match[1]) < min || Number(match[1]) > max)) {
+          throw new ApiError(400, `${key} must be between ${min}px and ${max}px`)
+        }
+        out[key] = value
+      }
+      continue
+    }
+    if (key === 'footerLogoWidth' || key === 'footerLogoHeight') {
+      if (source[key] != null) {
+        const value = String(source[key]).trim()
+        if (value && !/^\d{1,5}(?:\.\d+)?(?:%|px|rem|em|vh)$/.test(value)) {
+          throw new ApiError(400, `${key} must use %, px, rem, em, or vh`)
+        }
+        out[key] = value
+      }
       continue
     }
     for (const key of ['logoWidth', 'logoHeight']) {
@@ -192,6 +219,9 @@ function pickLayout(source = {}, fallback = {}) {
   pickEnum(source, 'logoStyle', LOGO_STYLES, layout)
   pickEnum(source, 'logoPadding', LOGO_PADDINGS, layout)
   pickEnum(source, 'logoFit', LOGO_FITS, layout)
+  pickEnum(source, 'footerLogoStyle', LOGO_STYLES, layout)
+  pickEnum(source, 'footerLogoPadding', LOGO_PADDINGS, layout)
+  pickEnum(source, 'footerLogoFit', LOGO_FITS, layout)
   pickEnum(source, 'footerStyle', FOOTER_STYLES, layout)
   for (const key of ['footerLogo', 'footerLinks', 'footerContact', 'footerSocial']) {
     pickEnum(source, key, FOOTER_TOGGLES, layout)

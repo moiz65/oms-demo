@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -11,34 +11,8 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
-import { fetchPublicAppearance } from "@/lib/api";
 import { MetaPixelSpaPageViews } from "@/components/MetaPixel";
-import { ThemeProvider, useWebsiteTheme } from "@/components/ThemeProvider";
-
-const WEBSITE_THEME_VARIABLES = {
-  background: "--background",
-  foreground: "--foreground",
-  heading: "--heading",
-  surface: "--surface",
-  card: "--card",
-  cardForeground: "--card-foreground",
-  popover: "--popover",
-  popoverForeground: "--popover-foreground",
-  primary: "--primary",
-  primaryGlow: "--primary-glow",
-  primaryForeground: "--primary-foreground",
-  secondary: "--secondary",
-  secondaryForeground: "--secondary-foreground",
-  muted: "--muted",
-  mutedForeground: "--muted-foreground",
-  accent: "--accent",
-  accentForeground: "--accent-foreground",
-  destructive: "--destructive",
-  destructiveForeground: "--destructive-foreground",
-  border: "--border",
-  input: "--input",
-  ring: "--ring",
-} as const;
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 
 function NotFoundComponent() {
@@ -117,7 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         { name: "theme-color", content: "#0a0a0a" },
-        { title: "Studio 7teas — Premium Ordering Management" },
+        { title: "Restaurant — Online Ordering" },
         {
           name: "description",
           content:
@@ -125,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         },
         {
           property: "og:title",
-          content: "Studio 7teas — Premium Ordering Management",
+          content: "Restaurant — Online Ordering",
         },
         {
           property: "og:description",
@@ -169,41 +143,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <WebsiteThemeSync />
         <MetaPixelSpaPageViews />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
       </ThemeProvider>
     </QueryClientProvider>
   );
-}
-
-function WebsiteThemeSync() {
-  const { isPreview } = useWebsiteTheme();
-  const { data: theme, error } = useQuery({
-    queryKey: ["public-appearance"],
-    queryFn: fetchPublicAppearance,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-  });
-
-  useEffect(() => {
-    if (error) console.error("Unable to load public website theme", error);
-  }, [error]);
-
-  useEffect(() => {
-    if (!theme || isPreview) return;
-    const root = document.documentElement;
-    Object.values(WEBSITE_THEME_VARIABLES).forEach((variable) => {
-      root.style.removeProperty(variable);
-    });
-    for (const [key, variable] of Object.entries(WEBSITE_THEME_VARIABLES)) {
-      const color = theme[key as keyof typeof WEBSITE_THEME_VARIABLES];
-      if (typeof color === "string" && /^#[\da-f]{6}$/i.test(color)) {
-        root.style.setProperty(variable, color);
-      }
-    }
-  }, [theme, isPreview]);
-
-  return null;
 }
