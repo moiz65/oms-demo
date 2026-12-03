@@ -43,8 +43,15 @@ export const COLOR_MODES = ['solid', 'gradient']
 export const LOGO_STYLES = ['framed', 'soft', 'bare', 'circle']
 export const LOGO_PADDINGS = ['none', 'small', 'medium']
 export const LOGO_FITS = ['auto', 'contain', 'cover']
+export const FOOTER_STYLES = ['columns', 'centered', 'minimal']
+export const FOOTER_TOGGLES = ['show', 'hide']
 
 const defaultLayoutExtras = {
+  footerStyle: 'columns',
+  footerLogo: 'show',
+  footerLinks: 'show',
+  footerContact: 'show',
+  footerSocial: 'show',
   buttonStyle: 'pill',
   cardStyle: 'elevated',
   cardLayout: 'classic',

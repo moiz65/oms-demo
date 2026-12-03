@@ -7,6 +7,7 @@ import {
   ExternalLink,
   LayoutGrid,
   Loader2,
+  PanelBottom,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -67,9 +68,26 @@ const emptyTokens = {
   logoBorder: '',
   logoWidth: '3.75rem',
   logoHeight: '3.75rem',
+  footerBrand: '',
+  footerTagline: '',
+  footerEmail: '',
+  footerPhone: '',
+  footerAddress: '',
+  footerCopyright: '',
+  footerInstagram: '',
+  footerFacebook: '',
+  footerTiktok: '',
+  footerYoutube: '',
+  footerBackground: '',
+  footerForeground: '',
 }
 
 const emptyLayout = {
+  footerStyle: 'columns',
+  footerLogo: 'show',
+  footerLinks: 'show',
+  footerContact: 'show',
+  footerSocial: 'show',
   sectionOrder: ['hero', 'categories', 'menuSearch', 'hotDeals', 'offers', 'featuredProducts', 'reviews'],
   heroStyle: 'inset',
   navStyle: 'tall',
@@ -150,6 +168,27 @@ const LOGO_STYLE_LABELS = { framed: 'Framed', soft: 'Soft panel', bare: 'Bare lo
 const LOGO_PADDING_LABELS = { none: 'None', small: 'Small', medium: 'Medium' }
 const LOGO_FIT_LABELS = { auto: 'Auto (original)', contain: 'Contain', cover: 'Cover' }
 const LOGO_UNITS = ['%', 'px', 'rem', 'em', 'vh']
+const FOOTER_STYLE_LABELS = { columns: 'Columns', centered: 'Centered', minimal: 'Minimal' }
+const FOOTER_TEXT_FIELDS = [
+  { key: 'footerBrand', label: 'Footer title', placeholder: 'Defaults to restaurant name', max: 80 },
+  { key: 'footerTagline', label: 'Tagline', placeholder: 'Order online · Fresh · Fast', max: 200 },
+  { key: 'footerPhone', label: 'Phone', placeholder: 'Defaults to Order Tracking phone', max: 40 },
+  { key: 'footerEmail', label: 'Email', placeholder: 'Defaults to support email', max: 120 },
+  { key: 'footerAddress', label: 'Address', placeholder: 'Defaults to Order Tracking address', max: 200 },
+  { key: 'footerCopyright', label: 'Copyright line', placeholder: '© 2025 Your Brand. All rights reserved.', max: 160 },
+]
+const FOOTER_SOCIAL_FIELDS = [
+  { key: 'footerInstagram', label: 'Instagram URL' },
+  { key: 'footerFacebook', label: 'Facebook URL' },
+  { key: 'footerTiktok', label: 'TikTok URL' },
+  { key: 'footerYoutube', label: 'YouTube URL' },
+]
+const FOOTER_TOGGLES = [
+  { key: 'footerLogo', label: 'Logo' },
+  { key: 'footerLinks', label: 'Explore links' },
+  { key: 'footerContact', label: 'Contact info' },
+  { key: 'footerSocial', label: 'Social icons' },
+]
 
 // Brand identity that theme/layout presets and Reset must never overwrite
 const BRAND_TOKEN_KEYS = ['logoUrl', 'logoWidth', 'logoHeight', 'logoBackground', 'logoBorder', 'pageBackgroundUrl', 'pageBackgroundOpacity']
@@ -254,6 +293,7 @@ const DEFAULT_OPTIONS = {
   logoStyles: Object.keys(LOGO_STYLE_LABELS),
   logoFits: Object.keys(LOGO_FIT_LABELS),
   logoPaddings: Object.keys(LOGO_PADDING_LABELS),
+  footerStyles: Object.keys(FOOTER_STYLE_LABELS),
 }
 
 function stableStringify(value) {
@@ -1532,12 +1572,13 @@ export default function ThemePage() {
           <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden pt-0">
             <fieldset disabled={saving} className="flex min-h-0 flex-1 flex-col">
             <Tabs value={fineTuneTab} onValueChange={setFineTuneTab} className="flex min-h-0 flex-1 flex-col gap-3">
-              <TabsList className="grid h-auto w-full shrink-0 grid-cols-2 gap-1 sm:grid-cols-5">
+              <TabsList className="grid h-auto w-full shrink-0 grid-cols-3 gap-1 sm:grid-cols-6">
                 <TabsTrigger value="colors" className="gap-1.5"><Palette className="h-3.5 w-3.5" />Colors</TabsTrigger>
                 <TabsTrigger value="typography" className="gap-1.5"><Type className="h-3.5 w-3.5" />Type</TabsTrigger>
                 <TabsTrigger value="brand" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" />Brand</TabsTrigger>
                 <TabsTrigger value="components" className="gap-1.5"><SlidersHorizontal className="h-3.5 w-3.5" />UI</TabsTrigger>
                 <TabsTrigger value="layout" className="gap-1.5"><LayoutGrid className="h-3.5 w-3.5" />Layout</TabsTrigger>
+                <TabsTrigger value="footer" className="gap-1.5"><PanelBottom className="h-3.5 w-3.5" />Footer</TabsTrigger>
               </TabsList>
 
               <div className="min-h-0 flex-1 overflow-y-scroll overscroll-contain pr-1 [scrollbar-gutter:stable]">
@@ -1771,6 +1812,91 @@ export default function ThemePage() {
                         </SelectContent>
                       </Select>
                     </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="footer" className="mt-0 outline-none">
+                  <div className="grid gap-3">
+                    <p className="text-xs text-muted-foreground">
+                      Leave a field empty to use the default (Order Tracking settings). Changes preview live.
+                    </p>
+                    <div className="grid gap-2">
+                      <Label>Footer style</Label>
+                      <Select value={layout.footerStyle || 'columns'} disabled={!canEdit} onValueChange={(v) => setLayout((prev) => ({ ...prev, footerStyle: v }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {options.footerStyles.map((v) => (
+                            <SelectItem key={v} value={v}>{FOOTER_STYLE_LABELS[v] || v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {FOOTER_TOGGLES.map(({ key, label }) => (
+                        <label key={key} className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-sm">
+                          {label}
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-primary"
+                            checked={layout[key] !== 'hide'}
+                            disabled={!canEdit}
+                            onChange={(e) => setLayout((prev) => ({ ...prev, [key]: e.target.checked ? 'show' : 'hide' }))}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {FOOTER_TEXT_FIELDS.map(({ key, label, placeholder, max }) => (
+                      <div key={key} className="grid gap-2">
+                        <Label>{label}</Label>
+                        <Input
+                          value={tokens[key] || ''}
+                          disabled={!canEdit}
+                          maxLength={max}
+                          placeholder={placeholder}
+                          onChange={(e) => setTokens((prev) => ({ ...prev, [key]: e.target.value }))}
+                        />
+                      </div>
+                    ))}
+                    {FOOTER_SOCIAL_FIELDS.map(({ key, label }) => {
+                      const invalid = Boolean(tokens[key]) && !isHttpUrl(tokens[key])
+                      return (
+                        <div key={key} className="grid gap-2">
+                          <Label>{label}</Label>
+                          <Input
+                            value={tokens[key] || ''}
+                            disabled={!canEdit}
+                            placeholder="https://"
+                            aria-invalid={invalid}
+                            onChange={(e) => setTokens((prev) => ({ ...prev, [key]: e.target.value }))}
+                          />
+                          {invalid ? <p className="text-xs text-destructive">Must start with http:// or https://</p> : null}
+                        </div>
+                      )
+                    })}
+                    {[
+                      { key: 'footerBackground', label: 'Footer background' },
+                      { key: 'footerForeground', label: 'Footer text' },
+                    ].map(({ key, label }) => (
+                      <div key={key} className="grid gap-1">
+                        <ColorPickerField
+                          label={label}
+                          hint={tokens[key] ? undefined : 'Using theme default'}
+                          value={tokens[key]}
+                          disabled={!canEdit}
+                          onChange={(next) => setTokens((prev) => ({ ...prev, [key]: next }))}
+                        />
+                        {tokens[key] ? (
+                          <button
+                            type="button"
+                            className="justify-self-end text-xs text-muted-foreground underline"
+                            disabled={!canEdit}
+                            onClick={() => setTokens((prev) => ({ ...prev, [key]: '' }))}
+                          >
+                            Use theme default
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
                   </div>
                 </TabsContent>
 

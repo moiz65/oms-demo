@@ -833,7 +833,7 @@ html[data-nav-style="centered"] {
 }
 
 .theme-sticky-under-nav {
-  top: var(--nav-sticky-offset);
+  top: 150px;
 }
 
 .theme-scroll-clear {

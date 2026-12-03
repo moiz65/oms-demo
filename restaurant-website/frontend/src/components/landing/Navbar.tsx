@@ -32,23 +32,23 @@ const FALLBACK_LOGO = defaultLogo;
 // ─────────────────────────────────────────────────────────────
 const NAV_DESIGNS = {
   // ── PURANE (unchanged, backward compat) ──
-  tall:        { header: "border-b border-border/60 bg-background/90 backdrop-blur-xl" },
+  tall:        { header: "border-b border-border/60 bg-background/90 backdrop-blur-xl pt-[15px]" },
   comfortable: { header: "px-2 py-2 sm:px-3 sm:py-2.5" },
-  compact:     { header: "border-b border-border bg-card/95 shadow-sm backdrop-blur-md" },
-  minimal:     { header: "border-b border-border/40 bg-background/85 backdrop-blur-md" },
+  compact:     { header: "border-b border-border bg-card/95 shadow-sm backdrop-blur-md pt-[15px]" },
+  minimal:     { header: "border-b border-border/40 bg-background/85 backdrop-blur-md pt-[15px]" },
 
   // ── NAYE LAYOUTS ──
   split: {
-    header: "border-b border-border/50 bg-gradient-to-r from-card via-background to-card",
+    header: "border-b border-border/50 bg-gradient-to-r from-card via-background to-card pt-[15px]",
   },
   centered: {
-    header: "border-b border-border/40 bg-background/95 backdrop-blur-xl",
+    header: "border-b border-border/40 bg-background/95 backdrop-blur-xl pt-[15px]",
   },
   sidebar: {
-    header: "border-r border-border/40 bg-card/95 backdrop-blur-md",
+    header: "border-r border-border/40 bg-card/95 backdrop-blur-md pt-[15px]",
   },
   pill: {
-    header: "bg-transparent", // pill body hi floating hai
+    header: "bg-transparent pt-[15px]", // pill body hi floating hai
   },
 } as const satisfies Record<NavStyle, { header: string }>;
 
@@ -746,7 +746,7 @@ export function Navbar() {
         data-nav-style={navStyle}
         data-nav-design={navStyle}
         className={cn(
-          "theme-navbar z-50",
+          "theme-navbar z-50 ",
           isSidebar && "fixed inset-x-0 top-0 lg:inset-x-auto lg:left-0 lg:h-screen lg:w-64",
           isPill && "pointer-events-none fixed inset-0",
           !isSidebar && !isPill && "fixed inset-x-0 top-0",
@@ -783,11 +783,11 @@ export function Navbar() {
                 exit={isSideDrawer ? { x: "-100%" } : { opacity: 0, y: -8 }}
                 transition={{ type: "spring", stiffness: 380, damping: 34 }}
                 className={cn(
-                  "pointer-events-auto overflow-y-auto overscroll-contain border-border bg-background/95 backdrop-blur-xl",
+                  "pointer-events-auto overflow-y-auto overscroll-contain border-border bg-background backdrop-blur-xl",
                   isSideDrawer
                     ? cn(
                         "fixed left-0 z-50 h-screen w-80 max-w-[85vw] border-r shadow-2xl",
-                        isSidebar ? "lg:hidden" : "top-[var(--nav-sticky-offset)]",
+                        isSidebar ? "lg:hidden" : "top-[150px]",
                       )
                     : isPill
                       ? "absolute inset-x-3 bottom-24 z-50 max-h-[calc(100dvh-7rem)] rounded-2xl border shadow-xl"

@@ -4,6 +4,32 @@ import pool from '../config/database.js'
 import { getThemeSettings, updateThemeSettings } from './theme.service.js'
 import { mapThemeSettings } from '../models/theme.model.js'
 
+test('saves footer settings, allows clearing text, and validates input', async (t) => {
+  let row
+  t.mock.method(pool, 'query', async (sql, params) => {
+    if (sql.startsWith('SELECT * FROM website_theme_settings')) return [row ? [row] : []]
+    if (sql.includes('INSERT INTO website_theme_settings')) {
+      row = { id: params.id, preset_id: params.presetId, tokens: params.tokens, layout: params.layout }
+      return [{ affectedRows: 1 }]
+    }
+    throw new Error(`Unexpected query: ${sql}`)
+  })
+
+  const saved = await updateThemeSettings({
+    tokens: { footerBrand: 'My Cafe', footerEmail: 'hi@cafe.com', footerInstagram: 'https://instagram.com/cafe' },
+    layout: { footerStyle: 'centered', footerSocial: 'hide' },
+  })
+  assert.equal(saved.tokens.footerBrand, 'My Cafe')
+  assert.equal(saved.layout.footerStyle, 'centered')
+  assert.equal(saved.layout.footerSocial, 'hide')
+  const cleared = await updateThemeSettings({ tokens: { footerBrand: '' } })
+  assert.equal(cleared.tokens.footerBrand, '')
+  assert.equal(cleared.tokens.footerEmail, 'hi@cafe.com')
+  await assert.rejects(updateThemeSettings({ tokens: { footerFacebook: 'javascript:alert(1)' } }), /valid http\(s\) URL/)
+  await assert.rejects(updateThemeSettings({ tokens: { footerEmail: 'nope' } }), /valid email/)
+  await assert.rejects(updateThemeSettings({ layout: { footerStyle: 'bad' } }), /footerStyle must be one of/)
+})
+
 test('exposes and saves all supported navbar styles while rejecting invalid styles', async (t) => {
   let row
   t.mock.method(pool, 'query', async (sql, params) => {

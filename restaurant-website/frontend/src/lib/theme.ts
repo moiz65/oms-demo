@@ -36,6 +36,11 @@ export type ThemeLayout = {
   logoStyle: "framed" | "soft" | "bare" | "circle" | string;
   logoPadding: "none" | "small" | "medium" | string;
   logoFit: "auto" | "contain" | "cover" | string;
+  footerStyle: "columns" | "centered" | "minimal" | string;
+  footerLogo: "show" | "hide" | string;
+  footerLinks: "show" | "hide" | string;
+  footerContact: "show" | "hide" | string;
+  footerSocial: "show" | "hide" | string;
 };
 
 export type ThemeTokens = Record<string, string>;
@@ -94,6 +99,16 @@ export const DEFAULT_THEME: WebsiteTheme = {
     logoBorder: "oklch(0.985 0 0 / 12%)",
     logoWidth: "3.75rem",
     logoHeight: "3.75rem",
+    footerBrand: "",
+    footerTagline: "",
+    footerEmail: "",
+    footerPhone: "",
+    footerAddress: "",
+    footerCopyright: "",
+    footerInstagram: "",
+    footerFacebook: "",
+    footerTiktok: "",
+    footerYoutube: "",
   },
   layout: {
     sectionOrder: DEFAULT_SECTION_ORDER,
@@ -114,6 +129,11 @@ export const DEFAULT_THEME: WebsiteTheme = {
     logoStyle: "framed",
     logoPadding: "small",
     logoFit: "contain",
+    footerStyle: "columns",
+    footerLogo: "show",
+    footerLinks: "show",
+    footerContact: "show",
+    footerSocial: "show",
   },
 };
 
@@ -150,6 +170,8 @@ const TOKEN_TO_CSS: Record<string, string> = {
   logoBorder: "--logo-border",
   logoWidth: "--logo-width",
   logoHeight: "--logo-height",
+  footerBackground: "--footer-background",
+  footerForeground: "--footer-foreground",
 };
 
 const LOCAL_FONTS = new Set(["Space Grotesk", "Outfit", "DM Sans", "Inter"]);
@@ -198,6 +220,11 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
       const parsed = Number(value);
       const opacity = Math.max(0, Math.min(100, Number.isFinite(parsed) ? parsed : 25));
       root.style.setProperty("--page-background-opacity", String(opacity / 100));
+      continue;
+    }
+    if (key === "footerBackground" || key === "footerForeground") {
+      if (value) root.style.setProperty(cssVar, value);
+      else root.style.removeProperty(cssVar);
       continue;
     }
     if (
@@ -252,6 +279,7 @@ export function applyWebsiteTheme(theme: WebsiteTheme) {
   root.dataset.logoStyle = layout.logoStyle || "framed";
   root.dataset.logoPadding = layout.logoPadding || "small";
   root.dataset.logoFit = layout.logoFit || "contain";
+  root.dataset.footerStyle = layout.footerStyle || "columns";
   root.dataset.pageBackground =
     typeof tokens.pageBackgroundUrl === "string" && tokens.pageBackgroundUrl.trim()
       ? "true"
