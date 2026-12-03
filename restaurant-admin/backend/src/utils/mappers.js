@@ -42,6 +42,8 @@ export function mapOrder(row, items = []) {
     taxAmount: toNumber(row.tax_amount),
     total: toNumber(row.total),
     branchId: row.branch_id ?? null,
+    riderId: row.rider_id ?? null,
+    riderName: row.rider_name ?? null,
     deliveryType: row.delivery_type ?? null,
     shippingFee: toNumber(row.shipping_fee),
     status: row.status,

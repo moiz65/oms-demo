@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_name  VARCHAR(120)  NOT NULL,
   customer_email VARCHAR(255)  NULL,
   customer_phone VARCHAR(30)   NULL,
-  status         ENUM('pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+  status         ENUM('pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
   subtotal       DECIMAL(12,2) NOT NULL DEFAULT 0,
   offer_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
   coupon_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS orders (
   rejection_reason TEXT        NULL,
   source         VARCHAR(50)   NOT NULL DEFAULT 'admin',
   branch_id      VARCHAR(36)   NULL,
+  rider_id       VARCHAR(36)   NULL,
   delivery_type  VARCHAR(20)   NULL,
   shipping_fee   DECIMAL(12,2) NOT NULL DEFAULT 0,
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -98,7 +99,8 @@ CREATE TABLE IF NOT EXISTS orders (
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
   INDEX idx_orders_status (status),
   INDEX idx_orders_customer (customer_id),
-  INDEX idx_orders_created (created_at)
+  INDEX idx_orders_created (created_at),
+  INDEX idx_orders_rider (rider_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS order_items (

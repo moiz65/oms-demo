@@ -122,3 +122,35 @@ export async function importExcel(req, res, next) {
     next(err)
   }
 }
+
+export async function listRiders(_req, res, next) {
+  try {
+    sendSuccess(res, { riders: await orderService.listRiders() })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function listRides(req, res, next) {
+  try {
+    sendSuccess(res, { orders: await orderService.listRides(req.user) })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function assignRider(req, res, next) {
+  try {
+    sendSuccess(res, { order: await orderService.assignRider(req.params.id, req.body.riderId) })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateRideStatus(req, res, next) {
+  try {
+    sendSuccess(res, { order: await orderService.updateRideStatus(req.params.id, req.body.status, req.user) })
+  } catch (err) {
+    next(err)
+  }
+}

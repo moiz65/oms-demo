@@ -65,7 +65,7 @@ function StepIcon({ status, active, done }: { status: string; active: boolean; d
 }
 
 function StatusStepper({ order }: { order: PublicOrder }) {
-  const steps = order.trackingSteps || ["pending", "confirmed", "preparing", "delivered"];
+  const steps = order.trackingSteps || ["pending", "confirmed", "preparing", "on_the_way", "delivered"];
   const isTerminal = ["rejected", "cancelled"].includes(order.status);
   const currentIndex = steps.indexOf(order.status);
 
@@ -84,7 +84,7 @@ function StatusStepper({ order }: { order: PublicOrder }) {
   }
 
   return (
-    <div className="grid grid-cols-4 gap-1.5 sm:gap-4">
+    <div className="grid grid-cols-5 gap-1.5 sm:gap-4">
       {steps.map((step, index) => {
         const done = currentIndex > index;
         const active = currentIndex === index;
@@ -92,6 +92,7 @@ function StatusStepper({ order }: { order: PublicOrder }) {
           pending: "Placed",
           confirmed: "Received",
           preparing: "Preparing",
+          on_the_way: "On the way",
           delivered: "Delivered",
         };
         return (

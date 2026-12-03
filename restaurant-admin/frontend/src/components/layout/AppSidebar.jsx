@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import {
+  Bike,
   LayoutDashboard,
   ShoppingCart,
   Users,
@@ -43,6 +44,7 @@ const navItems = [
   { title: 'Dashboard', icon: LayoutDashboard, href: '/' },
   { title: 'POS', icon: Monitor, href: '/pos' },
   { title: 'Orders', icon: ShoppingCart, href: '/orders' },
+  { title: 'Rides', icon: Bike, href: '/rides' },
   { title: 'Customers', icon: Users, href: '/customers' },
   {
     title: 'Expenses',

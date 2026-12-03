@@ -13,12 +13,13 @@ import { selectAuth } from '@/store/selectors'
 import { fetchTrackingSettings, updateTrackingSettings } from '@/lib/api'
 import { usePermission } from '@/hooks/usePermission'
 
-const STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
+const STATUSES = ['pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
 
 const STATUS_LABELS = {
   pending: 'Placed (awaiting receive)',
   confirmed: 'Received',
   preparing: 'Preparing',
+  on_the_way: 'Rider on the way',
   delivered: 'Delivered',
   rejected: 'Rejected',
   cancelled: 'Cancelled',

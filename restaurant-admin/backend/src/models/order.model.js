@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import pool from '../config/database.js'
 import { mapOrder, mapOrderItem } from '../utils/mappers.js'
 
-const UPCOMING_STATUSES = ['pending', 'confirmed', 'preparing']
+const UPCOMING_STATUSES = ['pending', 'confirmed', 'preparing', 'on_the_way']
 const REJECTED_STATUSES = ['rejected', 'cancelled']
 const DELIVERED_STATUSES = ['delivered']
 
@@ -174,3 +174,27 @@ export function buildOrderItems(orderId, items) {
 }
 
 export { UPCOMING_STATUSES, REJECTED_STATUSES }
+
+const RIDE_SELECT = `SELECT o.*, u.name AS rider_name FROM orders o
+  JOIN users u ON u.id = o.rider_id`
+
+/** Orders assigned to a rider (all riders when riderId is null). */
+export async function findRides(riderId = null) {
+  const [rows] = await pool.query(
+    `${RIDE_SELECT} WHERE o.status NOT IN ('rejected', 'cancelled')
+     ${riderId ? 'AND o.rider_id = :riderId' : ''} ORDER BY o.created_at DESC`,
+    { riderId },
+  )
+  return attachItems(rows)
+}
+
+export async function findRiders() {
+  const [rows] = await pool.query(
+    `SELECT id, name, email FROM users WHERE role_id = 'role_rider' AND status = 'active' ORDER BY name`,
+  )
+  return rows
+}
+
+export async function setOrderRider(id, riderId) {
+  await pool.query('UPDATE orders SET rider_id = :riderId WHERE id = :id', { id, riderId })
+}

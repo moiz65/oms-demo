@@ -9,7 +9,11 @@ import {
   insertOrderBranchTransfer,
   deleteOrderRecord,
   buildOrderItems,
+  findRides,
+  findRiders,
+  setOrderRider,
 } from '../models/order.model.js'
+import { userHasPermission } from './rbac.service.js'
 import {
   findCustomerById,
   findCustomerByEmail,
@@ -21,7 +25,7 @@ import { quoteCart } from './pricing.service.js'
 import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
 
-const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
+const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
 
 async function notifyCustomerOfOrderStatus(order) {
   try {
@@ -473,4 +477,31 @@ export async function transferOrder(id, body = {}, actor = null) {
       toBranchName: toLabel,
     },
   }
+}
+
+export async function listRiders() {
+  return findRiders()
+}
+
+export async function listRides(user) {
+  const seeAll = userHasPermission(user.permissions, 'orders.manage')
+  return findRides(seeAll ? null : user.id)
+}
+
+export async function assignRider(id, riderId) {
+  const order = await findOrderById(id)
+  if (!order) throw new ApiError(404, 'Order not found')
+  if (riderId && !(await findRiders()).some((r) => r.id === riderId)) {
+    throw new ApiError(400, 'Rider not found')
+  }
+  await setOrderRider(order.id, riderId || null)
+  return findOrderById(order.id)
+}
+
+/** Rider moves their own order forward: on the way, then delivered. */
+export async function updateRideStatus(id, status, user) {
+  if (!['on_the_way', 'delivered'].includes(status)) throw new ApiError(400, 'Invalid ride status')
+  const order = await findOrderById(id)
+  if (!order || order.riderId !== user.id) throw new ApiError(404, 'Ride not found')
+  return updateOrderStatus(order.id, status)
 }

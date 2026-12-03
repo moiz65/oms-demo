@@ -11,6 +11,7 @@ export const ORDER_STATUS_OPTIONS = [
   { value: 'pending', label: 'New (unreceived)' },
   { value: 'confirmed', label: 'Received' },
   { value: 'preparing', label: 'Preparing' },
+  { value: 'on_the_way', label: 'Rider on the way' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -20,6 +21,7 @@ const STATUS_CLASS = {
   pending: 'text-yellow-600 dark:text-yellow-400',
   confirmed: 'text-blue-600 dark:text-blue-400',
   preparing: 'text-orange-600 dark:text-orange-400',
+  on_the_way: 'text-purple-600 dark:text-purple-400',
   delivered: 'text-green-600 dark:text-green-400',
   rejected: 'text-destructive',
   cancelled: 'text-muted-foreground',
@@ -31,7 +33,8 @@ export function getUpcomingStatusOptions(currentStatus) {
   const next = {
     pending: ['confirmed', 'rejected'],
     confirmed: ['preparing', 'rejected'],
-    preparing: ['delivered', 'rejected'],
+    preparing: ['on_the_way', 'delivered', 'rejected'],
+    on_the_way: ['delivered', 'rejected'],
   }[currentStatus] || []
 
   const extras = ORDER_STATUS_OPTIONS.filter((o) => next.includes(o.value))

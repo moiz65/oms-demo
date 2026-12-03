@@ -31,6 +31,10 @@ router.post(
     })
   },
 )
+router.get('/riders', authorizeRequest, requirePermission('orders.view'), orderController.listRiders)
+router.get('/rides', authorizeRequest, requirePermission('rides.view', 'orders.manage'), orderController.listRides)
+router.patch('/rides/:id/status', authorizeRequest, requirePermission('rides.manage'), orderController.updateRideStatus)
+router.patch('/:id/rider', authorizeRequest, requirePermission('orders.manage'), orderController.assignRider)
 router.get('/:id', authorizeRequest, requirePermission('orders.view'), orderController.getById)
 router.post('/', authorizeRequest, requirePermission('orders.manage', 'pos.manage'), orderController.create)
 router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage'), orderController.updateStatus)

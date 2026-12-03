@@ -17,6 +17,7 @@ const STATUS_LABELS = {
   pending: 'Pending',
   confirmed: 'Received',
   preparing: 'Prepared',
+  on_the_way: 'Rider on the way',
   delivered: 'Delivered',
   rejected: 'Rejected',
   cancelled: 'Cancelled',

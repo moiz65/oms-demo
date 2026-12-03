@@ -79,6 +79,16 @@ type OrderData = {
   couponCode?: string;
 };
 
+const DETAILS_KEY = "checkout-details";
+
+function loadSavedDetails(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(DETAILS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
 export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitError = null }: CheckoutPageProps) {
   const navigate = useNavigate();
   const storedLocation = typeof window !== "undefined" ? getStoredDeliveryLocation() : null;
@@ -113,14 +123,22 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [coversFullSubtotal, setCoversFullSubtotal] = useState(false);
   
   // Customer Details
-  const [title, setTitle] = useState("Mr.");
-  const [fullName, setFullName] = useState("");
-  const [mobileNumber, setMobileNumber] = useState("");
-  const [alternateMobile, setAlternateMobile] = useState("");
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [nearestLandmark, setNearestLandmark] = useState("");
-  const [emailAddress, setEmailAddress] = useState("");
-  const [deliveryInstructions, setDeliveryInstructions] = useState("");
+  const [saved] = useState(loadSavedDetails);
+  const [title, setTitle] = useState(saved.title || "Mr.");
+  const [fullName, setFullName] = useState(saved.fullName || "");
+  const [mobileNumber, setMobileNumber] = useState(saved.mobileNumber || "");
+  const [alternateMobile, setAlternateMobile] = useState(saved.alternateMobile || "");
+  const [deliveryAddress, setDeliveryAddress] = useState(saved.deliveryAddress || "");
+  const [nearestLandmark, setNearestLandmark] = useState(saved.nearestLandmark || "");
+  const [emailAddress, setEmailAddress] = useState(saved.emailAddress || "");
+  const [deliveryInstructions, setDeliveryInstructions] = useState(saved.deliveryInstructions || "");
+
+  useEffect(() => {
+    localStorage.setItem(
+      DETAILS_KEY,
+      JSON.stringify({ title, fullName, mobileNumber, alternateMobile, deliveryAddress, nearestLandmark, emailAddress, deliveryInstructions }),
+    );
+  }, [title, fullName, mobileNumber, alternateMobile, deliveryAddress, nearestLandmark, emailAddress, deliveryInstructions]);
 
   useEffect(() => {
     const syncLocation = () => {

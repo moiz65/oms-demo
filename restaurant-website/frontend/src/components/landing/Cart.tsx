@@ -15,13 +15,15 @@ import {
   ChevronUp,
   Tag,
   MessageSquare,
+  Clock,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { formatAmount } from "@/lib/formatters";
 import { useCartStore, type CartItem } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
-import { resolveMediaUrl } from "@/lib/api";
+import { resolveMediaUrl, fetchCheckoutQuote, fetchPublicShippingMethods, fetchPublicBranches, type PublicBranch } from "@/lib/api";
+import { getStoredBranchId } from "@/lib/branchSelection";
 
 type CartProps = {
   isOpen: boolean;
@@ -169,7 +171,7 @@ function getEstimatedDeliveryInfo() {
   };
 }
 
-// Fallback items matching the demo image shakes & drinks
+// Fallback items matching beverages/drinks if catalog is empty
 const DEFAULT_POPULAR_ITEMS = [
   {
     id: "pop-pb-shake",
@@ -209,12 +211,26 @@ export function Cart({
   const addItem = useCartStore((s) => s.addItem);
   const menuDrinks = useMenuStore((s) => s.drinks);
   const menuProducts = useMenuStore((s) => s.products);
+  const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
 
+  const [branches, setBranches] = useState<PublicBranch[]>([]);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [expandedAddons, setExpandedAddons] = useState<Record<string, boolean>>({});
+  const [deliveryFee, setDeliveryFee] = useState<number>(0);
+  const [defaultShippingFee, setDefaultShippingFee] = useState<number>(160);
   const carouselRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchPublicBranches().then(setBranches).catch(() => {});
+  }, [isOpen]);
+  const branchId = selectedBranchId || getStoredBranchId();
+  const branch = branches.find((b) => b.id === branchId) || branches.find((b) => b.isPrimary) || branches[0];
+  const shiftClosed = branch?.isOpen === false;
+
   const displayRows = useMemo(() => buildDisplayRows(items), [items]);
+
+  const currency = items[0]?.currency || "Rs. ";
 
   const subtotal = useMemo(() => {
     return displayRows.reduce((sum, row) => {
@@ -225,13 +241,66 @@ export function Cart({
     }, 0);
   }, [displayRows]);
 
-  // Delivery fee: standard Rs. 160 as shown in demo design (or 0 if empty)
-  const deliveryFee = items.length > 0 ? 160 : 0;
-  const grandTotal = subtotal + deliveryFee;
+  // Load configured shipping methods from admin to get standard delivery fee
+  useEffect(() => {
+    let isMounted = true;
+    fetchPublicShippingMethods()
+      .then((methods) => {
+        if (!isMounted || !methods.length) return;
+        const def = methods.find((m) => m.isDefault) || methods[0];
+        if (def?.price != null) {
+          setDefaultShippingFee(Number(def.price));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
+  // Dynamically calculate delivery fee via admin checkout quote engine
+  useEffect(() => {
+    if (items.length === 0) {
+      setDeliveryFee(0);
+      return;
+    }
+
+    let isMounted = true;
+    const branchId = selectedBranchId || getStoredBranchId();
+    const quoteItems = items.map((it) => ({
+      productId: it.productId,
+      name: it.name,
+      qty: it.quantity,
+      price: it.price,
+      selectedAddons: it.addons?.map((a) => ({ id: a, name: a, price: 0 })),
+    }));
+
+    fetchCheckoutQuote(quoteItems, null, {
+      deliveryType: "delivery",
+      branchId: branchId || null,
+    })
+      .then((quote) => {
+        if (!isMounted) return;
+        if (quote.freeDeliveryApplied) {
+          setDeliveryFee(0);
+        } else {
+          setDeliveryFee(Number(quote.shippingFee ?? defaultShippingFee));
+        }
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setDeliveryFee(defaultShippingFee);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [items, selectedBranchId, defaultShippingFee]);
+
+  const grandTotal = subtotal + deliveryFee;
   const deliveryEstimate = useMemo(() => getEstimatedDeliveryInfo(), [isOpen]);
 
-  // Build "Popular with your order" list from menu drinks / products or defaults
+  // Build "Popular with your order" list from menu drinks / products or fallback
   const popularItems = useMemo(() => {
     if (menuDrinks && menuDrinks.length > 0) {
       return menuDrinks.slice(0, 8).map((d) => ({
@@ -258,6 +327,12 @@ export function Cart({
           src: resolveMediaUrl(p.image) || DEFAULT_POPULAR_ITEMS[0].src,
         }));
       }
+      return menuProducts.slice(0, 8).map((p) => ({
+        id: p.id,
+        name: p.name,
+        price: p.discountedPrice || p.price,
+        src: resolveMediaUrl(p.image) || DEFAULT_POPULAR_ITEMS[0].src,
+      }));
     }
     return DEFAULT_POPULAR_ITEMS;
   }, [menuDrinks, menuProducts]);
@@ -270,6 +345,7 @@ export function Cart({
   }, [isOpen]);
 
   const handleCheckout = () => {
+    if (shiftClosed) return;
     setIsCheckingOut(true);
     onClose();
     setTimeout(() => {
@@ -306,7 +382,7 @@ export function Cart({
       name: item.name,
       desc: "",
       price: item.price,
-      currency: "Rs. ",
+      currency,
       quantity: 1,
       src: item.src,
     });
@@ -340,42 +416,54 @@ export function Cart({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 26, stiffness: 320 }}
-            className="absolute right-0 top-0 h-full w-full max-w-md bg-[#f6f6f7] text-zinc-900 border-l border-zinc-200 shadow-2xl flex flex-col font-sans"
+            className="absolute right-0 top-0 h-full w-full max-w-md bg-background text-foreground border-l border-border shadow-2xl flex flex-col font-sans"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header: Pure Black with Bag Icon and Close */}
-            <div className="sticky top-0 z-20 px-5 py-4 bg-black text-white flex items-center justify-between border-b border-zinc-800 shadow-sm">
+            {/* Header: Dynamic Card Surface with Bag Icon and Close */}
+            <div className="sticky top-0 z-20 px-5 py-4 bg-card text-card-foreground flex items-center justify-between border-b border-border shadow-xs">
               <div className="flex items-center gap-2.5">
-                <ShoppingBag className="w-5 h-5 text-white stroke-[2]" />
-                <h2 className="text-base font-bold tracking-tight text-white">
+                <ShoppingBag className="w-5 h-5 text-primary stroke-[2]" />
+                <h2 className="text-base font-bold tracking-tight text-foreground">
                   Your Cart
                 </h2>
               </div>
               <button
                 onClick={onClose}
-                className="w-8 h-8 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-surface hover:bg-muted text-muted-foreground hover:text-foreground border border-border/60 transition-colors flex items-center justify-center cursor-pointer"
                 aria-label="Close cart"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {branch?.hours ? (
+              <div
+                className={`flex items-center gap-2 px-5 py-2 text-xs border-b border-border ${
+                  branch.isOpen === false ? "bg-destructive/10 text-destructive" : "bg-surface text-muted-foreground"
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {branch.isOpen === false ? "Closed now" : "Open now"} · Hours: {branch.hours}
+                </span>
+              </div>
+            ) : null}
 
             {/* Scrollable Content */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <div className="h-20 w-20 rounded-full bg-white border border-zinc-200 flex items-center justify-center mb-4 shadow-xs">
-                    <ShoppingBag className="h-10 w-10 text-zinc-400" />
+                  <div className="h-20 w-20 rounded-full bg-card border border-border flex items-center justify-center mb-4 shadow-xs">
+                    <ShoppingBag className="h-10 w-10 text-muted-foreground" />
                   </div>
-                  <h3 className="text-base font-bold text-zinc-900 mb-1">
+                  <h3 className="text-base font-bold text-foreground mb-1">
                     Your cart is empty
                   </h3>
-                  <p className="text-sm text-zinc-500 mb-5 max-w-xs">
+                  <p className="text-sm text-muted-foreground mb-5 max-w-xs">
                     Add something delicious from the menu to get started.
                   </p>
                   <button
                     onClick={handleAddMoreItems}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-black hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer shadow-sm transition-all"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold cursor-pointer shadow-sm transition-all"
                   >
                     Browse menu
                     <ChevronRight className="h-4 w-4" />
@@ -391,10 +479,11 @@ export function Cart({
                         return (
                           <div
                             key={row.key}
-                            className="bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-zinc-200/80"
+                            data-card
+                            className="bg-card text-card-foreground rounded-2xl p-4 shadow-xs border border-border"
                           >
                             <div className="flex items-start justify-between gap-3">
-                              <div className="w-16 h-16 rounded-xl bg-zinc-50 border border-zinc-100 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                              <div className="w-16 h-16 rounded-xl bg-surface border border-border/70 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                                 {row.src ? (
                                   <img
                                     src={row.src}
@@ -402,26 +491,26 @@ export function Cart({
                                     className="w-full h-full object-contain"
                                   />
                                 ) : (
-                                  <Tag className="w-6 h-6 text-zinc-600" />
+                                  <Tag className="w-6 h-6 text-muted-foreground" />
                                 )}
                               </div>
 
                               <div className="flex-1 min-w-0">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-red-600">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
                                   Deal / Offer
                                 </span>
-                                <h4 className="font-bold text-[15px] text-zinc-900 leading-snug line-clamp-2">
+                                <h4 className="font-bold text-[15px] text-foreground leading-snug line-clamp-2">
                                   {row.title}
                                 </h4>
-                                <p className="font-bold text-sm text-zinc-900 mt-1">
-                                  Rs. {formatAmount(row.lineTotal)}
+                                <p className="font-bold text-sm text-foreground mt-1">
+                                  {currency}{formatAmount(row.lineTotal)}
                                 </p>
                               </div>
 
                               <div className="shrink-0">
                                 <button
                                   onClick={() => removeOfferGroup(row.memberIds)}
-                                  className="flex items-center justify-center bg-zinc-100 hover:bg-red-50 text-red-500 rounded-full w-8 h-8 transition-colors cursor-pointer border border-zinc-200"
+                                  className="flex items-center justify-center bg-surface hover:bg-destructive/15 text-destructive rounded-full w-8 h-8 transition-colors cursor-pointer border border-border"
                                   aria-label={`Remove ${row.title}`}
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -433,15 +522,15 @@ export function Cart({
                             <button
                               type="button"
                               onClick={() => toggleAddons(row.key)}
-                              className="w-full text-xs font-semibold text-zinc-700 hover:text-zinc-900 flex items-center justify-center gap-1 cursor-pointer mt-3 pt-2.5 border-t border-zinc-100 transition-colors"
+                              className="w-full text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 cursor-pointer mt-3 pt-2.5 border-t border-border/60 transition-colors"
                             >
                               <span>
                                 {isExpanded ? "Hide Details" : "View Add-ons"}
                               </span>
                               {isExpanded ? (
-                                <ChevronUp className="w-3.5 h-3.5 text-zinc-600" />
+                                <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
                               ) : (
-                                <ChevronDown className="w-3.5 h-3.5 text-zinc-600" />
+                                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
                               )}
                             </button>
 
@@ -451,24 +540,24 @@ export function Cart({
                                   initial={{ height: 0, opacity: 0 }}
                                   animate={{ height: "auto", opacity: 1 }}
                                   exit={{ height: 0, opacity: 0 }}
-                                  className="overflow-hidden pt-2 space-y-1 text-xs text-zinc-600 border-t border-zinc-100/60 mt-1"
+                                  className="overflow-hidden pt-2 space-y-1 text-xs text-muted-foreground border-t border-border/50 mt-1"
                                 >
                                   {row.includedItems.length > 0 ? (
                                     <div className="space-y-0.5">
-                                      <p className="font-semibold text-zinc-700">
+                                      <p className="font-semibold text-foreground">
                                         Includes:
                                       </p>
                                       {row.includedItems.map((inc, i) => (
                                         <p
                                           key={i}
-                                          className="text-zinc-500 pl-2 text-[11px]"
+                                          className="text-muted-foreground pl-2 text-[11px]"
                                         >
                                           • {inc}
                                         </p>
                                       ))}
                                     </div>
                                   ) : (
-                                    <p className="text-zinc-400 italic text-[11px]">
+                                    <p className="text-muted-foreground/70 italic text-[11px]">
                                       No extra options
                                     </p>
                                   )}
@@ -486,10 +575,11 @@ export function Cart({
                       return (
                         <div
                           key={item.id}
-                          className="bg-white rounded-2xl p-4 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-zinc-200/80"
+                          data-card
+                          className="bg-card text-card-foreground rounded-2xl p-4 shadow-xs border border-border"
                         >
                           <div className="flex items-start justify-between gap-3">
-                            <div className="w-16 h-16 rounded-xl bg-zinc-50 border border-zinc-100 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            <div className="w-16 h-16 rounded-xl bg-surface border border-border/70 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                               {item.src ? (
                                 <img
                                   src={item.src}
@@ -497,32 +587,32 @@ export function Cart({
                                   className="w-full h-full object-contain"
                                 />
                               ) : (
-                                <ShoppingBag className="w-6 h-6 text-zinc-400" />
+                                <ShoppingBag className="w-6 h-6 text-muted-foreground" />
                               )}
                             </div>
 
                             <div className="flex-1 min-w-0 pr-1">
                               {isOffer && (
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-red-600">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
                                   Offer
                                 </span>
                               )}
-                              <h4 className="font-bold text-[15px] text-zinc-900 leading-snug line-clamp-2">
+                              <h4 className="font-bold text-[15px] text-foreground leading-snug line-clamp-2">
                                 {item.name}
                               </h4>
-                              <p className="font-bold text-sm text-zinc-900 mt-1">
-                                Rs. {formatAmount(item.price * item.quantity)}
+                              <p className="font-bold text-sm text-foreground mt-1">
+                                {currency}{formatAmount(item.price * item.quantity)}
                               </p>
                             </div>
 
                             {/* Quantity Controls Pill */}
                             <div className="shrink-0">
-                              <div className="flex items-center bg-zinc-100/90 border border-zinc-200/90 rounded-full px-2 py-1 gap-2.5 shadow-xs">
+                              <div className="flex items-center bg-surface border border-border rounded-full px-2 py-1 gap-2.5 shadow-xs">
                                 {item.quantity === 1 ? (
                                   <button
                                     type="button"
                                     onClick={() => onRemoveItem(item.id)}
-                                    className="text-red-500 hover:text-red-600 transition-colors p-0.5 cursor-pointer flex items-center justify-center"
+                                    className="text-destructive hover:text-destructive/80 transition-colors p-0.5 cursor-pointer flex items-center justify-center"
                                     aria-label="Remove item"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -536,14 +626,14 @@ export function Cart({
                                         Math.max(1, item.quantity - 1)
                                       )
                                     }
-                                    className="text-zinc-700 hover:text-zinc-900 transition-colors p-0.5 cursor-pointer flex items-center justify-center"
+                                    className="text-muted-foreground hover:text-foreground transition-colors p-0.5 cursor-pointer flex items-center justify-center"
                                     aria-label="Decrease quantity"
                                   >
                                     <Minus className="w-3.5 h-3.5" />
                                   </button>
                                 )}
 
-                                <span className="font-bold text-sm text-zinc-900 min-w-[14px] text-center select-none">
+                                <span className="font-bold text-sm text-foreground min-w-[14px] text-center select-none">
                                   {item.quantity}
                                 </span>
 
@@ -552,7 +642,7 @@ export function Cart({
                                   onClick={() =>
                                     onUpdateQuantity(item.id, item.quantity + 1)
                                   }
-                                  className="text-zinc-900 hover:text-black transition-colors p-0.5 cursor-pointer flex items-center justify-center"
+                                  className="text-foreground hover:text-primary transition-colors p-0.5 cursor-pointer flex items-center justify-center"
                                   aria-label="Increase quantity"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
@@ -565,15 +655,15 @@ export function Cart({
                           <button
                             type="button"
                             onClick={() => toggleAddons(item.id)}
-                            className="w-full text-xs font-semibold text-zinc-700 hover:text-zinc-900 flex items-center justify-center gap-1 cursor-pointer mt-3 pt-2.5 border-t border-zinc-100 transition-colors"
+                            className="w-full text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 cursor-pointer mt-3 pt-2.5 border-t border-border/60 transition-colors"
                           >
                             <span>
                               {isExpanded ? "Hide Add-ons" : "View Add-ons"}
                             </span>
                             {isExpanded ? (
-                              <ChevronUp className="w-3.5 h-3.5 text-zinc-600" />
+                              <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
                             ) : (
-                              <ChevronDown className="w-3.5 h-3.5 text-zinc-600" />
+                              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
                             )}
                           </button>
 
@@ -583,18 +673,18 @@ export function Cart({
                                 initial={{ height: 0, opacity: 0 }}
                                 animate={{ height: "auto", opacity: 1 }}
                                 exit={{ height: 0, opacity: 0 }}
-                                className="overflow-hidden pt-2 space-y-1.5 text-xs text-zinc-600 border-t border-zinc-100/60 mt-1"
+                                className="overflow-hidden pt-2 space-y-1.5 text-xs text-muted-foreground border-t border-border/50 mt-1"
                               >
                                 {item.includedItems &&
                                 item.includedItems.length > 0 ? (
                                   <div className="space-y-0.5">
-                                    <p className="font-semibold text-zinc-700">
+                                    <p className="font-semibold text-foreground">
                                       Includes:
                                     </p>
                                     {item.includedItems.map((inc, i) => (
                                       <p
                                         key={i}
-                                        className="text-zinc-500 pl-2 text-[11px]"
+                                        className="text-muted-foreground pl-2 text-[11px]"
                                       >
                                         • {inc}
                                       </p>
@@ -604,13 +694,13 @@ export function Cart({
 
                                 {item.addons && item.addons.length > 0 ? (
                                   <div className="space-y-0.5">
-                                    <p className="font-semibold text-zinc-700">
+                                    <p className="font-semibold text-foreground">
                                       Selected Add-ons:
                                     </p>
                                     {item.addons.map((addon, i) => (
                                       <p
                                         key={i}
-                                        className="text-zinc-500 pl-2 text-[11px]"
+                                        className="text-muted-foreground pl-2 text-[11px]"
                                       >
                                         + {addon}
                                       </p>
@@ -619,8 +709,8 @@ export function Cart({
                                 ) : null}
 
                                 {item.specialInstructions ? (
-                                  <div className="flex items-start gap-1 text-[11px] text-zinc-500 pt-0.5">
-                                    <MessageSquare className="w-3.5 h-3.5 mt-0.5 shrink-0 text-zinc-400" />
+                                  <div className="flex items-start gap-1 text-[11px] text-muted-foreground pt-0.5">
+                                    <MessageSquare className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                                     <span>
                                       Note: {item.specialInstructions}
                                     </span>
@@ -630,7 +720,7 @@ export function Cart({
                                 {!item.addons?.length &&
                                 !item.includedItems?.length &&
                                 !item.specialInstructions ? (
-                                  <p className="text-zinc-400 italic text-[11px] text-center py-0.5">
+                                  <p className="text-muted-foreground/70 italic text-[11px] text-center py-0.5">
                                     Standard preparation (No custom add-ons)
                                   </p>
                                 ) : null}
@@ -646,7 +736,7 @@ export function Cart({
                   <button
                     type="button"
                     onClick={handleAddMoreItems}
-                    className="w-full border-2 border-dashed border-zinc-300 hover:border-zinc-400 bg-white/70 hover:bg-white rounded-2xl py-3 px-4 flex items-center justify-center gap-1.5 font-bold text-sm text-zinc-800 cursor-pointer transition-all shadow-xs"
+                    className="w-full border-2 border-dashed border-border hover:border-primary/60 bg-card/60 hover:bg-card rounded-2xl py-3 px-4 flex items-center justify-center gap-1.5 font-bold text-sm text-foreground hover:text-primary cursor-pointer transition-all shadow-xs"
                   >
                     <span>+ Add more items</span>
                   </button>
@@ -655,9 +745,9 @@ export function Cart({
                   <div className="space-y-2.5 pt-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <div className="w-1 h-4 bg-zinc-950 rounded-full" />
-                        <Flame className="w-4 h-4 text-zinc-900" />
-                        <h3 className="font-bold text-sm text-zinc-900">
+                        <div className="w-1 h-4 bg-primary rounded-full" />
+                        <Flame className="w-4 h-4 text-primary" />
+                        <h3 className="font-bold text-sm text-foreground">
                           Popular with your order
                         </h3>
                       </div>
@@ -665,7 +755,7 @@ export function Cart({
                         <button
                           type="button"
                           onClick={() => scrollCarousel("left")}
-                          className="w-7 h-7 rounded-full bg-zinc-200/90 hover:bg-zinc-300 active:scale-95 text-zinc-700 flex items-center justify-center cursor-pointer transition-all"
+                          className="w-7 h-7 rounded-full bg-surface hover:bg-muted active:scale-95 text-muted-foreground hover:text-foreground border border-border flex items-center justify-center cursor-pointer transition-all"
                           aria-label="Previous items"
                         >
                           <ChevronLeft className="w-4 h-4" />
@@ -673,7 +763,7 @@ export function Cart({
                         <button
                           type="button"
                           onClick={() => scrollCarousel("right")}
-                          className="w-7 h-7 rounded-full bg-zinc-950 hover:bg-black active:scale-95 text-white flex items-center justify-center cursor-pointer transition-all"
+                          className="w-7 h-7 rounded-full bg-primary hover:bg-primary/90 active:scale-95 text-primary-foreground flex items-center justify-center cursor-pointer transition-all shadow-xs"
                           aria-label="Next items"
                         >
                           <ChevronRight className="w-4 h-4" />
@@ -694,7 +784,10 @@ export function Cart({
                           key={item.id}
                           className="w-[110px] shrink-0 flex flex-col group select-none"
                         >
-                          <div className="relative w-[110px] h-[95px] bg-white rounded-2xl p-2 border border-zinc-200/80 shadow-xs flex items-center justify-center overflow-hidden">
+                          <div
+                            data-card
+                            className="relative w-[110px] h-[95px] bg-card rounded-2xl p-2 border border-border shadow-xs flex items-center justify-center overflow-hidden"
+                          >
                             <img
                               src={item.src}
                               alt={item.name}
@@ -704,17 +797,17 @@ export function Cart({
                             <button
                               type="button"
                               onClick={() => handleAddPopular(item)}
-                              className="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full bg-zinc-950 hover:bg-black text-white flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all cursor-pointer"
+                              className="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center shadow-md hover:scale-110 active:scale-90 transition-all cursor-pointer"
                               aria-label={`Add ${item.name}`}
                             >
                               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                             </button>
                           </div>
-                          <span className="font-bold text-xs text-zinc-900 mt-1.5">
-                            Rs. {formatAmount(item.price)}
+                          <span className="font-bold text-xs text-foreground mt-1.5">
+                            {currency}{formatAmount(item.price)}
                           </span>
                           <span
-                            className="text-[11px] text-zinc-500 font-medium truncate w-full"
+                            className="text-[11px] text-muted-foreground font-medium truncate w-full"
                             title={item.name}
                           >
                             {item.name}
@@ -725,33 +818,42 @@ export function Cart({
                   </div>
 
                   {/* Summary / Bill Card */}
-                  <div className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-xs space-y-3 mt-2">
+                  <div
+                    data-card
+                    className="bg-card rounded-2xl p-4 border border-border shadow-xs space-y-3 mt-2"
+                  >
                     <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2.5 font-bold text-zinc-800">
-                        <Calculator className="w-4 h-4 text-zinc-700" />
+                      <div className="flex items-center gap-2.5 font-semibold text-muted-foreground">
+                        <Calculator className="w-4 h-4 text-muted-foreground" />
                         <span>Total</span>
                       </div>
-                      <span className="font-bold text-zinc-900">
-                        Rs. {formatAmount(subtotal)}
+                      <span className="font-bold text-foreground">
+                        {currency}{formatAmount(subtotal)}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2.5 font-bold text-zinc-800">
-                        <Truck className="w-4 h-4 text-zinc-700" />
+                      <div className="flex items-center gap-2.5 font-semibold text-muted-foreground">
+                        <Truck className="w-4 h-4 text-muted-foreground" />
                         <span>Delivery Fee</span>
                       </div>
-                      <span className="font-bold text-zinc-900">
-                        Rs. {formatAmount(deliveryFee)}
-                      </span>
+                      {deliveryFee === 0 ? (
+                        <span className="font-bold text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                          FREE
+                        </span>
+                      ) : (
+                        <span className="font-bold text-foreground">
+                          {currency}{formatAmount(deliveryFee)}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
-                      <span className="font-extrabold text-base text-zinc-900">
+                    <div className="pt-2 border-t border-border flex items-center justify-between">
+                      <span className="font-extrabold text-base text-foreground">
                         Grand Total
                       </span>
-                      <span className="font-extrabold text-base text-zinc-900">
-                        Rs. {formatAmount(grandTotal)}
+                      <span className="font-extrabold text-base text-primary">
+                        {currency}{formatAmount(grandTotal)}
                       </span>
                     </div>
                   </div>
@@ -760,26 +862,26 @@ export function Cart({
                   <div className="pt-1 space-y-3">
                     <button
                       onClick={handleCheckout}
-                      disabled={isCheckingOut}
-                      className="w-full h-12 bg-zinc-950 hover:bg-black active:scale-[0.99] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-70"
+                      disabled={isCheckingOut || shiftClosed}
+                      className="w-full h-12 bg-primary hover:bg-primary/90 active:scale-[0.99] text-primary-foreground font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md shadow-primary/25 hover:shadow-lg transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       <span>
-                        {isCheckingOut ? "Processing…" : "Checkout"}
+                        {shiftClosed ? "Closed — checkout unavailable" : isCheckingOut ? "Processing…" : "Checkout"}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
 
                     {/* Delivery Estimate Box */}
                     <div className="pt-1 text-center sm:text-left">
-                      <p className="text-xs text-zinc-500 font-normal leading-relaxed">
+                      <p className="text-xs text-muted-foreground font-normal leading-relaxed">
                         Your order will be delivered approximately in 45 minutes on
                       </p>
                       <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-xs text-zinc-900">
+                        <span className="font-bold text-xs text-foreground">
                           {deliveryEstimate.datePart}
                         </span>
-                        <span className="text-xs text-zinc-500">at</span>
-                        <span className="inline-block bg-zinc-200/90 text-zinc-900 font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
+                        <span className="text-xs text-muted-foreground">at</span>
+                        <span className="inline-block bg-surface border border-border text-foreground font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
                           {deliveryEstimate.timePart}
                         </span>
                       </div>
