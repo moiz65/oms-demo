@@ -162,6 +162,13 @@ export async function fetchTrackingSettings(token) {
   return data.settings
 }
 
+export async function fetchPublicTrackingSettings() {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/tracking-settings`, { cache: 'no-store' })
+  )
+  return data.settings
+}
+
 export async function updateTrackingSettings(token, payload) {
   const data = await apiRequest('/settings/tracking', {
     method: 'PATCH',
