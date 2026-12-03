@@ -84,6 +84,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const { logoUrl: logo } = useWebsiteTheme();
   const storedLocation = typeof window !== "undefined" ? getStoredDeliveryLocation() : null;
   const [step, setStep] = useState(1);
+  const [mobileTab, setMobileTab] = useState<"details" | "summary">("details");
   const [deliveryType, setDeliveryType] = useState<"delivery" | "pickup">(
     storedLocation?.type === "pickup" ? "pickup" : "delivery"
   );
@@ -515,9 +516,26 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           ))}
         </div>
 
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-full border border-border bg-surface p-1 lg:hidden" role="tablist">
+          {(["details", "summary"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === tab}
+              onClick={() => setMobileTab(tab)}
+              className={`rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+                mobileTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              }`}
+            >
+              {tab === "details" ? "Details" : "Order Summary"}
+            </button>
+          ))}
+        </div>
+
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className={`lg:order-1 lg:col-span-2 space-y-6 ${mobileTab === "details" ? "" : "hidden lg:block"}`}>
             {/* Step 1: Customer Details */}
             {step === 1 && (
               <motion.div
@@ -958,7 +976,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           </div>
 
           {/* Order Summary Sidebar */}
-          <div className="lg:col-span-1 mt-8 lg:mt-0">
+          <div className={`lg:order-2 lg:col-span-1 ${mobileTab === "summary" ? "" : "hidden lg:block"}`}>
             <div className="sticky top-24 lg:top-28 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-elegant">
               <div className="flex items-center gap-3 mb-5">
                 <img src={logo} alt="Studio 7teas" className="h-20 w-20 rounded-full object-contain bg-background p-1 border border-border" />

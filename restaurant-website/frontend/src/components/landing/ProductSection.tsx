@@ -24,6 +24,7 @@ import {
 import { formatAmount } from "@/lib/formatters";
 import { META_CURRENCY, trackViewContent } from "@/lib/metaPixel";
 import fallbackProductImage from "@/assets/pr1.jpg";
+import { cn } from "@/lib/utils";
 
 /* ================================================================== */
 /* Layout definitions                                                  */
@@ -318,250 +319,301 @@ export function ProductSection({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
             onClick={closePopup}
           >
             <motion.div
               role="dialog"
               aria-modal="true"
               aria-label={`${selectedProduct.name} options`}
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              initial={{ scale: 0.95, opacity: 0, y: 40 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-t-3xl border border-border bg-card shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl"
+              exit={{ scale: 0.95, opacity: 0, y: 40 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
               onClick={(event) => event.stopPropagation()}
+              className={cn(
+                "relative flex w-full flex-col overflow-hidden border border-border bg-card shadow-2xl",
+                "max-h-[92dvh] rounded-t-3xl",
+                "sm:max-h-[88dvh] sm:max-w-2xl sm:rounded-3xl",
+                "md:max-w-3xl",
+                "lg:max-w-4xl",
+                "xl:max-w-5xl",
+              )}
+              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
             >
-              <button
-                type="button"
-                aria-label="Close product options"
-                onClick={closePopup}
-                className="absolute top-3 right-3 z-10 grid h-9 w-9 sm:top-4 sm:right-4 sm:h-10 sm:w-10 cursor-pointer place-items-center rounded-full border border-border bg-background/80 backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 md:grid-cols-2">
-                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-transparent md:aspect-square">
-                  {selectedProduct.src ? (
-                    <img
-                      src={selectedProduct.src}
-                      alt={selectedProduct.name}
-                      className={`h-full w-full object-cover ${selectedProduct.outOfStock ? "opacity-60 grayscale" : ""}`}
-                    />
-                  ) : null}
-                  {selectedProduct.outOfStock ? (
-                    <span className="absolute top-3 left-3 rounded-full bg-primary px-3 py-1 text-[11px] font-bold tracking-wide text-primary-foreground uppercase shadow-glow">
-                      Out of stock
-                    </span>
-                  ) : null}
+              {/* ── Header ── */}
+              <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
+                <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30 sm:hidden" />
+                <div className="min-w-0 flex-1 pt-2 sm:pt-0">
+                  <h2 className="truncate text-base font-bold sm:text-xl lg:text-2xl">
+                    {selectedProduct.name}
+                  </h2>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground sm:text-sm">
+                    {selectedProduct.desc}
+                  </p>
                 </div>
-                <div className="flex flex-col gap-4">
-                  <div>
-                    <h2 className="text-xl font-bold break-words sm:text-2xl">{selectedProduct.name}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">{selectedProduct.desc}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl font-bold text-primary">
-                      {selectedProduct.currency}
-                      {formatAmount(pricing.unit * quantity)}
-                    </span>
-                    {pricing.unit < pricing.original ? (
-                      <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
-                        {selectedProduct.currency}
-                        {formatAmount(pricing.original * quantity)}
+                <button
+                  type="button"
+                  aria-label="Close product options"
+                  onClick={closePopup}
+                  className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-background transition-colors hover:bg-primary hover:text-primary-foreground sm:h-10 sm:w-10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* ── Scrollable body ── */}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 md:grid-cols-2">
+                  {/* Image */}
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted/20 sm:aspect-square">
+                    {selectedProduct.src ? (
+                      <img
+                        src={selectedProduct.src}
+                        alt={selectedProduct.name}
+                        className={`h-full w-full object-cover ${
+                          selectedProduct.outOfStock ? "opacity-60 grayscale" : ""
+                        }`}
+                      />
+                    ) : null}
+                    {selectedProduct.outOfStock ? (
+                      <span className="absolute left-3 top-3 rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground shadow-glow">
+                        Out of stock
                       </span>
                     ) : null}
                   </div>
 
-                  {variations.length ? (
-                    <OptionGroup title="Choose size">
-                      {variations.map((variation) => {
-                        const sale =
-                          variation.discountedPrice != null &&
-                          Number(variation.discountedPrice) > 0 &&
-                          Number(variation.discountedPrice) < Number(variation.price)
-                            ? Number(variation.discountedPrice)
-                            : null;
-                        return (
-                          <label
-                            key={variation.id}
-                            className="flex cursor-pointer items-center justify-between rounded-xl border border-border p-3 transition-colors hover:border-primary/50"
-                          >
-                            <span className="flex items-center gap-3 text-sm font-medium">
-                              <input
-                                type="radio"
-                                name="product-variation"
-                                className="h-4 w-4 cursor-pointer"
-                                checked={
-                                  (selectedVariationId || variations[0]?.id) === variation.id
-                                }
-                                onChange={() => setSelectedVariationId(variation.id)}
-                              />
-                              {variation.name}
-                            </span>
-                            <span className="text-sm font-medium tabular-nums">
-                              {sale != null ? (
-                                <>
-                                  <span className="mr-1.5 text-muted-foreground line-through">
-                                    {selectedProduct.currency}
-                                    {formatAmount(variation.price)}
-                                  </span>
-                                  {selectedProduct.currency}
-                                  {formatAmount(sale)}
-                                </>
-                              ) : (
-                                <>
-                                  {selectedProduct.currency}
-                                  {formatAmount(variation.price)}
-                                </>
-                              )}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </OptionGroup>
-                  ) : null}
-
-                  {drinkOptions.length ? (
-                    <OptionGroup title="Add a drink">
-                      <p className="text-xs text-muted-foreground">
-                        Optional — pick one to add with this item.
-                      </p>
-                      <select
-                        value={selectedDrinkId}
-                        onChange={(event) => setSelectedDrinkId(event.target.value)}
-                        className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
-                      >
-                        <option value="">No drink</option>
-                        {drinkOptions.map((drink) => (
-                          <option key={drink.id} value={drink.id}>
-                            {drink.name} — {selectedProduct.currency}
-                            {formatAmount(drink.price || 0)}
-                          </option>
-                        ))}
-                      </select>
-                      {selectedDrink?.image ? (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <img
-                            src={resolveMediaUrl(selectedDrink.image)}
-                            alt=""
-                            className="h-8 w-8 rounded-lg object-cover"
-                          />
-                          {selectedDrink.name}
-                        </div>
+                  {/* Options */}
+                  <div className="flex min-w-0 flex-col gap-4">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-xl font-bold text-primary sm:text-2xl">
+                        {selectedProduct.currency}
+                        {formatAmount(pricing.unit * quantity)}
+                      </span>
+                      {pricing.unit < pricing.original ? (
+                        <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
+                          {selectedProduct.currency}
+                          {formatAmount(pricing.original * quantity)}
+                        </span>
                       ) : null}
-                    </OptionGroup>
-                  ) : null}
+                    </div>
 
-                  {addons.length ? (
-                    <OptionGroup title="Add-ons">
-                      {addons.map((addon) => (
-                        <label
-                          key={addon.id}
-                          className="flex cursor-pointer items-center justify-between rounded-xl border border-border p-3 transition-colors hover:border-primary/50"
-                        >
-                          <span className="flex items-center gap-3 text-sm">
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 cursor-pointer rounded"
-                              checked={selectedAddonIds.includes(addon.id)}
-                              onChange={() =>
-                                setSelectedAddonIds((current) =>
-                                  current.includes(addon.id)
-                                    ? current.filter((id) => id !== addon.id)
-                                    : [...current, addon.id],
-                                )
-                              }
-                            />
-                            {addon.name}
-                          </span>
-                          <span className="text-sm font-medium tabular-nums">
-                            {addon.originalPrice != null &&
-                            Number(addon.originalPrice) > Number(addon.price) ? (
-                              <>
-                                <span className="mr-1.5 text-muted-foreground line-through">
-                                  {selectedProduct.currency}
-                                  {formatAmount(addon.originalPrice)}
+                    {variations.length ? (
+                      <OptionGroup title="Choose size">
+                        <div className="grid gap-2">
+                          {variations.map((variation) => {
+                            const sale =
+                              variation.discountedPrice != null &&
+                              Number(variation.discountedPrice) > 0 &&
+                              Number(variation.discountedPrice) < Number(variation.price)
+                                ? Number(variation.discountedPrice)
+                                : null;
+                            const checked =
+                              (selectedVariationId || variations[0]?.id) === variation.id;
+                            return (
+                              <label
+                                key={variation.id}
+                                className={cn(
+                                  "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
+                                  checked
+                                    ? "border-primary bg-primary/5"
+                                    : "border-border hover:border-primary/50",
+                                )}
+                              >
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
+                                  <input
+                                    type="radio"
+                                    name="product-variation"
+                                    className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                                    checked={checked}
+                                    onChange={() => setSelectedVariationId(variation.id)}
+                                  />
+                                  <span className="truncate">{variation.name}</span>
                                 </span>
-                                {selectedProduct.currency}
-                                {formatAmount(addon.price)}
-                              </>
-                            ) : (
-                              <>
-                                {selectedProduct.currency}
-                                {formatAmount(addon.price)}
-                              </>
-                            )}
-                          </span>
-                        </label>
-                      ))}
-                    </OptionGroup>
-                  ) : null}
-
-                  <OptionGroup title="Special Instructions">
-                    <textarea
-                      value={instructions}
-                      onChange={(event) => setInstructions(event.target.value)}
-                      placeholder="Add any special requests..."
-                      rows={2}
-                      className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors focus:border-primary focus:outline-none"
-                    />
-                  </OptionGroup>
-
-                  <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border bg-card px-4 pt-4 pb-4 sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0">
-                    {selectedProduct.outOfStock ? (
-                      <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
-                        This item is out of stock and cannot be added to the cart.
-                      </p>
-                    ) : (
-                      <div className="flex items-center gap-2 sm:gap-4">
-                        <div className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface p-1">
-                          <button
-                            type="button"
-                            aria-label="Decrease quantity"
-                            onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors hover:bg-primary/10"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="w-8 text-center text-sm font-medium">{quantity}</span>
-                          <button
-                            type="button"
-                            aria-label="Increase quantity"
-                            onClick={() => setQuantity((current) => current + 1)}
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-full transition-colors hover:bg-primary/10"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
+                                <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
+                                  {sale != null ? (
+                                    <>
+                                      <span className="mr-1.5 text-muted-foreground line-through">
+                                        {selectedProduct.currency}
+                                        {formatAmount(variation.price)}
+                                      </span>
+                                      {selectedProduct.currency}
+                                      {formatAmount(sale)}
+                                    </>
+                                  ) : (
+                                    <>
+                                      {selectedProduct.currency}
+                                      {formatAmount(variation.price)}
+                                    </>
+                                  )}
+                                </span>
+                              </label>
+                            );
+                          })}
                         </div>
-                        <button
-                          type="button"
-                          onClick={handleAddToCart}
-                          className="inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-primary px-3 text-sm font-medium sm:h-12 sm:px-6 sm:text-base text-primary-foreground shadow-glow transition-all hover:scale-[1.02] active:scale-[0.98]"
-                        >
-                          <ShoppingBag className="h-4 w-4 shrink-0" />
-                          <span className="truncate">
-                            Add to Cart — {selectedProduct.currency}
-                            {formatAmount(pricing.unit * quantity)}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  <AnimatePresence>
-                    {showSuccess ? (
-                      <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 10 }}
-                        className="fixed bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-lg"
-                      >
-                        Added to cart!
-                      </motion.div>
+                      </OptionGroup>
                     ) : null}
-                  </AnimatePresence>
+
+                    {drinkOptions.length ? (
+                      <OptionGroup title="Add a drink">
+                        <p className="text-xs text-muted-foreground">
+                          Optional — pick one to add with this item.
+                        </p>
+                        <select
+                          value={selectedDrinkId}
+                          onChange={(event) => setSelectedDrinkId(event.target.value)}
+                          className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
+                        >
+                          <option value="">No drink</option>
+                          {drinkOptions.map((drink) => (
+                            <option key={drink.id} value={drink.id}>
+                              {drink.name} — {selectedProduct.currency}
+                              {formatAmount(drink.price || 0)}
+                            </option>
+                          ))}
+                        </select>
+                        {selectedDrink?.image ? (
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <img
+                              src={resolveMediaUrl(selectedDrink.image)}
+                              alt=""
+                              className="h-8 w-8 rounded-lg object-cover"
+                            />
+                            {selectedDrink.name}
+                          </div>
+                        ) : null}
+                      </OptionGroup>
+                    ) : null}
+
+                    {addons.length ? (
+                      <OptionGroup title="Add-ons">
+                        <div className="grid gap-2">
+                          {addons.map((addon) => {
+                            const checked = selectedAddonIds.includes(addon.id);
+                            const hasSale =
+                              addon.originalPrice != null &&
+                              Number(addon.originalPrice) > Number(addon.price);
+                            return (
+                              <label
+                                key={addon.id}
+                                className={cn(
+                                  "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
+                                  checked
+                                    ? "border-primary bg-primary/5"
+                                    : "border-border hover:border-primary/50",
+                                )}
+                              >
+                                <span className="flex min-w-0 items-center gap-2.5 text-sm">
+                                  <input
+                                    type="checkbox"
+                                    className="h-4 w-4 shrink-0 cursor-pointer rounded accent-primary"
+                                    checked={checked}
+                                    onChange={() =>
+                                      setSelectedAddonIds((current) =>
+                                        current.includes(addon.id)
+                                          ? current.filter((id) => id !== addon.id)
+                                          : [...current, addon.id],
+                                      )
+                                    }
+                                  />
+                                  <span className="truncate">{addon.name}</span>
+                                </span>
+                                <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
+                                  {hasSale ? (
+                                    <>
+                                      <span className="mr-1.5 text-muted-foreground line-through">
+                                        {selectedProduct.currency}
+                                        {formatAmount(addon.originalPrice)}
+                                      </span>
+                                      {selectedProduct.currency}
+                                      {formatAmount(addon.price)}
+                                    </>
+                                  ) : (
+                                    <>
+                                      {selectedProduct.currency}
+                                      {formatAmount(addon.price)}
+                                    </>
+                                  )}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </OptionGroup>
+                    ) : null}
+
+                    <OptionGroup title="Special Instructions">
+                      <textarea
+                        value={instructions}
+                        onChange={(event) => setInstructions(event.target.value)}
+                        placeholder="Add any special requests..."
+                        rows={2}
+                        className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors focus:border-primary focus:outline-none"
+                      />
+                    </OptionGroup>
+                  </div>
                 </div>
               </div>
+
+              {/* ── Sticky footer ── */}
+              <div className="shrink-0 border-t border-border bg-card px-3 py-3 sm:px-6 sm:py-4">
+                {selectedProduct.outOfStock ? (
+                  <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
+                    This item is out of stock and cannot be added to the cart.
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface p-0.5 sm:gap-1 sm:p-1">
+                      <button
+                        type="button"
+                        aria-label="Decrease quantity"
+                        onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                        className="grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-primary/10 sm:h-9 sm:w-9"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="w-7 text-center text-sm font-semibold tabular-nums sm:w-8">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase quantity"
+                        onClick={() => setQuantity((current) => current + 1)}
+                        className="grid h-8 w-8 place-items-center rounded-full transition-colors hover:bg-primary/10 sm:h-9 sm:w-9"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-primary px-3 text-xs font-semibold text-primary-foreground shadow-glow transition-all hover:scale-[1.02] active:scale-[0.98] sm:h-12 sm:gap-2 sm:px-5 sm:text-sm"
+                    >
+                      <ShoppingBag className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Add to Cart</span>
+                      <span className="shrink-0 tabular-nums">
+                        · {selectedProduct.currency}
+                        {formatAmount(pricing.unit * quantity)}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Success toast */}
+              <AnimatePresence>
+                {showSuccess ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="pointer-events-none absolute bottom-24 left-1/2 z-20 -translate-x-1/2 rounded-full bg-gradient-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-lg"
+                  >
+                    Added to cart!
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </motion.div>
           </motion.div>
         ) : null}
@@ -1051,7 +1103,7 @@ function ClassicCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 2. Horizontal — FIXED                                               */
+/* 2. Horizontal                                                       */
 /* ================================================================== */
 
 function HorizontalCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
@@ -1252,7 +1304,7 @@ function MinimalCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 8. Banner — FIXED                                                   */
+/* 8. Banner                                                           */
 /* ================================================================== */
 
 function BannerCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
@@ -1319,7 +1371,7 @@ function BannerCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
 }
 
 /* ================================================================== */
-/* 9. Round — FIXED (added bg-muted fallback)                          */
+/* 9. Round                                                            */
 /* ================================================================== */
 
 function RoundCard({ p, i, onAddToCart }: CardProps) {
@@ -1368,7 +1420,7 @@ function RoundCard({ p, i, onAddToCart }: CardProps) {
 }
 
 /* ================================================================== */
-/* 10. Mini — FIXED                                                    */
+/* 10. Mini                                                            */
 /* ================================================================== */
 
 function MiniCard({ p, i, onAddToCart, compactDesktop }: CardProps) {
