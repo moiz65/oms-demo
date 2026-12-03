@@ -783,6 +783,12 @@ html[data-logo-fit="cover"] [data-theme-logo-image] {
   top: 150px;
 }
 
+@media (max-width: 639px) {
+  .theme-sticky-under-nav {
+    top: 75px;
+  }
+}
+
 .theme-scroll-clear {
   scroll-margin-top: var(--sticky-stack-offset);
 }
@@ -1112,5 +1118,3 @@ html[data-card-layout="mini"] [data-theme-product-card] [data-product-image] {
   border-color: color-mix(in oklab, var(--color-destructive) 35%, transparent);
   color: var(--color-foreground);
 }
-
-
