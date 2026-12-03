@@ -48,7 +48,7 @@ export default function LoginPage() {
   const restaurantName = branding?.restaurantName?.trim() || 'Restaurant'
   // Branding logo agar mila to use karo, warna imported image
   const brandingLogo = resolveMediaUrl(branding?.logoUrl?.trim() || '')
-  const logoUrl = brandingLogo || logoImage
+  // const logoUrl = brandingLogo || logoImage
 
   useEffect(() => {
     let active = true
@@ -115,7 +115,7 @@ export default function LoginPage() {
           <div className="relative mb-4">
             <div className="absolute inset-0 rounded-2xl bg-primary/30 blur-xl" />
             <img
-              src={logoUrl}
+              src="https://psyche.digiouspos.com/wp-content/uploads/2026/12/logo.png"
               alt={`${restaurantName} logo`}
               className="relative h-20 w-20 rounded-2xl border border-border bg-card object-contain p-2 shadow-lg"
             />
