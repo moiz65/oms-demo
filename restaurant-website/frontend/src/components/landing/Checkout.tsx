@@ -1,9 +1,9 @@
 // src/components/landing/Checkout.tsx
 import { motion } from "motion/react";
-import { 
-  CreditCard, Truck, MapPin, ChevronRight, 
-  CheckCircle, AlertCircle, ArrowLeft, 
-  Clock, Store, Phone, User, Mail, Home, 
+import {
+  CreditCard, Truck, MapPin, ChevronRight,
+  CheckCircle, AlertCircle, ArrowLeft,
+  Clock, Store, Phone, User, Mail, Home,
   Map, FileText, Users, Building, Image as ImageIcon
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -116,7 +116,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [couponMsg, setCouponMsg] = useState("");
   const [couponBusy, setCouponBusy] = useState(false);
   const [coversFullSubtotal, setCoversFullSubtotal] = useState(false);
-  
+
   // Customer Details
   const [title, setTitle] = useState("Mr.");
   const [fullName, setFullName] = useState("");
@@ -466,39 +466,44 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   };
 
   const isStep1Valid = () => {
-    return fullName.trim() !== "" && 
-           mobileNumber.trim() !== "" && 
-           deliveryAddress.trim() !== "" && 
+    return fullName.trim() !== "" &&
+           mobileNumber.trim() !== "" &&
+           deliveryAddress.trim() !== "" &&
            emailAddress.trim() !== "" &&
            (deliveryType === "pickup" ? branchId !== "" : true);
   };
 
   return (
     <div className="min-h-screen bg-background theme-section-pad">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-3 sm:px-6 lg:px-8">
         {/* Header with Logo */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between gap-2 mb-6 sm:mb-8">
           <button
             onClick={handleBack}
-            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Menu
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">Back to Menu</span>
+            <span className="sm:hidden">Back</span>
           </button>
-          
-          <div className="flex items-center gap-3">
-            <img src={logo} alt={restaurantName} className="h-20 w-[200px] object-contain" />
+
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={logo}
+              alt={restaurantName}
+              className="h-12 sm:h-16 md:h-20 w-auto max-w-[120px] sm:max-w-[160px] md:max-w-[200px] object-contain"
+            />
           </div>
-          
-          <div className="w-20" />
+
+          <div className="w-10 sm:w-20 shrink-0" />
         </div>
 
         {/* Steps Progress */}
-        <div className="flex items-center justify-center gap-2 mb-8">
+        <div className="flex items-center justify-center gap-1 sm:gap-2 mb-6 sm:mb-8">
           {[1, 2, 3].map((s) => (
             <div key={s} className="flex items-center">
               <div
-                className={`h-10 w-10 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
+                className={`h-8 w-8 sm:h-10 sm:w-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-medium transition-colors ${
                   s === step
                     ? "bg-gradient-primary text-primary-foreground shadow-glow"
                     : s < step
@@ -506,11 +511,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     : "bg-surface text-muted-foreground"
                 }`}
               >
-                {s < step ? <CheckCircle className="h-5 w-5" /> : s}
+                {s < step ? <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5" /> : s}
               </div>
               {s < 3 && (
                 <div
-                  className={`h-0.5 w-12 transition-colors ${
+                  className={`h-0.5 w-6 sm:w-12 transition-colors ${
                     s < step ? "bg-primary" : "bg-border"
                   }`}
                 />
@@ -527,7 +532,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
               role="tab"
               aria-selected={mobileTab === tab}
               onClick={() => setMobileTab(tab)}
-              className={`rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+              className={`rounded-full px-3 py-2.5 text-xs sm:text-sm font-medium transition-colors truncate ${
                 mobileTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground"
               }`}
             >
@@ -536,7 +541,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           ))}
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="grid lg:grid-cols-3 gap-6 sm:gap-8">
           {/* Main Content */}
           <div className={`lg:order-1 lg:col-span-2 space-y-6 ${mobileTab === "details" ? "" : "hidden lg:block"}`}>
             {/* Step 1: Customer Details */}
@@ -544,13 +549,13 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-card rounded-3xl border border-border p-6 shadow-elegant"
+                className="bg-card rounded-3xl border border-border p-4 sm:p-6 shadow-elegant"
               >
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  <Users className="h-5 w-5 text-primary" />
+                <h3 className="text-base sm:text-lg font-semibold mb-4 flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary shrink-0" />
                   Customer Details
                 </h3>
-                
+
                 <div className="space-y-4">
                   {/* Title and Full Name */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -668,7 +673,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                             : "border-border hover:border-primary/50"
                         }`}
                       >
-                        <Truck className={`h-4 w-4 ${deliveryType === "delivery" ? "text-primary" : "text-muted-foreground"}`} />
+                        <Truck className={`h-4 w-4 shrink-0 ${deliveryType === "delivery" ? "text-primary" : "text-muted-foreground"}`} />
                         <span className="font-medium text-sm">Delivery</span>
                       </button>
                       <button
@@ -679,7 +684,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                             : "border-border hover:border-primary/50"
                         }`}
                       >
-                        <Store className={`h-4 w-4 ${deliveryType === "pickup" ? "text-primary" : "text-muted-foreground"}`} />
+                        <Store className={`h-4 w-4 shrink-0 ${deliveryType === "pickup" ? "text-primary" : "text-muted-foreground"}`} />
                         <span className="font-medium text-sm">Pickup</span>
                       </button>
                     </div>
@@ -727,10 +732,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 <button
                   onClick={() => setStep(2)}
                   disabled={!isStep1Valid()}
-                  className="mt-6 w-full inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="mt-6 w-full inline-flex items-center justify-center gap-2 h-12 px-4 sm:px-6 rounded-full bg-gradient-primary text-primary-foreground text-sm sm:text-base font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
                   Next Step
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 shrink-0" />
                 </button>
               </motion.div>
             )}
@@ -740,13 +745,13 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-card rounded-3xl border border-border p-6 shadow-elegant"
+                className="bg-card rounded-3xl border border-border p-4 sm:p-6 shadow-elegant"
               >
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-primary" />
+                <h3 className="text-base sm:text-lg font-semibold mb-4 flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-primary shrink-0" />
                   Payment Method
                 </h3>
-                
+
                 <div className="space-y-3">
                   {paymentLoading ? (
                     <div className="space-y-3">
@@ -764,45 +769,45 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         key={gw.id}
                         type="button"
                         onClick={() => selectPayment(gw)}
-                        className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                        className={`w-full flex items-center justify-between gap-3 p-4 rounded-xl border-2 transition-all cursor-pointer text-left ${
                           paymentMethodId === gw.id
                             ? "border-primary bg-primary/5"
                             : "border-border hover:border-primary/50"
                         }`}
                       >
-                        <div className="flex items-center gap-3">
-                          <span className="text-xl leading-none" aria-hidden>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-xl leading-none shrink-0" aria-hidden>
                             {gw.icon || "💳"}
                           </span>
-                          <div className="text-left">
-                            <p className="text-sm font-medium">{gw.name}</p>
+                          <div className="text-left min-w-0">
+                            <p className="text-sm font-medium truncate">{gw.name}</p>
                             {gw.description ? (
-                              <p className="text-xs text-muted-foreground">{gw.description}</p>
+                              <p className="text-xs text-muted-foreground truncate">{gw.description}</p>
                             ) : null}
                           </div>
                         </div>
                         {paymentMethodId === gw.id && (
-                          <CheckCircle className="h-5 w-5 text-primary" />
+                          <CheckCircle className="h-5 w-5 text-primary shrink-0" />
                         )}
                       </button>
                     ))
                   )}
                 </div>
 
-                <div className="flex gap-3 mt-6">
+                <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                   <button
                     onClick={() => setStep(1)}
-                    className="flex-1 inline-flex items-center justify-center h-12 px-6 rounded-full border border-border bg-surface hover:bg-card transition-colors cursor-pointer"
+                    className="w-full sm:flex-1 inline-flex items-center justify-center h-12 px-4 rounded-full border border-border bg-surface hover:bg-card transition-colors cursor-pointer text-sm font-medium"
                   >
                     Back
                   </button>
                   <button
                     onClick={goToReview}
                     disabled={!paymentMethodId || paymentGateways.length === 0 || savingClosedLead}
-                    className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                    className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 h-12 px-4 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
-                    {savingClosedLead ? "Saving…" : "Review Order"}
-                    <ChevronRight className="h-4 w-4" />
+                    <span className="truncate">{savingClosedLead ? "Saving…" : "Review Order"}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0" />
                   </button>
                 </div>
               </motion.div>
@@ -813,38 +818,38 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-card rounded-3xl border border-border p-6 shadow-elegant"
+                className="bg-card rounded-3xl border border-border p-4 sm:p-6 shadow-elegant"
               >
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-primary" />
+                <h3 className="text-base sm:text-lg font-semibold mb-4 flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-primary shrink-0" />
                   Review Order
                 </h3>
-                
+
                 <div className="space-y-4">
                   {/* Customer Info */}
                   <div className="theme-card p-4 rounded-xl border border-border bg-card space-y-2">
                     <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-primary" />
-                      <span className="text-sm font-medium">{title} {fullName}</span>
+                      <User className="h-4 w-4 text-primary shrink-0" />
+                      <span className="text-sm font-medium truncate">{title} {fullName}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-4 w-4 text-primary" />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Phone className="h-4 w-4 text-primary shrink-0" />
                       <span className="text-sm">{mobileNumber}</span>
                       {alternateMobile && (
                         <span className="text-sm text-muted-foreground">(Alt: {alternateMobile})</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Mail className="h-4 w-4 text-primary" />
-                      <span className="text-sm">{emailAddress}</span>
+                      <Mail className="h-4 w-4 text-primary shrink-0" />
+                      <span className="text-sm truncate">{emailAddress}</span>
                     </div>
                     <div className="flex items-start gap-2">
-                      <Home className="h-4 w-4 text-primary mt-0.5" />
+                      <Home className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                       <span className="text-sm">{deliveryAddress}</span>
                     </div>
                     {nearestLandmark && (
                       <div className="flex items-start gap-2">
-                        <Map className="h-4 w-4 text-primary mt-0.5" />
+                        <Map className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                         <span className="text-sm">Near: {nearestLandmark}</span>
                       </div>
                     )}
@@ -853,15 +858,15 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   {/* Delivery Info */}
                   <div className="theme-card flex items-start gap-3 p-3 rounded-xl border border-border bg-card">
                     {deliveryType === "delivery" ? (
-                      <Truck className="h-5 w-5 text-primary mt-0.5" />
+                      <Truck className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                     ) : (
-                      <Store className="h-5 w-5 text-primary mt-0.5" />
+                      <Store className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                     )}
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">
                         {deliveryType === "delivery" ? "Delivery" : "Pickup"}
                       </p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm text-muted-foreground truncate">
                         {deliveryType === "delivery" ? "Home Delivery" : `Branch: ${selectedBranch?.name || "—"}`}
                       </p>
                     </div>
@@ -869,10 +874,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
 
                   {/* Payment Method */}
                   <div className="theme-card flex items-start gap-3 p-3 rounded-xl border border-border bg-card">
-                    <CreditCard className="h-5 w-5 text-primary mt-0.5" />
-                    <div>
+                    <CreditCard className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">Payment Method</p>
-                      <p className="text-sm text-muted-foreground">{paymentMethod || "—"}</p>
+                      <p className="text-sm text-muted-foreground truncate">{paymentMethod || "—"}</p>
                     </div>
                   </div>
 
@@ -882,7 +887,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     <div className="space-y-3">
                       {items.map((item) => (
                         <div key={item.id} className="flex items-center gap-3 p-2 rounded-lg bg-card border border-border/50">
-                          <div className="h-16 w-16 rounded-lg overflow-hidden bg-gradient-to-br from-surface to-card shrink-0">
+                          <div className="h-12 w-12 sm:h-16 sm:w-16 rounded-lg overflow-hidden bg-gradient-to-br from-surface to-card shrink-0">
                             <img
                               src={item.src}
                               alt={item.name}
@@ -939,11 +944,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
                 ) : null}
 
-                <div className="flex gap-3 mt-6">
+                <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                   <button
                     onClick={() => setStep(2)}
                     disabled={isSubmitting || savingClosedLead}
-                    className="flex-1 inline-flex items-center justify-center h-12 px-6 rounded-full border border-border bg-surface hover:bg-card transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full sm:flex-1 inline-flex items-center justify-center h-12 px-4 rounded-full border border-border bg-surface hover:bg-card transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
                   >
                     Back
                   </button>
@@ -951,23 +956,25 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     <button
                       onClick={saveClosedShiftLead}
                       disabled={savingClosedLead || closedLeadSaved}
-                      className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 h-12 px-4 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium shadow-glow hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <CheckCircle className="h-4 w-4" />
-                      {closedLeadSaved
-                        ? "Details saved"
-                        : savingClosedLead
-                          ? "Saving…"
-                          : "Save my details"}
+                      <CheckCircle className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        {closedLeadSaved
+                          ? "Details saved"
+                          : savingClosedLead
+                            ? "Saving…"
+                            : "Save my details"}
+                      </span>
                     </button>
                   ) : (
                     <button
                       onClick={handleConfirm}
                       disabled={isSubmitting}
-                      className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                      className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 h-12 px-4 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                     >
-                      <CheckCircle className="h-4 w-4" />
-                      {isSubmitting ? "Placing Order..." : "Confirm Order"}
+                      <CheckCircle className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{isSubmitting ? "Placing Order…" : "Confirm Order"}</span>
                     </button>
                   )}
                 </div>
@@ -980,11 +987,15 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
 
           {/* Order Summary Sidebar */}
           <div className={`lg:order-2 lg:col-span-1 ${mobileTab === "summary" ? "" : "hidden lg:block"}`}>
-            <div className="sticky top-24 lg:top-28 rounded-3xl border border-border bg-card p-5 sm:p-6 shadow-elegant">
-              <div className="flex items-center gap-3 mb-5">
-                <img src={logo} alt={restaurantName} className="h-20 w-20 rounded-full object-contain bg-background p-1 border border-border" />
-                <div>
-                  <h3 className="text-lg font-semibold leading-tight">Order Summary</h3>
+            <div className="rounded-3xl border border-border bg-card p-4 sm:p-6 shadow-elegant lg:sticky lg:top-28">
+              <div className="flex items-center gap-3 mb-4 sm:mb-5">
+                <img
+                  src={logo}
+                  alt={restaurantName}
+                  className="h-14 w-14 sm:h-20 sm:w-20 rounded-full object-contain bg-background p-1 border border-border shrink-0"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-semibold leading-tight truncate">Order Summary</h3>
                   <p className="text-xs text-muted-foreground">{items.length} item{items.length === 1 ? "" : "s"}</p>
                 </div>
               </div>
@@ -993,7 +1004,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 {items.map((item) => (
                   <div key={item.id} className="text-sm">
                     <div className="flex justify-between gap-2">
-                      <span className="text-muted-foreground truncate">
+                      <span className="text-muted-foreground truncate min-w-0 flex-1">
                         {item.quantity}× {item.name}
                       </span>
                       <span className="shrink-0 tabular-nums">
@@ -1009,7 +1020,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
                 ))}
               </div>
-              
+
               <div className="space-y-3 text-sm border-t border-border pt-4">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
@@ -1031,7 +1042,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       <button
                         type="button"
                         onClick={clearCoupon}
-                        className="shrink-0 px-3 py-2 rounded-full border border-border text-sm hover:bg-muted cursor-pointer"
+                        className="shrink-0 px-3 py-2 rounded-full border border-border text-xs sm:text-sm hover:bg-muted cursor-pointer whitespace-nowrap"
                       >
                         Remove
                       </button>
@@ -1040,7 +1051,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         type="button"
                         onClick={applyCoupon}
                         disabled={couponBusy}
-                        className="shrink-0 px-3 py-2 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                        className="shrink-0 px-3 py-2 rounded-full bg-gradient-primary text-primary-foreground text-xs sm:text-sm font-medium hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap min-w-[64px]"
                       >
                         {couponBusy ? "…" : "Apply"}
                       </button>
@@ -1054,7 +1065,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 </div>
                 {(offerDiscount > 0 || appliedOfferTitle) ? (
                   <div className="theme-success flex flex-col gap-0.5">
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-2">
                       <span className="truncate pr-2">
                         {appliedOfferTitle || "Offer"} discount
                       </span>
@@ -1068,9 +1079,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
                 ) : null}
                 {couponDiscount > 0 ? (
-                  <div className="theme-success flex justify-between">
-                    <span>Coupon {appliedCoupon ? `(${appliedCoupon})` : ""}</span>
-                    <span className="tabular-nums">−{items[0]?.currency || "Rs "}{formatAmount(couponDiscount)}</span>
+                  <div className="theme-success flex justify-between gap-2">
+                    <span className="truncate">Coupon {appliedCoupon ? `(${appliedCoupon})` : ""}</span>
+                    <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{formatAmount(couponDiscount)}</span>
                   </div>
                 ) : null}
                 <div className="flex justify-between">
