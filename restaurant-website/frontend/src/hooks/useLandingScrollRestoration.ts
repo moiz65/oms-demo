@@ -3,8 +3,9 @@ import { useEffect } from "react";
 const STORAGE_KEY = "studio7teas-landing-scroll";
 
 /** Keeps window scroll position on the home page across refresh. */
-export function useLandingScrollRestoration() {
+export function useLandingScrollRestoration(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const saved = sessionStorage.getItem(STORAGE_KEY);
     if (saved != null) {
       const top = Number(saved);
@@ -19,5 +20,5 @@ export function useLandingScrollRestoration() {
 
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [enabled]);
 }

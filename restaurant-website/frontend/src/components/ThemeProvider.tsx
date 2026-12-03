@@ -100,23 +100,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let latestRequest = 0;
-    applyWebsiteTheme(DEFAULT_THEME);
+    let hasAppliedTheme = false;
 
-    const loadTheme = async (initialLoad = false) => {
+    const loadTheme = async () => {
       const requestId = ++latestRequest;
       try {
         const remote: unknown = await fetchWebsiteTheme();
         if (!active || hasReceivedPreview.current || requestId !== latestRequest) return;
         const next = safeNormalize(remote);
-        setTheme(next);
         applyWebsiteTheme(next);
+        hasAppliedTheme = true;
+        setTheme(next);
       } catch (error) {
         if (!active || hasReceivedPreview.current || requestId !== latestRequest) return;
-        if (initialLoad) {
-          applyWebsiteTheme(DEFAULT_THEME);
-        } else {
-          console.error("Unable to refresh public website theme", error);
-        }
+        console.error("Unable to load public website theme", error);
+        if (!hasAppliedTheme) applyWebsiteTheme(DEFAULT_THEME);
       } finally {
         if (active && requestId === latestRequest) setLoading(false);
       }
@@ -126,7 +124,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === "visible") void loadTheme();
     };
 
-    void loadTheme(true);
+    void loadTheme();
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
@@ -167,8 +165,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       hasReceivedPreview.current = true;
       setIsPreview(true);
       const next = safeNormalize(payload.theme);
-      setTheme(next);
       applyWebsiteTheme(next);
+      setTheme(next);
+      setLoading(false);
     };
     window.addEventListener("message", onMessage);
     if (window.parent !== window) {
@@ -190,5 +189,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return ctx;
   }, [theme, loading, isPreview]);
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      {loading && (
+        <div
+          className="flex min-h-screen items-center justify-center bg-background text-foreground"
+          role="status"
+        >
+          Loading...
+        </div>
+      )}
+      <div hidden={loading}>{children}</div>
+    </ThemeContext.Provider>
+  );
 }
