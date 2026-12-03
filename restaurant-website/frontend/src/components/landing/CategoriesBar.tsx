@@ -63,7 +63,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
     <div
       aria-label="Menu categories"
       className={cn(
-        "w-full border-y border-border/70 bg-background/95 backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",
+        "w-full border-y border-border/70 bg-background backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",
         sticky && "sticky z-40 theme-sticky-under-nav",
       )}
     >
