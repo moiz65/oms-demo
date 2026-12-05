@@ -1,5 +1,6 @@
 import * as orderService from '../services/order.service.js'
-import { sendSuccess } from '../utils/response.js'
+import { userHasPermission } from '../services/rbac.service.js'
+import { ApiError, sendSuccess } from '../utils/response.js'
 
 export async function list(req, res, next) {
   try {
@@ -40,6 +41,10 @@ export async function create(req, res, next) {
 export async function updateStatus(req, res, next) {
   try {
     const { status, rejectionReason } = req.body
+    // Cashiers (POS only) may accept or reject online orders, nothing else.
+    if (req.user && !userHasPermission(req.user.permissions, 'orders.manage') && !['confirmed', 'rejected'].includes(status)) {
+      throw new ApiError(403, 'You can only accept or reject orders from POS')
+    }
     const order = await orderService.updateOrderStatus(req.params.id, status, rejectionReason)
     sendSuccess(res, { order })
   } catch (err) {

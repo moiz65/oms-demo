@@ -1,5 +1,6 @@
 import express from 'express'
 import cors from 'cors'
+import { subscribe, announceChanges } from './utils/liveEvents.js'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
@@ -26,6 +27,8 @@ app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
 app.use('/uploads', express.static(UPLOADS_DIR))
+app.get('/api/events', subscribe)
+app.use('/api', announceChanges)
 app.use('/api', routes)
 
 // Serve built admin SPA so browser refresh works on EVERY client route

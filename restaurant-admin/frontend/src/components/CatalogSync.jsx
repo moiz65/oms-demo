@@ -1,3 +1,4 @@
+import { onLiveChange } from '@/lib/liveEvents'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -36,11 +37,12 @@ import { logout } from '@/store/slices/authSlice'
 
 export function CatalogSync() {
   const dispatch = useAppDispatch()
-  const { token, isAuthenticated } = useAppSelector(selectAuth)
+  const { token, isAuthenticated, user } = useAppSelector(selectAuth)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
 
   useEffect(() => {
     if (!isAuthenticated || !token) return
+    if (user?.permissions?.every((p) => p.startsWith('rides.'))) return // rider-only account
 
     let active = true
     const branchParams = apiBranchParams(selectedBranchId)
@@ -129,8 +131,11 @@ export function CatalogSync() {
     load(true)
     const intervalId = window.setInterval(() => load(false), 60_000)
 
+    const stopLive = onLiveChange('catalog', () => load(false))
+
     return () => {
       active = false
+      stopLive()
       window.clearInterval(intervalId)
     }
   }, [dispatch, isAuthenticated, token, selectedBranchId])

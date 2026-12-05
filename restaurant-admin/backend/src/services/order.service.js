@@ -10,6 +10,7 @@ import {
   deleteOrderRecord,
   buildOrderItems,
   findRides,
+  findAvailableRider,
   findRiders,
   setOrderRider,
 } from '../models/order.model.js'
@@ -345,7 +346,16 @@ export async function updateOrderStatus(id, status, rejectionReason) {
   const existing = await findOrderById(id)
   if (!existing) throw new ApiError(404, 'Order not found')
 
-  const order = await updateOrderStatusRecord(id, status, rejectionReason)
+  let order = await updateOrderStatusRecord(id, status, rejectionReason)
+
+  // Sending an order out without a rider hands it to the least busy available rider.
+  if (status === 'on_the_way' && !existing.riderId) {
+    const rider = await findAvailableRider()
+    if (rider) {
+      await setOrderRider(id, rider.id)
+      order = { ...(await findOrderById(id)), riderName: rider.name }
+    }
+  }
 
   if (existing.customerId) {
     const connection = await pool.getConnection()
@@ -503,5 +513,9 @@ export async function updateRideStatus(id, status, user) {
   if (!['on_the_way', 'delivered'].includes(status)) throw new ApiError(400, 'Invalid ride status')
   const order = await findOrderById(id)
   if (!order || order.riderId !== user.id) throw new ApiError(404, 'Ride not found')
+  const from = { on_the_way: ['confirmed', 'preparing'], delivered: ['on_the_way'] }[status]
+  if (!from.includes(order.status)) {
+    throw new ApiError(400, status === 'on_the_way' ? 'Order is not ready for pickup yet' : 'Start the ride first')
+  }
   return updateOrderStatus(order.id, status)
 }

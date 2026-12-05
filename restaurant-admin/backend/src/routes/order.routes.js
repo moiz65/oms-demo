@@ -6,7 +6,7 @@ import { uploadExcel } from '../middleware/upload.js'
 
 const router = Router()
 
-router.get('/', authorizeRequest, requirePermission('orders.view'), orderController.list)
+router.get('/', authorizeRequest, requirePermission('orders.view', 'pos.view'), orderController.list)
 router.get('/sales', authorizeRequest, requirePermission('orders.view'), orderController.listSales)
 router.get(
   '/import-template',
@@ -37,7 +37,7 @@ router.patch('/rides/:id/status', authorizeRequest, requirePermission('rides.man
 router.patch('/:id/rider', authorizeRequest, requirePermission('orders.manage'), orderController.assignRider)
 router.get('/:id', authorizeRequest, requirePermission('orders.view'), orderController.getById)
 router.post('/', authorizeRequest, requirePermission('orders.manage', 'pos.manage'), orderController.create)
-router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage'), orderController.updateStatus)
+router.patch('/:id/status', authorizeRequest, requirePermission('orders.manage', 'pos.manage'), orderController.updateStatus)
 router.post(
   '/:id/transfer',
   authorizeRequest,

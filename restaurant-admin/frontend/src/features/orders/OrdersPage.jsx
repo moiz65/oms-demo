@@ -560,13 +560,14 @@ export default function OrdersPage() {
         status,
         rejectionReason: order.rejectionReason ?? null,
       }))
+      if (order.riderId) dispatch(updateOrder({ id, riderId: order.riderId, riderName: order.riderName }))
       const label =
         status === 'confirmed'
           ? 'Received'
           : status === 'pending'
             ? 'New (unreceived)'
             : status
-      toast.success(`Order updated to ${label}`)
+      toast.success(order.riderName && status === 'on_the_way' ? `Rider assigned: ${order.riderName}` : `Order updated to ${label}`)
     } catch (err) {
       toast.error(err.message || 'Failed to update order')
     }
@@ -651,6 +652,17 @@ export default function OrdersPage() {
   useEffect(() => {
     if (token && canEdit) fetchRiders(token).then(setRiders).catch(() => {})
   }, [token, canEdit])
+
+  const assignRider = async (order, v) => {
+    try {
+      const o = await assignRiderRequest(token, order.id, v === 'none' ? null : v)
+      dispatch(updateOrder(o))
+      setSelected((cur) => (cur?.id === o.id ? o : cur))
+      toast.success(o.riderId ? 'Rider assigned' : 'Rider removed')
+    } catch (err) {
+      toast.error(err.message || 'Could not assign rider')
+    }
+  }
 
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -739,6 +751,23 @@ export default function OrdersPage() {
           </div>
         )
       },
+    },
+    {
+      header: 'Rider',
+      render: (r) =>
+        canEdit && canInlineStatus(r.status) ? (
+          <Select value={r.riderId || 'none'} onValueChange={(v) => assignRider(r, v)}>
+            <SelectTrigger className="h-8 w-[140px]"><SelectValue placeholder="Assign rider" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No rider</SelectItem>
+              {riders.map((x) => (
+                <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="text-sm text-muted-foreground">{r.riderName || '—'}</span>
+        ),
     },
     ...(activeTab === 'rejected' || activeTab === 'all'
       ? [
@@ -1294,16 +1323,7 @@ export default function OrdersPage() {
                 <DetailSection title="Rider">
                   <Select
                     value={selected.riderId || 'none'}
-                    onValueChange={async (v) => {
-                      try {
-                        const o = await assignRiderRequest(token, selected.id, v === 'none' ? null : v)
-                        dispatch(updateOrder(o))
-                        setSelected(o)
-                        toast.success(o.riderId ? 'Rider assigned' : 'Rider removed')
-                      } catch (err) {
-                        toast.error(err.message || 'Could not assign rider')
-                      }
-                    }}
+                    onValueChange={(v) => assignRider(selected, v)}
                   >
                     <SelectTrigger><SelectValue placeholder="Assign rider" /></SelectTrigger>
                     <SelectContent>

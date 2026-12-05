@@ -54,9 +54,11 @@ import {
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { addOrder } from '@/store/slices/ordersSlice'
 import { setCustomers } from '@/store/slices/customersSlice'
-import { createOrder, fetchCustomers, resolveMediaUrl } from '@/lib/api'
+import { ApiError, createOrder, fetchCustomers, resolveMediaUrl } from '@/lib/api'
+import { newClientOrderId, queueOrder } from '@/lib/offlineQueue'
 import { formatCurrency, formatOrderId } from '@/lib/formatters'
 import { usePermission } from '@/hooks/usePermission'
+import { PosOnlineOrders } from './PosOnlineOrders'
 import { getPosExitPath } from '@/lib/permissions'
 import { logout } from '@/store/slices/authSlice'
 import { cn } from '@/lib/utils'
@@ -626,9 +628,19 @@ export default function PosPage() {
         deliveryType: 'pickup',
         notes: noteParts.join('\n'),
         items,
+        id: newClientOrderId(),
       }
 
-      const order = await createOrder(token, payload)
+      let order
+      try {
+        order = await createOrder(token, payload)
+      } catch (err) {
+        if (err instanceof ApiError) throw err
+        // No connection: keep the sale on this device and send it when back online.
+        queueOrder(payload)
+        order = { ...receipt.order, id: payload.id, status: 'pending' }
+        toast.info('Offline — order saved on this device and will sync automatically')
+      }
       dispatch(addOrder(order))
 
       if (!walkIn) {
@@ -802,6 +814,7 @@ export default function PosPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canPunch ? <PosOnlineOrders /> : null}
           {canSwitchBranch ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

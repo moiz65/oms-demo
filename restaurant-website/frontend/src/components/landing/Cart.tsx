@@ -22,7 +22,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { formatAmount } from "@/lib/formatters";
 import { useCartStore, type CartItem } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
-import { resolveMediaUrl, fetchCheckoutQuote, fetchPublicShippingMethods, fetchPublicBranches, type PublicBranch } from "@/lib/api";
+import { resolveMediaUrl, fetchCheckoutQuote, fetchPublicShippingMethods, fetchPublicBranches, fetchPublicOffers, type PublicBranch } from "@/lib/api";
 import { getStoredBranchId } from "@/lib/branchSelection";
 
 type CartProps = {
@@ -214,6 +214,7 @@ export function Cart({
   const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
 
   const [branches, setBranches] = useState<PublicBranch[]>([]);
+  const [freeDeliveryMin, setFreeDeliveryMin] = useState(0);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [expandedAddons, setExpandedAddons] = useState<Record<string, boolean>>({});
   const [deliveryFee, setDeliveryFee] = useState<number>(0);
@@ -227,6 +228,16 @@ export function Cart({
   const branchId = selectedBranchId || getStoredBranchId();
   const branch = branches.find((b) => b.id === branchId) || branches.find((b) => b.isPrimary) || branches[0];
   const shiftClosed = branch?.isOpen === false;
+  useEffect(() => {
+    if (!isOpen || !branchId) return;
+    // shortcut: only whole-menu offers get a progress bar, scoped ones (category/products) are skipped.
+    fetchPublicOffers(branchId)
+      .then((offers) => {
+        const o = offers.find((x) => x.type === "free_delivery" && x.applyScope === "all" && Number(x.minOrder) > 0);
+        setFreeDeliveryMin(o ? Number(o.minOrder) : 0);
+      })
+      .catch(() => setFreeDeliveryMin(0));
+  }, [isOpen, branchId]);
 
   const displayRows = useMemo(() => buildDisplayRows(items), [items]);
 
@@ -816,6 +827,34 @@ export function Cart({
                       ))}
                     </div>
                   </div>
+
+                  {freeDeliveryMin > 0 ? (
+                    <div className="bg-card rounded-2xl p-4 border border-border shadow-xs space-y-2 mt-2">
+                      <p className="text-xs font-semibold text-foreground">
+                        {subtotal >= freeDeliveryMin ? (
+                          <span className="theme-success">You've unlocked FREE delivery!</span>
+                        ) : (
+                          <>
+                            Add items worth{" "}
+                            <span className="text-primary">{currency}{formatAmount(freeDeliveryMin - subtotal)}</span>{" "}
+                            to get FREE Delivery
+                          </>
+                        )}
+                      </p>
+                      <div
+                        className="h-2 w-full rounded-full bg-muted overflow-hidden"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={freeDeliveryMin}
+                        aria-valuenow={Math.min(subtotal, freeDeliveryMin)}
+                      >
+                        <div
+                          className="h-full rounded-full bg-primary transition-all duration-500"
+                          style={{ width: `${Math.min(100, (subtotal / freeDeliveryMin) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
 
                   {/* Summary / Bill Card */}
                   <div

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { onCatalogChange } from "@/lib/liveEvents";
 import { motion, AnimatePresence } from "motion/react";
 import { Percent, ShoppingBag, Tag, Timer, Check, X, Minus, Plus } from "lucide-react";
 import { fetchPublicDeals, resolveMediaUrl, type MenuAddon, type PublicDeal } from "@/lib/api";
@@ -246,7 +247,10 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
 
+    const stopLive = onCatalogChange(() => loadDeals(false));
+
     return () => {
+      stopLive();
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);

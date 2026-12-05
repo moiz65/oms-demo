@@ -20,6 +20,8 @@ export async function findOrderItems(orderIds) {
   return map
 }
 
+const RIDER_NAME = '(SELECT name FROM users WHERE id = orders.rider_id) AS rider_name'
+
 async function attachItems(orders) {
   const itemsMap = await findOrderItems(orders.map((o) => o.id))
   return orders.map((row) => mapOrder(row, itemsMap.get(row.id) ?? []))
@@ -50,7 +52,7 @@ function buildStatusFilter(status, group) {
 
 export async function findAllOrders(filters = {}) {
   const { clause, params } = buildStatusFilter(filters.status, filters.group)
-  let sql = `SELECT * FROM orders WHERE ${clause}`
+  let sql = `SELECT *, ${RIDER_NAME} FROM orders WHERE ${clause}`
   const queryParams = { ...params }
   if (filters.branchId) {
     sql += ' AND branch_id = :branchId'
@@ -75,7 +77,7 @@ export async function findOrderById(id) {
     .replace(/^#/, '')
   if (!key) return null
   const [rows] = await pool.query(
-    `SELECT * FROM orders
+    `SELECT *, ${RIDER_NAME} FROM orders
      WHERE id = :id
         OR UPPER(id) = UPPER(:id)
         OR UPPER(id) LIKE CONCAT('%_', UPPER(:id))
@@ -197,4 +199,17 @@ export async function findRiders() {
 
 export async function setOrderRider(id, riderId) {
   await pool.query('UPDATE orders SET rider_id = :riderId WHERE id = :id', { id, riderId })
+}
+
+/** Active rider with the fewest orders on the road, then the fewest open orders. */
+export async function findAvailableRider() {
+  const [rows] = await pool.query(
+    `SELECT u.id, u.name,
+       (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = 'on_the_way') AS on_road,
+       (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id
+          AND o.status IN ('pending', 'confirmed', 'preparing', 'on_the_way')) AS open_count
+     FROM users u WHERE u.role_id = 'role_rider' AND u.status = 'active'
+     ORDER BY on_road, open_count, u.name LIMIT 1`,
+  )
+  return rows[0] || null
 }
