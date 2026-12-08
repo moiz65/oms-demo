@@ -112,6 +112,10 @@ function stockLabel(product) {
   return `${stock} pc`
 }
 
+function cartLineKey(line) {
+  return `${line.productId}:${line.variationId || ''}`
+}
+
 function applyDiscountToItems(items, discount) {
   if (!discount || discount <= 0) {
     return items.map((i) => ({ ...i, price: roundPosAmount(i.price) }))
@@ -155,6 +159,7 @@ export default function PosPage() {
   const [categoryId, setCategoryId] = useState('all')
   const [brandId, setBrandId] = useState('all')
   const [cart, setCart] = useState([])
+  const [variationProduct, setVariationProduct] = useState(null)
   const [customer, setCustomer] = useState({ ...WALK_IN })
   const [discount, setDiscount] = useState('')
   const [discountType, setDiscountType] = useState('fixed') // 'fixed' | 'percent'
@@ -204,6 +209,7 @@ export default function PosPage() {
     setCategoryId('all')
     setBrandId('all')
     setCart([])
+    setVariationProduct(null)
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
     setDiscount('')
@@ -269,7 +275,7 @@ export default function PosPage() {
   const taxInclusive = taxTotals.taxInclusive
   const total = taxTotals.total
 
-  const addProduct = (product) => {
+  const addProduct = (product, variation = null) => {
     if (!canPunch) {
       toast.error('You do not have permission to use POS')
       return
@@ -282,18 +288,23 @@ export default function PosPage() {
       toast.error('Product is not available')
       return
     }
+    if (!variation && product.variations?.length) {
+      setVariationProduct(product)
+      return
+    }
     setCart((prev) => {
-      const idx = prev.findIndex((l) => l.productId === product.id)
+      const idx = prev.findIndex((l) => l.productId === product.id && (l.variationId || null) === (variation?.id || null))
       if (idx === -1) {
         const tax = taxFieldsFromProduct(product, taxCodes)
         return [
           ...prev,
           {
             productId: product.id,
-            name: product.name,
+            variationId: variation?.id || null,
+            name: variation ? `${product.name} (${variation.name})` : product.name,
             qty: 1,
-            price: productUnitPrice(product),
-            comparePrice: productComparePrice(product),
+            price: productUnitPrice(variation || product),
+            comparePrice: productComparePrice(variation || product),
             image: product.image || null,
             ...tax,
           },
@@ -305,16 +316,16 @@ export default function PosPage() {
     })
   }
 
-  const setQty = (productId, qty) => {
+  const setQty = (key, qty) => {
     const n = Math.max(0, Math.floor(Number(qty) || 0))
     setCart((prev) => {
-      if (n <= 0) return prev.filter((l) => l.productId !== productId)
-      return prev.map((l) => (l.productId === productId ? { ...l, qty: n } : l))
+      if (n <= 0) return prev.filter((l) => cartLineKey(l) !== key)
+      return prev.map((l) => (cartLineKey(l) === key ? { ...l, qty: n } : l))
     })
   }
 
-  const removeLine = (productId) => {
-    setCart((prev) => prev.filter((l) => l.productId !== productId))
+  const removeLine = (key) => {
+    setCart((prev) => prev.filter((l) => cartLineKey(l) !== key))
   }
 
   const resetCart = () => {
@@ -452,6 +463,7 @@ export default function PosPage() {
     let items = applyDiscountToItems(
       cartWithTax.map((l) => ({
         productId: l.productId,
+        variationId: l.variationId,
         name: l.name,
         qty: l.qty,
         price: l.price,
@@ -546,6 +558,7 @@ export default function PosPage() {
       let items = applyDiscountToItems(
         cartWithTax.map((l) => ({
           productId: l.productId,
+          variationId: l.variationId,
           name: l.name,
           qty: l.qty,
           price: l.price,
@@ -954,7 +967,7 @@ export default function PosPage() {
               <ul className="divide-y">
                 {cart.map((line) => (
                   <li
-                    key={line.productId}
+                    key={cartLineKey(line)}
                     className="grid grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] items-center gap-1 px-3 py-1.5"
                   >
                     <p className="truncate text-sm font-medium">{line.name}</p>
@@ -962,7 +975,7 @@ export default function PosPage() {
                       <button
                         type="button"
                         className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-40"
-                        onClick={() => setQty(line.productId, line.qty - 1)}
+                        onClick={() => setQty(cartLineKey(line), line.qty - 1)}
                         disabled={!canPunch}
                         aria-label="Decrease qty"
                       >
@@ -972,7 +985,7 @@ export default function PosPage() {
                       <button
                         type="button"
                         className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-40"
-                        onClick={() => setQty(line.productId, line.qty + 1)}
+                        onClick={() => setQty(cartLineKey(line), line.qty + 1)}
                         disabled={!canPunch}
                         aria-label="Increase qty"
                       >
@@ -993,7 +1006,7 @@ export default function PosPage() {
                     <button
                       type="button"
                       className="justify-self-end rounded p-1 text-muted-foreground hover:text-destructive disabled:opacity-40"
-                      onClick={() => removeLine(line.productId)}
+                      onClick={() => removeLine(cartLineKey(line))}
                       disabled={!canPunch}
                       aria-label="Remove item"
                     >
@@ -1222,7 +1235,7 @@ export default function PosPage() {
                   const stock = Number(product.stock)
                   const showStock = Number.isFinite(stock) && stock >= 0
                   const inCart = cartIds.has(product.id)
-                  const cartQty = cart.find((l) => l.productId === product.id)?.qty || 0
+                  const cartQty = cart.filter((l) => l.productId === product.id).reduce((sum, line) => sum + line.qty, 0)
                   return (
                     <button
                       key={product.id}
@@ -1293,6 +1306,26 @@ export default function PosPage() {
           </div>
         </section>
       </div>
+
+      <Dialog open={Boolean(variationProduct)} onOpenChange={(open) => { if (!open) setVariationProduct(null) }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Choose a variation</DialogTitle>
+            <DialogDescription>{variationProduct?.name}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {(variationProduct?.variations || []).map((variation) => (
+              <Button key={variation.id} variant="outline" className="justify-between" onClick={() => {
+                addProduct(variationProduct, variation)
+                setVariationProduct(null)
+              }}>
+                <span>{variation.name}</span>
+                <span>{formatCurrency(productUnitPrice(variation))}</span>
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={customerDialogOpen}

@@ -3,6 +3,8 @@ const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
   productId?: string;
+  variationId?: string;
+  hasUncostedExtras?: boolean;
   name: string;
   qty: number;
   price: number;
@@ -48,6 +50,8 @@ export type OrderResponse = {
 type CartItem = {
   id: string;
   productId?: string;
+  variationId?: string;
+  hasUncostedExtras?: boolean;
   name: string;
   price: number;
   quantity: number;
@@ -87,6 +91,8 @@ export function expandCartItemsForApi(items: CartItem[]): OrderItemPayload[] {
     }
     out.push({
       productId: item.productId || item.id,
+      variationId: item.variationId,
+      hasUncostedExtras: item.hasUncostedExtras,
       name: item.name,
       qty: item.quantity,
       price: item.price,

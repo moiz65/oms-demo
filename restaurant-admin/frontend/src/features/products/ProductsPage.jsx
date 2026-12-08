@@ -76,6 +76,7 @@ const emptyForm = {
   categoryId: '',
   brandId: '',
   price: '',
+  costPrice: '',
   discountId: '',
   discountedPrice: '',
   stock: '',
@@ -261,6 +262,7 @@ export default function ProductsPage() {
       categoryId: product.categoryId || '',
       brandId: product.brandId || '',
       price,
+      costPrice: product.costPrice != null ? String(product.costPrice) : '',
       discountId,
       discountedPrice: sale,
       stock: Number(product.stock) < 0 ? '' : String(product.stock ?? 0),
@@ -278,6 +280,7 @@ export default function ProductsPage() {
             id: v.id || `var_${Math.random().toString(36).slice(2, 9)}`,
             name: v.name || '',
             price: String(v.price ?? ''),
+            costPrice: v.costPrice != null ? String(v.costPrice) : '',
           }))
         : [],
       taxCodeId: product.taxCodeId || '',
@@ -317,6 +320,11 @@ export default function ProductsPage() {
       toast.error('Name is required')
       return
     }
+    const costs = [form.costPrice, ...form.variations.map((v) => v.costPrice)]
+    if (costs.some((value) => value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 9999999999.99))) {
+      toast.error('Cost prices must be non-negative amounts')
+      return
+    }
     if (!token) return
     setSaving(true)
     const payload = {
@@ -324,6 +332,7 @@ export default function ProductsPage() {
       categoryId: form.categoryId || null,
       brandId: form.brandId || null,
       price: parseFloat(form.price) || 0,
+      costPrice: form.costPrice === '' ? null : Number(form.costPrice),
       // No discount selected → never keep a stale sale price
       discountedPrice:
         form.discountId && form.discountedPrice !== ''
@@ -346,6 +355,7 @@ export default function ProductsPage() {
           id: v.id || undefined,
           name: String(v.name).trim(),
           price: parseFloat(v.price) || 0,
+          costPrice: v.costPrice === '' ? null : Number(v.costPrice),
         })),
     }
     if (form.addonMode === 'selected') {
@@ -412,7 +422,7 @@ export default function ProductsPage() {
     { header: 'Category', render: (r) => getCategoryName(r.categoryId) },
     { header: 'Brand', render: (r) => getBrandName(r.brandId) },
     {
-      header: 'Price',
+      header: 'Selling price',
       render: (r) =>
         r.discountedPrice != null ? (
           <span>
@@ -422,6 +432,11 @@ export default function ProductsPage() {
         ) : (
           formatCurrency(r.price)
         ),
+    },
+    { header: 'Cost price', render: (r) => r.costPrice == null ? '—' : formatCurrency(r.costPrice) },
+    {
+      header: 'Profit',
+      render: (r) => r.costPrice == null ? '—' : formatCurrency(effectivePrice(r) - Number(r.costPrice)),
     },
     { header: 'Stock', render: (r) => formatStock(r.stock) },
     { header: 'Featured', render: (r) => (r.isFeatured ? 'Yes' : '—') },
@@ -718,7 +733,7 @@ export default function ProductsPage() {
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label>List price</Label>
+              <Label>Selling price (list)</Label>
               <Input
                 type="number"
                 min="0"
@@ -726,6 +741,17 @@ export default function ProductsPage() {
                 value={form.price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="0"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>Cost price</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.costPrice}
+                onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                placeholder="Unknown"
               />
             </div>
             <div className="grid gap-2">
@@ -889,7 +915,7 @@ export default function ProductsPage() {
         >
           <div className="space-y-2">
             {(form.variations || []).map((v, idx) => (
-              <div key={v.id || idx} className="grid grid-cols-[1fr_120px_auto] gap-2 items-end">
+              <div key={v.id || idx} className="grid grid-cols-[1fr_100px_100px_auto] gap-2 items-end">
                 <div className="grid gap-1">
                   <Label className="text-xs text-muted-foreground">Name</Label>
                   <Input
@@ -903,7 +929,7 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label className="text-xs text-muted-foreground">Price</Label>
+                  <Label className="text-xs text-muted-foreground">Selling price</Label>
                   <Input
                     type="number"
                     min="0"
@@ -915,6 +941,21 @@ export default function ProductsPage() {
                       setForm({ ...form, variations: next })
                     }}
                     placeholder="0"
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <Label className="text-xs text-muted-foreground">Cost price</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={v.costPrice}
+                    onChange={(e) => {
+                      const next = [...(form.variations || [])]
+                      next[idx] = { ...next[idx], costPrice: e.target.value }
+                      setForm({ ...form, variations: next })
+                    }}
+                    placeholder="Unknown"
                   />
                 </div>
                 <Button
@@ -945,6 +986,7 @@ export default function ProductsPage() {
                       id: `var_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                       name: '',
                       price: '',
+                      costPrice: '',
                     },
                   ],
                 })

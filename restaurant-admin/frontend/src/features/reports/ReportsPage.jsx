@@ -34,6 +34,8 @@ import CombinedReportsPage from '@/features/reports/CombinedReportsPage'
 import ShiftClosingPage from '@/features/reports/ShiftClosingPage'
 import { PnLReportPanel } from '@/features/reports/PnLReportPanel'
 import { ReportsDetailedPanel } from '@/features/reports/ReportsDetailedPanel'
+import { ProfitSummary } from '@/features/reports/ProfitSummary'
+import { profitSummaryRows, useSalesProfit } from '@/features/reports/useSalesProfit'
 
 const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 const VALID_TABS = new Set(['detailed', 'overview', 'combined', 'pnl', 'shift'])
@@ -44,6 +46,7 @@ function BranchOverviewTab() {
   const categoryData = useAppSelector(selectSalesByCategory)
   const allMode = useAppSelector(selectIsAllBranches)
   const branchStats = useAppSelector(selectCombinedBranchStats)
+  const profitState = useSalesProfit()
 
   const stats = useMemo(() => {
     const delivered = orders.filter((o) => o.status === 'delivered')
@@ -54,7 +57,10 @@ function BranchOverviewTab() {
   const handleExport = () => {
     const headers = ['ID', 'Customer', 'Total', 'Status', 'Date']
     const rows = orders.map((o) => [o.id, o.customerName, o.total, o.status, o.createdAt])
-    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
+    const csv = [
+      ['Summary'], ['Total orders', stats.totalOrders], ['Delivered orders', stats.delivered],
+      ...profitSummaryRows(profitState.profit), [], headers, ...rows,
+    ].map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -67,7 +73,7 @@ function BranchOverviewTab() {
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={handleExport}>
+        <Button variant="outline" size="sm" onClick={handleExport} disabled={profitState.allowed && !profitState.profit}>
           <Download className="mr-2 h-4 w-4" /> Export CSV
         </Button>
       </div>
@@ -106,6 +112,9 @@ function BranchOverviewTab() {
           </CardContent>
         </Card>
       </div>
+      {profitState.error ? <p role="alert" className="text-sm text-destructive">{profitState.error}</p> : (
+        <ProfitSummary profit={profitState.profit} title="Delivered sales profit (all dates)" />
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -217,12 +226,15 @@ export default function ReportsPage() {
       />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList variant="line" className="w-full justify-start overflow-x-auto">
-          <TabsTrigger value="detailed">Detailed reports</TabsTrigger>
-          <TabsTrigger value="overview">Branch overview</TabsTrigger>
-          <TabsTrigger value="combined">Combined</TabsTrigger>
-          <TabsTrigger value="pnl">P&L statement</TabsTrigger>
-          <TabsTrigger value="shift">Shift closing</TabsTrigger>
+        <TabsList
+          variant="line"
+          className="flex w-full flex-nowrap justify-start overflow-x-auto [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent"
+        >
+          <TabsTrigger value="detailed" className="shrink-0">Detailed reports</TabsTrigger>
+          <TabsTrigger value="overview" className="shrink-0">Branch overview</TabsTrigger>
+          <TabsTrigger value="combined" className="shrink-0">Combined</TabsTrigger>
+          <TabsTrigger value="pnl" className="shrink-0">P&L statement</TabsTrigger>
+          <TabsTrigger value="shift" className="shrink-0">Shift closing</TabsTrigger>
         </TabsList>
 
         <TabsContent value="detailed" className="mt-6">

@@ -19,6 +19,7 @@ import {
 } from '@/store/selectors'
 import { formatCurrency, formatCurrencyCompact, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { resolveMediaUrl } from '@/lib/api'
+import { SalesProfitSummary } from '@/features/reports/ProfitSummary'
 
 export default function DashboardPage() {
   const stats = useAppSelector(selectDashboardStats)
@@ -72,6 +73,7 @@ export default function DashboardPage() {
         <StatCard title="Total Customers" value={stats.totalCustomers} icon={Users} trend={5} />
         <StatCard title="Avg Order Value" value={formatCurrency(stats.avgOrderValue)} icon={TrendingUp} trend={-2} />
       </div>
+      <SalesProfitSummary title="Today's profit (business day)" currentBusinessDay refreshInterval={15_000} />
 
       {allMode ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

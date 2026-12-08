@@ -108,6 +108,8 @@ CREATE TABLE IF NOT EXISTS order_items (
   name       VARCHAR(255)  NOT NULL,
   qty        INT           NOT NULL DEFAULT 1,
   price      DECIMAL(12,2) NOT NULL DEFAULT 0,
+  cost_price DECIMAL(12,2) NULL,
+  cost_captured TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_order_items_order
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
@@ -169,6 +171,7 @@ CREATE TABLE IF NOT EXISTS products (
   category_id       VARCHAR(36)   NULL,
   brand_id          VARCHAR(36)   NULL,
   price             DECIMAL(12,2) NOT NULL DEFAULT 0,
+  cost_price        DECIMAL(12,2) NULL,
   discounted_price  DECIMAL(12,2) NULL,
   stock             INT           NOT NULL DEFAULT 0,
   status            ENUM('active', 'inactive', 'out_of_stock') NOT NULL DEFAULT 'active',

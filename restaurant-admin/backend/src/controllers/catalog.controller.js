@@ -3,6 +3,7 @@ import * as catalogService from '../services/catalog.service.js'
 import * as cardOfferService from '../services/cardOffer.service.js'
 import * as aiImageService from '../services/aiImage.service.js'
 import { sendSuccess } from '../utils/response.js'
+import { userHasPermission } from '../services/rbac.service.js'
 
 function wrap(handler) {
   return async (req, res, next) => {
@@ -67,13 +68,19 @@ export const removeDrink = wrap(async (req, res) => {
 })
 
 export const listProducts = wrap(async (req, res) => {
-  sendSuccess(res, { products: await catalogService.listProducts(req.query) })
+  const products = await catalogService.listProducts(req.query)
+  const permissions = req.user?.permissions || []
+  const canSeeCost = req.authType === 'jwt' &&
+    (userHasPermission(permissions, 'products.view') || userHasPermission(permissions, 'products.manage'))
+  sendSuccess(res, { products: canSeeCost ? products : products.map(catalogService.withoutProductCost) })
 })
 export const createProduct = wrap(async (req, res) => {
-  sendSuccess(res, { product: await catalogService.createProduct(req.body) }, 201)
+  const product = await catalogService.createProduct(req.body)
+  sendSuccess(res, { product: req.authType === 'api_key' ? catalogService.withoutProductCost(product) : product }, 201)
 })
 export const updateProduct = wrap(async (req, res) => {
-  sendSuccess(res, { product: await catalogService.updateProduct(req.params.id, req.body) })
+  const product = await catalogService.updateProduct(req.params.id, req.body)
+  sendSuccess(res, { product: req.authType === 'api_key' ? catalogService.withoutProductCost(product) : product })
 })
 export const removeProduct = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeProduct(req.params.id))
