@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_name  VARCHAR(120)  NOT NULL,
   customer_email VARCHAR(255)  NULL,
   customer_phone VARCHAR(30)   NULL,
-  status         ENUM('pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+  status         ENUM('pending', 'received', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+  token_number   VARCHAR(20) NULL COMMENT 'Random token shown on KOT and receipts',
   subtotal       DECIMAL(12,2) NOT NULL DEFAULT 0,
   offer_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
   coupon_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -91,6 +92,7 @@ CREATE TABLE IF NOT EXISTS orders (
   source         VARCHAR(50)   NOT NULL DEFAULT 'admin',
   branch_id      VARCHAR(36)   NULL,
   delivery_type  VARCHAR(20)   NULL,
+  channel        VARCHAR(20)   NULL COMMENT 'walk-in, on-call or foodpanda (POS orders)',
   shipping_fee   DECIMAL(12,2) NOT NULL DEFAULT 0,
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -98,6 +100,8 @@ CREATE TABLE IF NOT EXISTS orders (
     FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
   INDEX idx_orders_status (status),
   INDEX idx_orders_customer (customer_id),
+  INDEX idx_orders_token_number (token_number),
+  INDEX idx_orders_channel (channel),
   INDEX idx_orders_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

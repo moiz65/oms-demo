@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import pool from '../config/database.js'
 import { mapOrder, mapOrderItem } from '../utils/mappers.js'
 
-const UPCOMING_STATUSES = ['pending', 'confirmed', 'preparing']
+const UPCOMING_STATUSES = ['pending', 'received', 'confirmed', 'preparing']
 const REJECTED_STATUSES = ['rejected', 'cancelled']
 const DELIVERED_STATUSES = ['delivered']
 
@@ -56,6 +56,10 @@ export async function findAllOrders(filters = {}) {
     sql += ' AND branch_id = :branchId'
     queryParams.branchId = filters.branchId
   }
+  if (filters.channel) {
+    sql += ' AND channel = :channel'
+    queryParams.channel = filters.channel
+  }
   if (filters.from) {
     sql += ' AND created_at >= :from'
     queryParams.from = filters.from
@@ -91,12 +95,12 @@ export async function insertOrder(connection, order, items) {
   await connection.query(
     `INSERT INTO orders (
       id, customer_id, customer_name, customer_email, customer_phone,
-      status, subtotal, offer_discount, coupon_discount, coupon_code, tax_amount, total,
-      notes, source, branch_id, delivery_type, shipping_fee, created_at
+      status, token_number, subtotal, offer_discount, coupon_discount, coupon_code, tax_amount, total,
+      notes, source, branch_id, delivery_type, channel, shipping_fee, created_at
     ) VALUES (
       :id, :customerId, :customerName, :customerEmail, :customerPhone,
-      :status, :subtotal, :offerDiscount, :couponDiscount, :couponCode, :taxAmount, :total,
-      :notes, :source, :branchId, :deliveryType, :shippingFee, :createdAt
+      :status, :tokenNumber, :subtotal, :offerDiscount, :couponDiscount, :couponCode, :taxAmount, :total,
+      :notes, :source, :branchId, :deliveryType, :channel, :shippingFee, :createdAt
     )`,
     order
   )

@@ -461,9 +461,45 @@ const REPORT_TYPES = new Set([
   'top-products',
   'best-customers',
   'pos-sales',
+  'on-call-sales',
+  'foodpanda-sales',
   'customers',
   'abandoned-carts',
 ])
+
+const CHANNEL_REPORT_TYPES = {
+  'on-call-sales': 'on-call',
+  'foodpanda-sales': 'foodpanda',
+}
+
+const CHANNEL_LABELS = {
+  'walk-in': 'Walk-in / POS',
+  'on-call': 'On call',
+  foodpanda: 'Foodpanda',
+}
+
+function buildOrderSalesReport(type, period, orders, branchesById, rowSource) {
+  const delivered = orders.filter((order) => order.status === 'delivered')
+  const revenue = delivered.reduce((sum, order) => sum + num(order.total), 0)
+  return makeReport(type, period, {
+    orders: orders.length,
+    deliveredOrders: delivered.length,
+    revenue,
+    averageOrderValue: delivered.length ? revenue / delivered.length : 0,
+  }, orders.map((order) => ({
+    id: order.id,
+    date: getBusinessDateForOrder(
+      order.createdAt,
+      branchesById.get(order.branchId)?.opensAt,
+      branchesById.get(order.branchId)?.closesAt,
+    ),
+    createdAt: order.createdAt,
+    customer: order.customerName || 'Walk-in',
+    status: order.status,
+    total: num(order.total),
+    source: rowSource(order),
+  })))
+}
 
 function parseReportDate(value, field) {
   if (!value) return null
@@ -676,26 +712,15 @@ export async function getReportData(type, query = {}, actor = null) {
       !order.customerId ||
       /source:\s*pos|walk-?in/i.test(String(order.notes || '')),
     )
-    const posDelivered = posOrders.filter((order) => order.status === 'delivered')
-    const revenue = posDelivered.reduce((sum, order) => sum + num(order.total), 0)
-    return makeReport(type, period, {
-      orders: posOrders.length,
-      deliveredOrders: posDelivered.length,
-      revenue,
-      averageOrderValue: posDelivered.length ? revenue / posDelivered.length : 0,
-    }, posOrders.map((order) => ({
-      id: order.id,
-      date: getBusinessDateForOrder(
-        order.createdAt,
-        branchesById.get(order.branchId)?.opensAt,
-        branchesById.get(order.branchId)?.closesAt,
-      ),
-      createdAt: order.createdAt,
-      customer: order.customerName || 'Walk-in',
-      status: order.status,
-      total: num(order.total),
-      source: !order.customerId ? 'POS' : order.source || 'POS',
-    })))
+    return buildOrderSalesReport(type, period, posOrders, branchesById, (order) =>
+      !order.customerId ? 'POS' : order.source || 'POS',
+    )
+  }
+
+  if (CHANNEL_REPORT_TYPES[type]) {
+    const channel = CHANNEL_REPORT_TYPES[type]
+    const channelOrders = businessDateOrders.filter((order) => order.channel === channel)
+    return buildOrderSalesReport(type, period, channelOrders, branchesById, () => CHANNEL_LABELS[channel])
   }
 
   if (type === 'customers') {

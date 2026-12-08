@@ -43,9 +43,12 @@ const REPORTS = [
   { id: 'top-products', label: 'Top Selling Products', description: 'Best-selling products by quantity and revenue.' },
   { id: 'best-customers', label: 'Best Customers', description: 'Customers ranked by delivered sales.' },
   { id: 'pos-sales', label: 'POS Sales Summary', description: 'Walk-in and point-of-sale orders.' },
+  { id: 'on-call-sales', label: 'On Call Sales', description: 'Orders taken from the On call channel.' },
+  { id: 'foodpanda-sales', label: 'Foodpanda Sales', description: 'Orders taken from the Foodpanda channel.' },
   { id: 'customers', label: 'Customer Report', description: 'Customer accounts and lifetime totals.' },
   { id: 'abandoned-carts', label: 'Abandoned Carts Report', description: 'Incomplete checkouts and potential sales.' },
 ]
+const ORDER_SALES_REPORT_IDS = new Set(['pos-sales', 'on-call-sales', 'foodpanda-sales'])
 const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 
 function defaultDateRange() {
@@ -86,7 +89,7 @@ function columnsFor(type) {
       date('lastOrderAt', 'Last order'),
     ]
   }
-  if (type === 'pos-sales') {
+  if (ORDER_SALES_REPORT_IDS.has(type)) {
     return [
       { header: 'Order', key: 'id' },
       date('date', 'Business date', formatDate),
@@ -186,7 +189,7 @@ function summaryCards(type, summary) {
       ['Potential sales', formatCurrency(summary.potentialRevenue)],
     ],
   }
-  return cards[type] || []
+  return cards[ORDER_SALES_REPORT_IDS.has(type) ? 'pos-sales' : type] || []
 }
 
 function downloadCsv(report, label) {
@@ -592,7 +595,7 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
                   columns={columnsFor(item.id)}
                   pageSize={10}
                   searchKey={
-                    item.id === 'pos-sales' || item.id === 'abandoned-carts'
+                    ORDER_SALES_REPORT_IDS.has(item.id) || item.id === 'abandoned-carts'
                       ? 'customer'
                       : item.id === 'sales'
                         ? 'date'

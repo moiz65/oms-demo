@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils'
 
 export const ORDER_STATUS_OPTIONS = [
   { value: 'pending', label: 'New (unreceived)' },
-  { value: 'confirmed', label: 'Received' },
+  { value: 'received', label: 'Received' },
+  { value: 'confirmed', label: 'Confirmed' },
   { value: 'preparing', label: 'Preparing' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'rejected', label: 'Rejected' },
@@ -18,6 +19,7 @@ export const ORDER_STATUS_OPTIONS = [
 
 const STATUS_CLASS = {
   pending: 'text-yellow-600 dark:text-yellow-400',
+  received: 'text-cyan-600 dark:text-cyan-400',
   confirmed: 'text-blue-600 dark:text-blue-400',
   preparing: 'text-orange-600 dark:text-orange-400',
   delivered: 'text-green-600 dark:text-green-400',
@@ -30,7 +32,8 @@ export function getUpcomingStatusOptions(currentStatus) {
   const base = ORDER_STATUS_OPTIONS.filter((o) => o.value === currentStatus)
   const next = {
     pending: ['confirmed', 'rejected'],
-    confirmed: ['preparing', 'rejected'],
+    received: ['confirmed', 'preparing', 'delivered', 'rejected'],
+    confirmed: ['preparing', 'delivered', 'rejected'],
     preparing: ['delivered', 'rejected'],
   }[currentStatus] || []
 
@@ -40,7 +43,7 @@ export function getUpcomingStatusOptions(currentStatus) {
 
 /** All statuses for manual order create */
 export const MANUAL_ORDER_STATUS_OPTIONS = ORDER_STATUS_OPTIONS.filter((o) =>
-  ['pending', 'confirmed', 'preparing', 'delivered'].includes(o.value),
+  ['pending', 'received', 'confirmed', 'preparing', 'delivered'].includes(o.value),
 )
 
 export function OrderStatusSelect({

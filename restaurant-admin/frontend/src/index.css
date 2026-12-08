@@ -127,7 +127,7 @@
 
 @media print {
   @page {
-    margin: 4mm;
+    margin: 2mm;
     size: auto;
   }
 
@@ -146,17 +146,41 @@
     top: 0 !important;
     width: 80mm !important;
     max-width: 80mm !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     background: #fff !important;
-    color: #171717 !important;
+    color: #000 !important;
+    page-break-after: always;
   }
 
   #pos-receipt * {
-    color: inherit;
+    color: inherit !important;
+    background: transparent !important;
+    border-color: #000 !important;
   }
 
-  #pos-receipt .text-white {
-    color: #fff !important;
+  /* KOT (Kitchen Order Ticket) print styles */
+  #pos-kot,
+  #pos-kot * {
+    visibility: visible !important;
+  }
+
+  #pos-kot {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    page-break-after: always;
+  }
+
+  #pos-kot * {
+    color: inherit !important;
+    background: transparent !important;
+    border-color: #000 !important;
   }
 }

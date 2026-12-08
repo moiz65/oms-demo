@@ -8,6 +8,7 @@ import routes from './routes/index.js'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'
 import { UPLOADS_DIR } from './middleware/upload.js'
 import { initializeEmailService } from './services/emailDynamic.service.js'
+import printRoutes from './routes/printRoutes.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -27,6 +28,7 @@ app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
 app.use('/uploads', express.static(UPLOADS_DIR))
+app.use('/api/print', printRoutes)   // ← NEW
 app.use('/api', routes)
 
 // Initialize Dynamic Email Service
