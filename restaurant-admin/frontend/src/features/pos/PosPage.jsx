@@ -989,10 +989,8 @@ export default function PosPage() {
               <ul className="divide-y">
                 {cart.map((line) => (
                   <li
-                    key={line.productId}
-                    className="grid grid-cols-[minmax(0,1fr)_4rem_4.75rem_4.75rem_1.75rem] items-center gap-1 px-3 py-2"
                     key={cartLineKey(line)}
-                    className="grid grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] items-center gap-1 px-3 py-1.5"
+                    className="grid grid-cols-[minmax(0,1fr)_4rem_4.75rem_4.75rem_1.75rem] items-center gap-1 px-3 py-2"
                   >
                     <p className="truncate text-base font-medium">{line.name}</p>
                     <div className="flex items-center justify-center gap-0.5">

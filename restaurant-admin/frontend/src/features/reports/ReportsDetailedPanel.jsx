@@ -46,12 +46,10 @@ const REPORTS = [
   { id: 'pos-sales', label: 'POS Sales Summary', description: 'Walk-in and point-of-sale orders.' },
   { id: 'on-call-sales', label: 'On Call Sales', description: 'Orders taken from the On call channel.' },
   { id: 'foodpanda-sales', label: 'Foodpanda Sales', description: 'Orders taken from the Foodpanda channel.' },
-  { id: 'customers', label: 'Customer Report', description: 'Customer accounts and lifetime totals.' },
   { id: 'abandoned-carts', label: 'Abandoned Carts Report', description: 'Incomplete checkouts and potential sales.' },
 ]
+
 const ORDER_SALES_REPORT_IDS = new Set(['pos-sales', 'on-call-sales', 'foodpanda-sales'])
-  { id: 'abandoned-carts', label: 'Abandoned Carts Report', description: 'Incomplete checkouts and potential sales.' },
-]
 
 const CUSTOMER_SUB_REPORTS = [
   { id: 'new-customers', label: 'New Customers', description: 'Customers who joined in the last 30 days.' },
@@ -102,7 +100,6 @@ function columnsFor(type) {
       date('lastOrderAt', 'Last order'),
     ]
   }
-  if (ORDER_SALES_REPORT_IDS.has(type)) {
   if (type === 'vip-customers') {
     return [
       { header: 'Customer', key: 'name' },
@@ -142,7 +139,7 @@ function columnsFor(type) {
       date('lastOrderAt', 'Order date'),
     ]
   }
-  if (type === 'pos-sales') {
+  if (ORDER_SALES_REPORT_IDS.has(type)) {
     return [
       { header: 'Order', key: 'id' },
       date('date', 'Business date', formatDate),
@@ -484,7 +481,7 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
           columns={columnsFor(reportType)}
           pageSize={10}
           searchKey={
-            reportType === 'pos-sales' || reportType === 'abandoned-carts'
+            reportType === 'abandoned-carts' || ORDER_SALES_REPORT_IDS.has(reportType)
               ? 'customer'
               : reportType === 'sales'
                 ? 'date'
@@ -613,130 +610,6 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
                 <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
                   <Loader2 className="h-5 w-5 animate-spin" /> Loading sales…
                 </div>
-                {item.id === 'sales' ? (
-                  <>
-                    <Card className="w-full min-w-0 max-w-full">
-                      <CardHeader>
-                        <CardTitle>Sales details ({report.sales?.length || 0} delivered orders)</CardTitle>
-                      </CardHeader>
-                      <CardContent className="w-full min-w-0 max-w-full">
-                        <DataTable
-                          data={report.sales || []}
-                          columns={salesDetailColumns()}
-                          pageSize={10}
-                          searchKey="customer"
-                          searchPlaceholder="Search sales by customer..."
-                          emptyMessage="No delivered sales found for this date range."
-                        />
-                      </CardContent>
-                    </Card>
-                    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-                      <Card className="min-w-0">
-                        <CardHeader><CardTitle>Revenue Trend</CardTitle></CardHeader>
-                        <CardContent>
-                          <ResponsiveContainer width="100%" height={300}>
-                            <LineChart data={report.rows}>
-                              <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                              <XAxis dataKey="date" className="text-xs" />
-                              <YAxis className="text-xs" tickFormatter={formatCurrency} />
-                              <Tooltip formatter={(value) => formatCurrency(value)} />
-                              <Line type="monotone" dataKey="revenue" stroke="var(--primary)" strokeWidth={2} />
-                            </LineChart>
-                          </ResponsiveContainer>
-                        </CardContent>
-                      </Card>
-                      <Card className="min-w-0">
-                        <CardHeader><CardTitle>Orders per Day</CardTitle></CardHeader>
-                        <CardContent>
-                          <ResponsiveContainer width="100%" height={300}>
-                            <BarChart data={report.rows}>
-                              <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                              <XAxis dataKey="date" className="text-xs" />
-                              <YAxis className="text-xs" />
-                              <Tooltip />
-                              <Bar dataKey="orders" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
-                            </BarChart>
-                          </ResponsiveContainer>
-                        </CardContent>
-                      </Card>
-                    </div>
-                    <Card>
-                      <CardHeader><CardTitle>Sales by Category</CardTitle></CardHeader>
-                      <CardContent>
-                        {categoryData.length ? (
-                          <ResponsiveContainer width="100%" height={300}>
-                            <PieChart>
-                              <Pie
-                                data={categoryData}
-                                dataKey="value"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                outerRadius={100}
-                                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                              >
-                                {categoryData.map((_, index) => (
-                                  <Cell key={index} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                                ))}
-                              </Pie>
-                              <Tooltip formatter={(value) => formatCurrency(value)} />
-                              <Legend />
-                            </PieChart>
-                          </ResponsiveContainer>
-                        ) : (
-                          <p className="py-12 text-center text-sm text-muted-foreground">No category sales yet.</p>
-                        )}
-                      </CardContent>
-                    </Card>
-                    {allMode ? (
-                      <Card>
-                        <CardHeader><CardTitle>By location</CardTitle></CardHeader>
-                        <CardContent>
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                              <thead>
-                                <tr className="border-b text-left text-muted-foreground">
-                                  <th className="pb-2 font-medium">Branch</th>
-                                  <th className="pb-2 font-medium">Orders</th>
-                                  <th className="pb-2 font-medium">Pending</th>
-                                  <th className="pb-2 font-medium">Revenue</th>
-                                  <th className="pb-2 font-medium">Share</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {branchStats.map((branch) => (
-                                  <tr key={branch.id} className="border-b last:border-0">
-                                    <td className="py-2 font-medium">{branch.name}</td>
-                                    <td className="py-2">{branch.orders}</td>
-                                    <td className="py-2">{branch.pending}</td>
-                                    <td className="py-2">{formatCurrency(branch.revenue)}</td>
-                                    <td className="py-2">{branch.share.toFixed(1)}%</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ) : null}
-                  </>
-                ) : null}
-                <DataTable
-                  data={report.rows || []}
-                  columns={columnsFor(item.id)}
-                  pageSize={10}
-                  searchKey={
-                    ORDER_SALES_REPORT_IDS.has(item.id) || item.id === 'abandoned-carts'
-                      ? 'customer'
-                      : item.id === 'sales'
-                        ? 'date'
-                        : 'name'
-                  }
-                  searchPlaceholder="Search report..."
-                  emptyMessage="No report data found for this date range."
-                />
-                <p className="text-right text-xs text-muted-foreground">
-                  Generated {formatDateTime(report.generatedAt)}
               ) : loadError ? (
                 <p role="alert" className="py-8 text-center text-sm text-destructive">
                   Could not load this report: {loadError}
@@ -900,4 +773,4 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
   )
 }
 
-export default ReportsDetailedPanel;
+export default ReportsDetailedPanel
