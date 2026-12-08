@@ -90,16 +90,26 @@ export function PnLReportPanel() {
 
   const exportCsv = () => {
     if (!data) return
-    const headers = ['Branch', 'Revenue', 'Expenses', 'Net', 'Margin %', 'Orders']
+    const headers = ['Branch', 'Revenue', 'Product costs', 'Profit before expenses', 'Expenses', 'Net profit', 'Margin %', 'Orders', 'Unknown cost items', 'Estimated cost items']
     const rows = (data.branches || []).map((b) => [
       b.branchName,
       b.revenue,
+      b.cost,
+      b.grossProfit,
       b.expenses,
       b.net,
       b.marginPct != null ? b.marginPct.toFixed(1) : '',
       b.deliveredOrders,
+      b.unknownItems,
+      b.estimatedItems,
     ])
-    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
+    const csv = [
+      ['Summary'], ['Revenue (including tax and delivery)', data.kpis.revenue],
+      ['Product costs', data.kpis.cost], ['Profit before expenses', data.kpis.grossProfit],
+      ['Expenses', data.kpis.expenses], ['Net profit', data.kpis.netProfit],
+      ['Unknown cost items', data.kpis.unknownItems], ['Estimated cost items', data.kpis.estimatedItems],
+      [], headers, ...rows,
+    ].map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -112,12 +122,14 @@ export function PnLReportPanel() {
   const columns = [
     { header: 'Branch', key: 'branchName' },
     { header: 'Revenue', render: (r) => formatCurrency(r.revenue) },
+    { header: 'Product costs', render: (r) => r.cost == null ? '—' : formatCurrency(r.cost) },
+    { header: 'Profit before expenses', render: (r) => r.grossProfit == null ? '—' : formatCurrency(r.grossProfit) },
     { header: 'Expenses', render: (r) => formatCurrency(r.expenses) },
     {
       header: 'Net',
       render: (r) => (
         <span className={r.net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}>
-          {formatCurrency(r.net)}
+          {r.net == null ? '—' : formatCurrency(r.net)}
         </span>
       ),
     },
@@ -180,14 +192,25 @@ export function PnLReportPanel() {
           description={`${kpis?.expenseCount || 0} expense records`}
         />
         <StatCard
+          title="Product costs"
+          value={kpis?.cost == null ? '—' : formatCurrency(kpis.cost)}
+          description="Delivered items"
+        />
+        <StatCard
+          title="Profit before expenses"
+          value={kpis?.grossProfit == null ? '—' : formatCurrency(kpis.grossProfit)}
+        />
+        <StatCard
           title="Net operating profit"
-          value={formatCurrency(kpis?.netProfit || 0)}
+          value={kpis?.netProfit == null ? '—' : formatCurrency(kpis.netProfit)}
           icon={Wallet}
           description={
             kpis?.marginPct == null ? '—' : `Margin ${kpis.marginPct.toFixed(1)}%`
           }
           className={
-            (kpis?.netProfit || 0) >= 0
+            kpis?.netProfit == null
+              ? ''
+              : kpis.netProfit >= 0
               ? 'border-emerald-500/20 bg-emerald-500/5'
               : 'border-destructive/20 bg-destructive/5'
           }
@@ -222,7 +245,7 @@ export function PnLReportPanel() {
                         : 'text-emerald-600 dark:text-emerald-400 tabular-nums'
                   }
                 >
-                  {formatCurrency(row.amount)}
+                  {row.amount == null ? '—' : formatCurrency(row.amount)}
                 </span>
               </div>
             ))}
@@ -233,8 +256,9 @@ export function PnLReportPanel() {
             )}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            Revenue = delivered order totals. Expenses = expense records in range. COGS / payroll not
-            modeled yet.
+            Sales include tax and delivery. Profit subtracts product costs; net profit also subtracts
+            expenses. {kpis?.unknownItems ? `${kpis.unknownItems} item(s) have unknown cost, so profit is unavailable. ` : ''}
+            {kpis?.estimatedItems ? `${kpis.estimatedItems} older item(s) use current costs as an estimate.` : ''}
           </p>
         </CardContent>
       </Card>

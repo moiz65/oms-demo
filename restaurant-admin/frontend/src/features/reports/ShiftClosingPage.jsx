@@ -24,6 +24,7 @@ import {
 import { fetchShiftClosing } from '@/lib/api'
 import { formatCurrency } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
+import { ProfitSummary } from '@/features/reports/ProfitSummary'
 
 function todayKarachiDate() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -87,7 +88,7 @@ function ClosingSummary({ closing, highlight }) {
               {formatCurrency(s.grossSales)}
             </p>
             <p className="text-xs text-muted-foreground">
-              Net after expenses {formatCurrency(closing.netSalesAfterExpenses)}
+              Profit after expenses {closing.profit?.grossProfit == null ? '—' : formatCurrency(closing.profit.grossProfit - e.total)}
             </p>
           </div>
         </div>
@@ -99,6 +100,7 @@ function ClosingSummary({ closing, highlight }) {
         <StatCard title="Avg ticket" value={formatCurrency(s.avgTicket)} />
         <StatCard title="Expenses" value={formatCurrency(e.total)} />
       </div>
+      <ProfitSummary profit={closing.profit} expenses={e.total} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
@@ -293,8 +295,12 @@ export default function ShiftClosingPage({ embedded = false } = {}) {
       'Orders',
       'Delivered',
       'Gross sales',
+      'Product costs',
+      'Profit before expenses',
       'Expenses',
-      'Net',
+      'Profit after expenses',
+      'Unknown cost items',
+      'Estimated cost items',
       'Walk-in',
       'Customers',
     ]
@@ -307,8 +313,12 @@ export default function ShiftClosingPage({ embedded = false } = {}) {
         b.sales.totalOrders,
         b.sales.deliveredCount,
         b.sales.grossSales.toFixed(2),
+        b.profit.cost,
+        b.profit.grossProfit,
         b.expenses.total.toFixed(2),
-        b.netSalesAfterExpenses.toFixed(2),
+        b.profit.grossProfit == null ? '' : (b.profit.grossProfit - b.expenses.total).toFixed(2),
+        b.profit.unknownItems,
+        b.profit.estimatedItems,
         b.sales.walkInCount,
         b.sales.customerCount,
       ]),
@@ -320,8 +330,12 @@ export default function ShiftClosingPage({ embedded = false } = {}) {
         report.combined.sales.totalOrders,
         report.combined.sales.deliveredCount,
         report.combined.sales.grossSales.toFixed(2),
+        report.combined.profit.cost,
+        report.combined.profit.grossProfit,
         report.combined.expenses.total.toFixed(2),
-        report.combined.netSalesAfterExpenses.toFixed(2),
+        report.combined.profit.grossProfit == null ? '' : (report.combined.profit.grossProfit - report.combined.expenses.total).toFixed(2),
+        report.combined.profit.unknownItems,
+        report.combined.profit.estimatedItems,
         report.combined.sales.walkInCount,
         report.combined.sales.customerCount,
       ],
@@ -444,7 +458,7 @@ export default function ShiftClosingPage({ embedded = false } = {}) {
                         <th className="pb-2 font-medium">Delivered</th>
                         <th className="pb-2 font-medium">Sales</th>
                         <th className="pb-2 font-medium">Expenses</th>
-                        <th className="pb-2 font-medium">Net</th>
+                        <th className="pb-2 font-medium">Profit after expenses</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -461,7 +475,7 @@ export default function ShiftClosingPage({ embedded = false } = {}) {
                           <td className="py-2 tabular-nums">{formatCurrency(b.sales.grossSales)}</td>
                           <td className="py-2 tabular-nums">{formatCurrency(b.expenses.total)}</td>
                           <td className="py-2 tabular-nums font-medium">
-                            {formatCurrency(b.netSalesAfterExpenses)}
+                            {b.profit.grossProfit == null ? '—' : formatCurrency(b.profit.grossProfit - b.expenses.total)}
                           </td>
                         </tr>
                       ))}

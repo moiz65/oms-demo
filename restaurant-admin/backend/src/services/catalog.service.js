@@ -300,6 +300,19 @@ function resolveSellableStatus(stock, status) {
   return status === 'active' || status === 'out_of_stock' ? 'active' : status || 'active'
 }
 
+function normalizeCostPrice(value) {
+  if (value == null || value === '') return null
+  if ((typeof value !== 'number' && typeof value !== 'string') ||
+      (typeof value === 'string' && !value.trim())) {
+    throw new ApiError(400, 'Cost price must be a non-negative amount')
+  }
+  const cost = Number(value)
+  if (!Number.isFinite(cost) || cost < 0 || cost > 9999999999.99) {
+    throw new ApiError(400, 'Cost price must be a non-negative amount')
+  }
+  return Math.round(cost * 100) / 100
+}
+
 function normalizeVariations(value, existing = undefined) {
   if (value === undefined) return existing === undefined ? null : existing
   if (value == null || value === '') return null
@@ -308,6 +321,12 @@ function normalizeVariations(value, existing = undefined) {
     .map((v) => {
       const name = String(v?.name || '').trim()
       if (!name) return null
+      const byId = existing?.find((item) => item.id === v?.id)
+      const byName = (existing || []).filter((item) => item.name === name)
+      if (!byId && byName.length > 1 && v?.costPrice === undefined) {
+        throw new ApiError(400, `Cannot match duplicate variation "${name}" to its cost price`)
+      }
+      const previous = byId || (byName.length === 1 ? byName[0] : null)
       const price = Number(v?.price ?? 0)
       const discountedRaw = v?.discountedPrice ?? v?.discounted_price
       const discountedPrice =
@@ -315,9 +334,14 @@ function normalizeVariations(value, existing = undefined) {
           ? null
           : Number(discountedRaw)
       return {
-        id: v?.id || newId('var'),
+        id: previous?.id || v?.id || newId('var'),
         name,
         price: Number.isFinite(price) ? price : 0,
+        costPrice: normalizeCostPrice(
+          v?.costPrice !== undefined
+            ? v.costPrice
+            : previous?.costPrice,
+        ),
         discountedPrice:
           discountedPrice != null && Number.isFinite(discountedPrice) ? discountedPrice : null,
       }
@@ -343,6 +367,7 @@ export async function createProduct(body) {
     categoryId: body.categoryId || null,
     brandId: body.brandId || null,
     price,
+    costPrice: normalizeCostPrice(body.costPrice),
     discountedPrice,
     stock,
     status,
@@ -381,6 +406,7 @@ export async function updateProduct(id, body) {
     categoryId: body.categoryId !== undefined ? body.categoryId : existing.categoryId,
     brandId: body.brandId !== undefined ? body.brandId : existing.brandId,
     price: Number(body.price ?? existing.price),
+    costPrice: body.costPrice !== undefined ? normalizeCostPrice(body.costPrice) : existing.costPrice,
     discountedPrice,
     stock,
     status,
@@ -431,7 +457,8 @@ export async function getPublicMenu(query = {}) {
     catalog.findActiveDrinksForMenu({ branchId }),
     catalog.findAllTaxCodes(),
   ])
-  const resolvedProducts = products.map((p) => {
+  const resolvedProducts = products.map((product) => {
+    const p = withoutProductCost(product)
     const mode = p.addonMode || 'selected'
     if (mode === 'none') return { ...p, addons: [] }
     if (mode === 'all') return { ...p, addons: addons }
@@ -443,6 +470,14 @@ export async function getPublicMenu(query = {}) {
     addons,
     drinks,
     taxCodes: taxCodes.filter((t) => t.active),
+  }
+}
+
+export function withoutProductCost(product) {
+  const { costPrice, ...publicProduct } = product
+  return {
+    ...publicProduct,
+    variations: product.variations?.map(({ costPrice: variationCost, ...variation }) => variation) ?? null,
   }
 }
 
