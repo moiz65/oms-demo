@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import pool from '../config/database.js'
-import { mapOrder, mapOrderItem } from '../utils/mappers.js'
+import { mapOrder } from '../utils/mappers.js'
 
 const UPCOMING_STATUSES = ['pending', 'received', 'confirmed', 'preparing']
 const REJECTED_STATUSES = ['rejected', 'cancelled']
@@ -15,7 +15,7 @@ export async function findOrderItems(orderIds) {
   const map = new Map()
   for (const row of rows) {
     if (!map.has(row.order_id)) map.set(row.order_id, [])
-    map.get(row.order_id).push(mapOrderItem(row))
+    map.get(row.order_id).push(row)
   }
   return map
 }
@@ -107,8 +107,8 @@ export async function insertOrder(connection, order, items) {
 
   for (const item of items) {
     await connection.query(
-      `INSERT INTO order_items (id, order_id, product_id, name, qty, price)
-       VALUES (:id, :orderId, :productId, :name, :qty, :price)`,
+      `INSERT INTO order_items (id, order_id, product_id, name, qty, price, cost_price, cost_captured)
+       VALUES (:id, :orderId, :productId, :name, :qty, :price, :costPrice, :costCaptured)`,
       item
     )
   }
@@ -174,6 +174,8 @@ export function buildOrderItems(orderId, items) {
     name: item.name,
     qty: Number(item.qty) || 1,
     price: Number(item.price) || 0,
+    costPrice: item.costPrice ?? null,
+    costCaptured: item.costCaptured ? 1 : 0,
   }))
 }
 

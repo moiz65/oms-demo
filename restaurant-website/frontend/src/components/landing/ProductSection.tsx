@@ -261,6 +261,8 @@ export function ProductSection({
 
     addItem({
       productId: selectedProduct.id,
+      variationId: selectedVariation?.id,
+      hasUncostedExtras: Boolean(selectedDrink),
       name: selectedDrink ? `${name} + ${selectedDrink.name}` : name,
       desc: selectedProduct.desc,
       price: pricing.unit,

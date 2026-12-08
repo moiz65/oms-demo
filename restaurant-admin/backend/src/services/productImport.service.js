@@ -90,8 +90,8 @@ function parseVariations(value) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed)) {
         return parsed
-          .map((v, i) => ({
-            id: v.id || `var_${i + 1}`,
+          .map((v) => ({
+            id: v.id || undefined,
             name: String(v.name || '').trim(),
             price: Number(v.price ?? 0),
             discountedPrice:
@@ -107,14 +107,13 @@ function parseVariations(value) {
   }
   return raw
     .split(/[|;]/)
-    .map((part, i) => {
+    .map((part) => {
       const bits = part.split(':').map((b) => b.trim()).filter(Boolean)
       if (!bits.length) return null
       const name = bits[0]
       const price = Number(bits[1] ?? 0)
       const discountedPrice = bits[2] != null && bits[2] !== '' ? Number(bits[2]) : null
       return {
-        id: `var_${i + 1}`,
         name,
         price: Number.isFinite(price) ? price : 0,
         discountedPrice: Number.isFinite(discountedPrice) ? discountedPrice : null,

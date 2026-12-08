@@ -79,6 +79,7 @@ export function mapProduct(row, addons = undefined) {
     categoryId: row.category_id,
     brandId: row.brand_id,
     price: toNumber(row.price),
+    costPrice: row.cost_price != null ? toNumber(row.cost_price) : null,
     discountedPrice: row.discounted_price != null ? toNumber(row.discounted_price) : null,
     stock: Number(row.stock ?? 0),
     status: row.status,
@@ -111,6 +112,7 @@ function normalizeMappedVariations(raw) {
       id: v?.id || null,
       name: String(v?.name || '').trim(),
       price: toNumber(v?.price),
+      costPrice: v?.costPrice != null && v.costPrice !== '' ? toNumber(v.costPrice) : null,
       discountedPrice:
         v?.discountedPrice != null && v.discountedPrice !== ''
           ? toNumber(v.discountedPrice)
@@ -730,11 +732,11 @@ export async function insertProduct(data) {
   const { addonIds, ...row } = data
   await pool.query(
     `INSERT INTO products (
-       id, name, category_id, brand_id, price, discounted_price, stock, status,
+       id, name, category_id, brand_id, price, cost_price, discounted_price, stock, status,
        image, description, tag, rating, is_featured, sort_order, sales,
        tax_code_id, tax_mode, addon_mode, variations, branch_id
      ) VALUES (
-       :id, :name, :categoryId, :brandId, :price, :discountedPrice, :stock, :status,
+       :id, :name, :categoryId, :brandId, :price, :costPrice, :discountedPrice, :stock, :status,
        :image, :description, :tag, :rating, :isFeatured, :sortOrder, :sales,
        :taxCodeId, :taxMode, :addonMode, :variations, :branchId
      )`,
@@ -755,7 +757,7 @@ export async function updateProductRecord(id, data) {
   await pool.query(
     `UPDATE products
      SET name = :name, category_id = :categoryId, brand_id = :brandId,
-         price = :price, discounted_price = :discountedPrice, stock = :stock,
+         price = :price, cost_price = :costPrice, discounted_price = :discountedPrice, stock = :stock,
          status = :status, image = :image, description = :description, tag = :tag,
          rating = :rating, is_featured = :isFeatured, sort_order = :sortOrder, sales = :sales,
          tax_code_id = :taxCodeId, tax_mode = :taxMode, addon_mode = :addonMode,

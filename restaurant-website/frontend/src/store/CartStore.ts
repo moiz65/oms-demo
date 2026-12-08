@@ -21,6 +21,8 @@ export type OfferBundleLine = {
 export type CartItem = {
   id: string;
   productId: string;
+  variationId?: string;
+  hasUncostedExtras?: boolean;
   name: string;
   desc: string;
   price: number;

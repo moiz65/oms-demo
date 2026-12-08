@@ -37,11 +37,12 @@ import {
 import { apiBranchParams } from '@/lib/branches'
 import { fetchReportData } from '@/lib/api'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/formatters'
+import { ProfitSummary } from '@/features/reports/ProfitSummary'
 
 const REPORTS = [
   { id: 'sales', label: 'Sales Report', description: 'Sales and order totals by day.' },
   { id: 'top-products', label: 'Top Selling Products', description: 'Best-selling products by quantity and revenue.' },
-  { id: 'best-customers', label: 'Best Customers', description: 'Customers ranked by delivered sales.' },
+  { id: 'best-customers', label: 'Best Customers', description: 'New, VIP, recurring, dormant, and one-time customers.' },
   { id: 'pos-sales', label: 'POS Sales Summary', description: 'Walk-in and point-of-sale orders.' },
   { id: 'on-call-sales', label: 'On Call Sales', description: 'Orders taken from the On call channel.' },
   { id: 'foodpanda-sales', label: 'Foodpanda Sales', description: 'Orders taken from the Foodpanda channel.' },
@@ -49,6 +50,17 @@ const REPORTS = [
   { id: 'abandoned-carts', label: 'Abandoned Carts Report', description: 'Incomplete checkouts and potential sales.' },
 ]
 const ORDER_SALES_REPORT_IDS = new Set(['pos-sales', 'on-call-sales', 'foodpanda-sales'])
+  { id: 'abandoned-carts', label: 'Abandoned Carts Report', description: 'Incomplete checkouts and potential sales.' },
+]
+
+const CUSTOMER_SUB_REPORTS = [
+  { id: 'new-customers', label: 'New Customers', description: 'Customers who joined in the last 30 days.' },
+  { id: 'vip-customers', label: 'VIP Customers', description: 'High-value customers (10+ orders or 10,000+ spent).' },
+  { id: 'recurring-customers', label: 'Recurring Customers', description: 'Active customers with 2+ orders in last 90 days.' },
+  { id: 'dormant-customers', label: 'Dormant Customers', description: 'Customers inactive for 90+ days.' },
+  { id: 'one-time-customers', label: 'One-Time Customers', description: 'Customers with exactly one order.' },
+]
+
 const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 
 function defaultDateRange() {
@@ -79,17 +91,58 @@ function columnsFor(type) {
       currency('revenue', 'Revenue'),
     ]
   }
-  if (type === 'best-customers') {
+  if (type === 'new-customers') {
     return [
       { header: 'Customer', key: 'name' },
       { header: 'Email', key: 'email' },
       { header: 'Phone', key: 'phone' },
-      { header: 'Delivered orders', key: 'orders' },
+      { header: 'Orders', key: 'orders' },
       currency('spent', 'Sales'),
+      date('joinedAt', 'Joined'),
       date('lastOrderAt', 'Last order'),
     ]
   }
   if (ORDER_SALES_REPORT_IDS.has(type)) {
+  if (type === 'vip-customers') {
+    return [
+      { header: 'Customer', key: 'name' },
+      { header: 'Email', key: 'email' },
+      { header: 'Phone', key: 'phone' },
+      { header: 'Orders', key: 'orders' },
+      currency('spent', 'Total spent'),
+      date('lastOrderAt', 'Last order'),
+    ]
+  }
+  if (type === 'recurring-customers') {
+    return [
+      { header: 'Customer', key: 'name' },
+      { header: 'Email', key: 'email' },
+      { header: 'Phone', key: 'phone' },
+      { header: 'Orders', key: 'orders' },
+      currency('spent', 'Total spent'),
+      date('lastOrderAt', 'Last order'),
+    ]
+  }
+  if (type === 'dormant-customers') {
+    return [
+      { header: 'Customer', key: 'name' },
+      { header: 'Email', key: 'email' },
+      { header: 'Phone', key: 'phone' },
+      { header: 'Total orders', key: 'orders' },
+      currency('spent', 'Lifetime spent'),
+      date('lastOrderAt', 'Last order'),
+    ]
+  }
+  if (type === 'one-time-customers') {
+    return [
+      { header: 'Customer', key: 'name' },
+      { header: 'Email', key: 'email' },
+      { header: 'Phone', key: 'phone' },
+      currency('spent', 'Order value'),
+      date('lastOrderAt', 'Order date'),
+    ]
+  }
+  if (type === 'pos-sales') {
     return [
       { header: 'Order', key: 'id' },
       date('date', 'Business date', formatDate),
@@ -168,10 +221,29 @@ function summaryCards(type, summary) {
       ['Quantity sold', summary.quantitySold],
       ['Revenue', formatCurrency(summary.revenue)],
     ],
-    'best-customers': [
-      ['Customers', summary.customers],
-      ['Delivered orders', summary.orders],
+    'new-customers': [
+      ['New customers', summary.customers],
+      ['Orders', summary.orders],
       ['Sales', formatCurrency(summary.revenue)],
+    ],
+    'vip-customers': [
+      ['VIP customers', summary.customers],
+      ['Orders', summary.orders],
+      ['Total spent', formatCurrency(summary.revenue)],
+    ],
+    'recurring-customers': [
+      ['Recurring customers', summary.customers],
+      ['Orders', summary.orders],
+      ['Total spent', formatCurrency(summary.revenue)],
+    ],
+    'dormant-customers': [
+      ['Dormant customers', summary.customers],
+      ['Total orders', summary.orders],
+      ['Lifetime spent', formatCurrency(summary.revenue)],
+    ],
+    'one-time-customers': [
+      ['One-time customers', summary.customers],
+      ['Total sales', formatCurrency(summary.revenue)],
     ],
     'pos-sales': [
       ['POS orders', summary.orders],
@@ -196,6 +268,16 @@ function downloadCsv(report, label) {
   const rows = report.rows || []
   const columns = columnsFor(report.type)
   const csvRows = [
+    ['Summary'],
+    ['Metric', 'Value'],
+    ...Object.entries(report.summary || {}),
+    ...(report.profit ? [
+      [],
+      ['Profit summary (sales include tax and delivery)'],
+      ...Object.entries(report.profit),
+    ] : []),
+    [],
+    ['Report data'],
     columns.map((column) => column.header),
     ...rows.map((row) => columns.map((column) => row[column.key])),
   ]
@@ -235,6 +317,11 @@ function addReportWorksheet(workbook, report, definition) {
   Object.entries(report.summary || {}).forEach(([key, value]) => {
     worksheet.addRow([key, value])
   })
+  if (report.profit) {
+    worksheet.addRow([])
+    worksheet.addRow(['Profit summary (sales include tax and delivery)'])
+    Object.entries(report.profit).forEach(([key, value]) => worksheet.addRow([key, value ?? '']))
+  }
 
   const columns = columnsFor(report.type)
   worksheet.addRow([])
@@ -270,8 +357,10 @@ function addReportWorksheet(workbook, report, definition) {
 
 async function downloadAllReportsXlsx(token, params) {
   const { default: ExcelJS } = await import('exceljs')
+  // Parent 'best-customers' has no standalone data; export its sub-reports instead.
+  const allDefinitions = [...REPORTS.filter((r) => r.id !== 'best-customers'), ...CUSTOMER_SUB_REPORTS]
   const reports = await Promise.all(
-    REPORTS.map(async (definition) => ({
+    allDefinitions.map(async (definition) => ({
       definition,
       report: await fetchReportData(token, definition.id, params),
     })),
@@ -300,13 +389,19 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
   const categoryData = useAppSelector(selectSalesByCategory)
   const branchStats = useAppSelector(selectCombinedBranchStats)
   const [activeReport, setActiveReport] = useState(REPORTS[0].id)
+  const [activeCustomerReport, setActiveCustomerReport] = useState(CUSTOMER_SUB_REPORTS[0].id)
   const [dateRange, setDateRange] = useState(defaultDateRange)
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(false)
   const [exportingAll, setExportingAll] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
-  const activeDefinition = REPORTS.find((item) => item.id === activeReport)
+
+  const effectiveReportId =
+    activeReport === 'best-customers' ? activeCustomerReport : activeReport
+  const effectiveDefinition =
+    REPORTS.find((item) => item.id === activeReport) ||
+    CUSTOMER_SUB_REPORTS.find((item) => item.id === activeCustomerReport)
 
   const loadReport = useCallback(async (signal) => {
     if (!token) return
@@ -314,7 +409,7 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
     setReport(null)
     setLoadError('')
     try {
-      const result = await fetchReportData(token, activeReport, {
+      const result = await fetchReportData(token, effectiveReportId, {
         ...dateRange,
         ...apiBranchParams(selectedBranchId),
       })
@@ -328,7 +423,7 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
     } finally {
       if (!signal.aborted) setLoading(false)
     }
-  }, [activeReport, dateRange, selectedBranchId, token])
+  }, [effectiveReportId, dateRange, selectedBranchId, token])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -359,6 +454,52 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
     }
   }
 
+  const renderReportBody = (reportType) => {
+    if (loading) {
+      return (
+        <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" /> Loading {effectiveDefinition?.label?.toLowerCase()}…
+        </div>
+      )
+    }
+    if (loadError) {
+      return (
+        <p role="alert" className="py-8 text-center text-sm text-destructive">
+          Could not load this report: {loadError}
+        </p>
+      )
+    }
+    if (!report) return null
+
+    return (
+      <>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {summaryCards(reportType, report.summary).map(([title, value]) => (
+            <StatCard key={title} title={title} value={value ?? 0} />
+          ))}
+        </div>
+        <ProfitSummary profit={report.profit} />
+        <DataTable
+          data={report.rows || []}
+          columns={columnsFor(reportType)}
+          pageSize={10}
+          searchKey={
+            reportType === 'pos-sales' || reportType === 'abandoned-carts'
+              ? 'customer'
+              : reportType === 'sales'
+                ? 'date'
+                : 'name'
+          }
+          searchPlaceholder="Search report..."
+          emptyMessage="No report data found for this date range."
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          Generated {formatDateTime(report.generatedAt)}
+        </p>
+      </>
+    )
+  }
+
   return (
     <div className="w-full min-w-0 space-y-6">
       {embedded ? (
@@ -372,7 +513,7 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => report && downloadCsv(report, activeDefinition.label)}
+              onClick={() => report && downloadCsv(report, effectiveDefinition.label)}
               disabled={!report || loading}
             >
               <Download className="mr-2 h-4 w-4" /> Export CSV
@@ -402,38 +543,38 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
           </div>
         </div>
       ) : (
-      <PageHeader
-        title="Reports"
-        description={
-          allMode
-            ? 'Analytics for every location. Select a report tab to load its data.'
-            : `Sales analytics for ${currentBranch?.name || 'this location'}`
-        }
-        action={
-          <div className="flex min-w-0 flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => report && downloadCsv(report, activeDefinition.label)}
-              disabled={!report || loading}
-            >
-              <Download className="mr-2 h-4 w-4" /> Export {activeDefinition.label} CSV
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleExportAll}
-              disabled={exportingAll || loading}
-            >
-              {exportingAll
-                ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                : <FileSpreadsheet className="mr-2 h-4 w-4" />}
-              {exportingAll ? 'Exporting all…' : 'Export All (Excel)'}
-            </Button>
-            <Button variant="outline" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-          </div>
-        }
-      />
+        <PageHeader
+          title="Reports"
+          description={
+            allMode
+              ? 'Analytics for every location. Select a report tab to load its data.'
+              : `Sales analytics for ${currentBranch?.name || 'this location'}`
+          }
+          action={
+            <div className="flex min-w-0 flex-wrap justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => report && downloadCsv(report, effectiveDefinition.label)}
+                disabled={!report || loading}
+              >
+                <Download className="mr-2 h-4 w-4" /> Export {effectiveDefinition.label} CSV
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleExportAll}
+                disabled={exportingAll || loading}
+              >
+                {exportingAll
+                  ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  : <FileSpreadsheet className="mr-2 h-4 w-4" />}
+                {exportingAll ? 'Exporting all…' : 'Export All (Excel)'}
+              </Button>
+              <Button variant="outline" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>
+                <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+            </div>
+          }
+        />
       )}
 
       <Card>
@@ -447,13 +588,13 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
             <Input id="report-date-to" name="dateTo" type="date" value={dateRange.dateTo} onChange={onDateChange} />
           </div>
           <p className="text-sm text-muted-foreground">
-            {activeDefinition.description} Leave dates blank to include all available data.
+            {effectiveDefinition.description} Leave dates blank to include all available data.
           </p>
         </CardContent>
       </Card>
 
       <Tabs value={activeReport} onValueChange={setActiveReport} className="min-w-0 space-y-4">
-        <TabsList className="grid h-auto w-full min-w-0 grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
+        <TabsList className="grid h-auto w-full min-w-0 grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
           {REPORTS.map((item) => (
             <TabsTrigger
               key={item.id}
@@ -467,20 +608,10 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
 
         {REPORTS.map((item) => (
           <TabsContent key={item.id} value={item.id} className="min-w-0 space-y-4">
-            {loading ? (
-              <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" /> Loading {item.label.toLowerCase()}…
-              </div>
-            ) : loadError ? (
-              <p role="alert" className="py-8 text-center text-sm text-destructive">
-                Could not load this report: {loadError}
-              </p>
-            ) : report ? (
-              <>
-                <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {summaryCards(item.id, report.summary).map(([title, value]) => (
-                    <StatCard key={title} title={title} value={value ?? 0} />
-                  ))}
+            {item.id === 'sales' ? (
+              loading ? (
+                <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+                  <Loader2 className="h-5 w-5 animate-spin" /> Loading sales…
                 </div>
                 {item.id === 'sales' ? (
                   <>
@@ -606,9 +737,162 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
                 />
                 <p className="text-right text-xs text-muted-foreground">
                   Generated {formatDateTime(report.generatedAt)}
+              ) : loadError ? (
+                <p role="alert" className="py-8 text-center text-sm text-destructive">
+                  Could not load this report: {loadError}
                 </p>
-              </>
-            ) : null}
+              ) : report ? (
+                <>
+                  <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {summaryCards('sales', report.summary).map(([title, value]) => (
+                      <StatCard key={title} title={title} value={value ?? 0} />
+                    ))}
+                  </div>
+                  <ProfitSummary profit={report.profit} />
+                  <Card className="w-full min-w-0 max-w-full">
+                    <CardHeader>
+                      <CardTitle>Sales details ({report.sales?.length || 0} delivered orders)</CardTitle>
+                    </CardHeader>
+                    <CardContent className="w-full min-w-0 max-w-full">
+                      <DataTable
+                        data={report.sales || []}
+                        columns={salesDetailColumns()}
+                        pageSize={10}
+                        searchKey="customer"
+                        searchPlaceholder="Search sales by customer..."
+                        emptyMessage="No delivered sales found for this date range."
+                      />
+                    </CardContent>
+                  </Card>
+                  <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                    <Card className="min-w-0">
+                      <CardHeader><CardTitle>Revenue Trend</CardTitle></CardHeader>
+                      <CardContent>
+                        <ResponsiveContainer width="100%" height={300}>
+                          <LineChart data={report.rows}>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                            <XAxis dataKey="date" className="text-xs" />
+                            <YAxis className="text-xs" tickFormatter={formatCurrency} />
+                            <Tooltip formatter={(value) => formatCurrency(value)} />
+                            <Line type="monotone" dataKey="revenue" stroke="var(--primary)" strokeWidth={2} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </CardContent>
+                    </Card>
+                    <Card className="min-w-0">
+                      <CardHeader><CardTitle>Orders per Day</CardTitle></CardHeader>
+                      <CardContent>
+                        <ResponsiveContainer width="100%" height={300}>
+                          <BarChart data={report.rows}>
+                            <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                            <XAxis dataKey="date" className="text-xs" />
+                            <YAxis className="text-xs" />
+                            <Tooltip />
+                            <Bar dataKey="orders" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </CardContent>
+                    </Card>
+                  </div>
+                  <Card>
+                    <CardHeader><CardTitle>Sales by Category</CardTitle></CardHeader>
+                    <CardContent>
+                      {categoryData.length ? (
+                        <ResponsiveContainer width="100%" height={300}>
+                          <PieChart>
+                            <Pie
+                              data={categoryData}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              outerRadius={100}
+                              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            >
+                              {categoryData.map((_, index) => (
+                                <Cell key={index} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip formatter={(value) => formatCurrency(value)} />
+                            <Legend />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      ) : (
+                        <p className="py-12 text-center text-sm text-muted-foreground">No category sales yet.</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                  {allMode ? (
+                    <Card>
+                      <CardHeader><CardTitle>By location</CardTitle></CardHeader>
+                      <CardContent>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="border-b text-left text-muted-foreground">
+                                <th className="pb-2 font-medium">Branch</th>
+                                <th className="pb-2 font-medium">Orders</th>
+                                <th className="pb-2 font-medium">Pending</th>
+                                <th className="pb-2 font-medium">Revenue</th>
+                                <th className="pb-2 font-medium">Share</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {branchStats.map((branch) => (
+                                <tr key={branch.id} className="border-b last:border-0">
+                                  <td className="py-2 font-medium">{branch.name}</td>
+                                  <td className="py-2">{branch.orders}</td>
+                                  <td className="py-2">{branch.pending}</td>
+                                  <td className="py-2">{formatCurrency(branch.revenue)}</td>
+                                  <td className="py-2">{branch.share.toFixed(1)}%</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ) : null}
+                  <DataTable
+                    data={report.rows || []}
+                    columns={columnsFor('sales')}
+                    pageSize={10}
+                    searchKey="date"
+                    searchPlaceholder="Search report..."
+                    emptyMessage="No report data found for this date range."
+                  />
+                  <p className="text-right text-xs text-muted-foreground">
+                    Generated {formatDateTime(report.generatedAt)}
+                  </p>
+                </>
+              ) : null
+            ) : item.id === 'best-customers' ? (
+              <Tabs
+                value={activeCustomerReport}
+                onValueChange={setActiveCustomerReport}
+                className="min-w-0 space-y-4"
+              >
+                <TabsList
+                  variant="line"
+                  className="flex w-full flex-nowrap justify-start overflow-x-auto"
+                >
+                  {CUSTOMER_SUB_REPORTS.map((sub) => (
+                    <TabsTrigger key={sub.id} value={sub.id} className="shrink-0">
+                      {sub.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+
+                {CUSTOMER_SUB_REPORTS.map((sub) => (
+                  <TabsContent key={sub.id} value={sub.id} className="min-w-0 space-y-4">
+                    <p className="text-sm text-muted-foreground">{sub.description}</p>
+                    {renderReportBody(sub.id)}
+                  </TabsContent>
+                ))}
+              </Tabs>
+            ) : (
+              renderReportBody(item.id)
+            )}
           </TabsContent>
         ))}
       </Tabs>
@@ -616,4 +900,4 @@ export function ReportsDetailedPanel({ embedded = false } = {}) {
   )
 }
 
-export default ReportsDetailedPanel
+export default ReportsDetailedPanel;

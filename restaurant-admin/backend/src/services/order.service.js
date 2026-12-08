@@ -19,6 +19,7 @@ import {
 import * as catalog from '../models/catalog.model.js'
 import { quoteCart } from './pricing.service.js'
 import { getBusinessDateForOrder, getShiftWindowForDate } from '../utils/branchHours.js'
+import { captureOrderCosts } from './profit.service.js'
 import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
 
@@ -317,13 +318,16 @@ export async function createOrder(payload) {
       branchId: payload.branchId || null,
       createdAt: payload.createdAt,
     })
+    
+    const costs = await captureOrderCosts(connection, items, quote.lines, payload.notes, payload.importMode)
     const normalizedItems = buildOrderItems(
       orderId,
-      quote.lines.map((l) => ({
+      quote.lines.map((l, index) => ({
         productId: l.productId,
         name: l.name,
         qty: l.qty,
         price: l.price,
+        ...costs[index],
       }))
     )
 
