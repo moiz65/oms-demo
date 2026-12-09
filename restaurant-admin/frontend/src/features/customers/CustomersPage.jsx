@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowDownUp, Eye, MoreHorizontal, Search, X } from 'lucide-react'
+import { ArrowDownUp, Eye, Mail, MoreHorizontal, Phone, Search, Trash2, X } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
+import { StatusBadge } from '@/components/shared/StatusBadge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
@@ -31,7 +32,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addCustomer, deleteCustomer, setCustomers } from '@/store/slices/customersSlice'
 import { deleteDemoCustomer } from '@/store/slices/branchesSlice'
 import { selectAuth, selectCustomers, selectIsAllBranches, selectOrders, selectSelectedBranchId, selectWriteBranchId } from '@/store/selectors'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { formatCurrency, formatDate, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
 import { createCustomer, deleteCustomerRequest, fetchCustomers } from '@/lib/api'
 import { BranchBadge } from '@/components/shared/BranchBadge'
@@ -44,6 +45,33 @@ function displayContact(value) {
   if (!v) return '—'
   if (/@(guest|saved|pos)\.local$/i.test(v)) return '—'
   return v
+}
+
+function DetailRow({ label, value }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-medium break-words">{value}</p>
+    </div>
+  )
+}
+
+function DetailSection({ title, children }) {
+  return (
+    <section className="rounded-xl border bg-card/40 p-3.5 space-y-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function StatTile({ label, value }) {
+  return (
+    <div className="rounded-xl border bg-card/40 p-3 text-center">
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm font-semibold tabular-nums">{value}</p>
+    </div>
+  )
 }
 
 const SORT_OPTIONS = [
@@ -222,7 +250,7 @@ export default function CustomersPage() {
             </DropdownMenuItem>
             {canEdit ? (
               <DropdownMenuItem className="text-destructive" onClick={() => setDeleteId(r.id)}>
-                Delete
+                <Trash2 className="mr-2 h-4 w-4" /> Delete
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>
@@ -344,31 +372,52 @@ export default function CustomersPage() {
       </FormDialog>
 
       <Sheet open={!!selected} onOpenChange={() => setSelected(null)}>
-        <SheetContent className="overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>{selected?.name}</SheetTitle>
+        <SheetContent className="sm:max-w-md overflow-y-auto p-0">
+          <SheetHeader className="border-b px-4 py-4 pr-12">
+            <SheetTitle className="text-lg">{selected?.name || 'Customer'}</SheetTitle>
+            <p className="text-xs text-muted-foreground">Customer details</p>
           </SheetHeader>
           {selected && (
-            <div className="mt-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div><p className="text-muted-foreground">Email</p><p>{displayContact(selected.email)}</p></div>
-                <div><p className="text-muted-foreground">Phone</p><p>{displayContact(selected.phone)}</p></div>
-                <div><p className="text-muted-foreground">Total Orders</p><p>{selected.totalOrders}</p></div>
-                <div><p className="text-muted-foreground">Total Spent</p><p>{formatCurrency(selected.spent)}</p></div>
+            <div className="space-y-3 p-4">
+              <div className="grid grid-cols-3 gap-2">
+                <StatTile label="Orders" value={selected.totalOrders ?? 0} />
+                <StatTile label="Total spent" value={formatCurrency(selected.spent)} />
+                <StatTile label="Joined" value={formatDate(selected.joinedAt)} />
               </div>
-              <div>
-                <p className="font-medium mb-2">Order History ({customerOrders.length})</p>
+
+              <DetailSection title="Contact">
+                <div className="grid grid-cols-1 gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <DetailRow label="Email" value={displayContact(selected.email)} />
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <DetailRow label="Phone" value={displayContact(selected.phone)} />
+                  </div>
+                </div>
+              </DetailSection>
+
+              <DetailSection title={`Order history (${customerOrders.length})`}>
                 {customerOrders.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No orders yet</p>
                 ) : (
-                  customerOrders.map((o) => (
-                    <div key={o.id} className="flex justify-between py-2 border-b text-sm">
-                      <span>{o.id}</span>
-                      <span>{formatCurrency(o.total)}</span>
-                    </div>
-                  ))
+                  <ul className="divide-y">
+                    {customerOrders.map((o) => (
+                      <li key={o.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-mono text-xs font-semibold">{formatOrderId(o.id)}</p>
+                          <p className="text-xs text-muted-foreground">{formatDateTime(o.createdAt)}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <StatusBadge status={o.status} />
+                          <span className="text-sm font-semibold tabular-nums">{formatCurrency(o.total)}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </div>
+              </DetailSection>
             </div>
           )}
         </SheetContent>

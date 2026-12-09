@@ -3,6 +3,7 @@ import { findAllOrders } from '../models/order.model.js'
 import { findAllBranches, findAllCarts } from '../models/catalog.model.js'
 import { findAllCustomers } from '../models/customer.model.js'
 import { findAllExpenses } from '../models/expense.model.js'
+import { getProfitRows, getProfitSummary, summarizeProfit } from './profit.service.js'
 import {
   getShiftWindowForDate,
   karachiDateString,
@@ -52,6 +53,7 @@ function buildItemBreakdown(orders) {
 function summarizeOrders(orders) {
   const byStatus = {
     pending: 0,
+    received: 0,
     confirmed: 0,
     preparing: 0,
     on_the_way: 0,
@@ -174,8 +176,8 @@ export async function getProfitAndLoss(query = {}, actor = null) {
     if (!branches.length) throw new ApiError(404, 'Branch not found or not accessible')
   }
 
-  const orderFrom = `${from}T00:00:00.000Z`
-  const orderToExclusive = `${addDays(to, 1)}T00:00:00.000Z`
+  const orderFrom = new Date(`${from}T00:00:00+05:00`).toISOString().slice(0, 19).replace('T', ' ')
+  const orderToExclusive = new Date(`${addDays(to, 1)}T00:00:00+05:00`).toISOString().slice(0, 19).replace('T', ' ')
 
   const byBranch = []
   const dailyMap = new Map()
@@ -195,8 +197,15 @@ export async function getProfitAndLoss(query = {}, actor = null) {
     ])
     const sales = summarizeOrders(orders)
     const expenseSummary = summarizeExpenses(expenses)
-    const net = sales.grossSales - expenseSummary.total
-    const marginPct = sales.grossSales > 0 ? (net / sales.grossSales) * 100 : null
+    const profitRows = await getProfitRows(orders)
+    const profit = summarizeProfit(orders, profitRows)
+    const rowsByOrder = new Map()
+    for (const item of profitRows) {
+      if (!rowsByOrder.has(item.order_id)) rowsByOrder.set(item.order_id, [])
+      rowsByOrder.get(item.order_id).push(item)
+    }
+    const net = profit.grossProfit == null ? null : profit.grossProfit - expenseSummary.total
+    const marginPct = sales.grossSales > 0 && net != null ? (net / sales.grossSales) * 100 : null
 
     byBranch.push({
       branchId: branch.id,
@@ -206,6 +215,11 @@ export async function getProfitAndLoss(query = {}, actor = null) {
       deliveredOrders: sales.deliveredCount,
       avgTicket: sales.avgTicket,
       expenses: expenseSummary.total,
+      cost: profit.cost,
+      knownCost: profit.knownCost,
+      grossProfit: profit.grossProfit,
+      unknownItems: profit.unknownItems,
+      estimatedItems: profit.estimatedItems,
       expenseCount: expenseSummary.count,
       net,
       marginPct,
@@ -216,27 +230,35 @@ export async function getProfitAndLoss(query = {}, actor = null) {
 
     for (const o of orders) {
       if (String(o.status || '').toLowerCase() !== 'delivered') continue
-      const day = String(o.createdAt || '').slice(0, 10)
+      const timestamp = new Date(o.createdAt)
+      const day = Number.isFinite(timestamp.getTime()) ? karachiDateString(timestamp) : ''
       if (!day) continue
-      if (!dailyMap.has(day)) dailyMap.set(day, { date: day, revenue: 0, expenses: 0, net: 0 })
-      dailyMap.get(day).revenue += num(o.total)
+      if (!dailyMap.has(day)) dailyMap.set(day, { date: day, revenue: 0, expenses: 0, knownCost: 0, unknownItems: 0 })
+      const dailyProfit = summarizeProfit([o], rowsByOrder.get(o.id) || [])
+      const dailyRow = dailyMap.get(day)
+      dailyRow.revenue += num(o.total)
+      dailyRow.knownCost += dailyProfit.knownCost
+      dailyRow.unknownItems += dailyProfit.unknownItems
     }
     for (const e of expenses) {
       const day = e.expenseDate
       if (!day) continue
-      if (!dailyMap.has(day)) dailyMap.set(day, { date: day, revenue: 0, expenses: 0, net: 0 })
+      if (!dailyMap.has(day)) dailyMap.set(day, { date: day, revenue: 0, expenses: 0, knownCost: 0, unknownItems: 0 })
       dailyMap.get(day).expenses += num(e.amount)
     }
   }
 
   const daily = [...dailyMap.values()]
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((d) => ({ ...d, net: d.revenue - d.expenses }))
+    .map((d) => ({ ...d, net: d.unknownItems ? null : d.revenue - d.knownCost - d.expenses }))
 
   const totals = byBranch.reduce(
     (acc, b) => {
       acc.revenue += b.revenue
       acc.expenses += b.expenses
+      acc.knownCost += b.knownCost
+      acc.unknownItems += b.unknownItems
+      acc.estimatedItems += b.estimatedItems
       acc.deliveredOrders += b.deliveredOrders
       acc.expenseCount += b.expenseCount
       for (const [k, v] of Object.entries(b.expensesByCategory || {})) {
@@ -253,6 +275,9 @@ export async function getProfitAndLoss(query = {}, actor = null) {
     {
       revenue: 0,
       expenses: 0,
+      knownCost: 0,
+      unknownItems: 0,
+      estimatedItems: 0,
       deliveredOrders: 0,
       expenseCount: 0,
       expensesByCategory: {},
@@ -260,9 +285,11 @@ export async function getProfitAndLoss(query = {}, actor = null) {
       salesByPayment: {},
     },
   )
-  totals.net = totals.revenue - totals.expenses
+  totals.cost = totals.unknownItems ? null : totals.knownCost
+  totals.grossProfit = totals.cost == null ? null : totals.revenue - totals.cost
+  totals.net = totals.grossProfit == null ? null : totals.grossProfit - totals.expenses
   totals.avgTicket = totals.deliveredOrders ? totals.revenue / totals.deliveredOrders : 0
-  totals.marginPct = totals.revenue > 0 ? (totals.net / totals.revenue) * 100 : null
+  totals.marginPct = totals.revenue > 0 && totals.net != null ? (totals.net / totals.revenue) * 100 : null
   totals.expenseRatio =
     totals.revenue > 0 ? (totals.expenses / totals.revenue) * 100 : null
 
@@ -275,6 +302,11 @@ export async function getProfitAndLoss(query = {}, actor = null) {
     kpis: {
       revenue: totals.revenue,
       expenses: totals.expenses,
+      cost: totals.cost,
+      knownCost: totals.knownCost,
+      grossProfit: totals.grossProfit,
+      unknownItems: totals.unknownItems,
+      estimatedItems: totals.estimatedItems,
       netProfit: totals.net,
       marginPct: totals.marginPct,
       expenseRatio: totals.expenseRatio,
@@ -284,6 +316,8 @@ export async function getProfitAndLoss(query = {}, actor = null) {
     },
     statement: [
       { label: 'Gross sales (delivered)', amount: totals.revenue, type: 'revenue' },
+      { label: 'Product costs', amount: totals.cost == null ? null : -totals.cost, type: 'expense' },
+      { label: 'Gross profit', amount: totals.grossProfit, type: 'net' },
       { label: 'Operating expenses', amount: -totals.expenses, type: 'expense' },
       { label: 'Net operating profit', amount: totals.net, type: 'net' },
     ],
@@ -301,7 +335,7 @@ export async function getProfitAndLoss(query = {}, actor = null) {
   }
 }
 
-function buildBranchClosing(branch, window, orders, expenses) {
+function buildBranchClosing(branch, window, orders, expenses, profit) {
   const sales = summarizeOrders(orders)
   const expenseSummary = summarizeExpenses(expenses)
   return {
@@ -320,6 +354,7 @@ function buildBranchClosing(branch, window, orders, expenses) {
       hoursLabel: window.hoursLabel || formatHoursRange(branch.opensAt, branch.closesAt) || 'Full day',
     },
     sales,
+    profit,
     expenses: expenseSummary,
     netSalesAfterExpenses: sales.grossSales - expenseSummary.total,
     orderIds: orders.map((o) => o.id),
@@ -345,6 +380,7 @@ function combineClosings(branches, businessDate) {
       hoursLabel: 'Per-branch shift windows',
     },
     sales: { ...emptySales, byStatus: { ...emptySales.byStatus }, bySource: {}, byPayment: {} },
+    profit: { sales: 0, knownCost: 0, cost: 0, grossProfit: 0, unknownItems: 0, estimatedItems: 0 },
     expenses: { ...emptyExpenses, byMethod: {} },
     netSalesAfterExpenses: 0,
     orderIds: [],
@@ -355,6 +391,10 @@ function combineClosings(branches, businessDate) {
 
   for (const b of branches) {
     const s = b.sales
+    combined.profit.sales += b.profit.sales
+    combined.profit.knownCost += b.profit.knownCost
+    combined.profit.unknownItems += b.profit.unknownItems
+    combined.profit.estimatedItems += b.profit.estimatedItems
     combined.sales.totalOrders += s.totalOrders
     combined.sales.deliveredCount += s.deliveredCount
     combined.sales.walkInCount += s.walkInCount
@@ -400,6 +440,8 @@ function combineClosings(branches, businessDate) {
     ? combined.sales.grossSales / combined.sales.deliveredCount
     : 0
   combined.sales.itemBreakdown = [...itemMap.values()].sort((a, b) => b.revenue - a.revenue)
+  combined.profit.cost = combined.profit.unknownItems ? null : combined.profit.knownCost
+  combined.profit.grossProfit = combined.profit.cost == null ? null : combined.profit.sales - combined.profit.cost
   combined.netSalesAfterExpenses = combined.sales.grossSales - combined.expenses.total
   return combined
 }
@@ -442,7 +484,7 @@ export async function getShiftClosing(query = {}, actor = null) {
       from: businessDate,
       to: businessDate,
     })
-    closings.push(buildBranchClosing(branch, window, orders, expenses))
+    closings.push(buildBranchClosing(branch, window, orders, expenses, await getProfitSummary(orders)))
   }
 
   const combined = combineClosings(closings, businessDate)
@@ -461,10 +503,51 @@ const REPORT_TYPES = new Set([
   'sales',
   'top-products',
   'best-customers',
+  'new-customers',
+  'vip-customers',
+  'recurring-customers',
+  'dormant-customers',
+  'one-time-customers',
   'pos-sales',
+  'on-call-sales',
+  'foodpanda-sales',
   'customers',
   'abandoned-carts',
 ])
+
+const CHANNEL_REPORT_TYPES = {
+  'on-call-sales': 'on-call',
+  'foodpanda-sales': 'foodpanda',
+}
+
+const CHANNEL_LABELS = {
+  'walk-in': 'Walk-in / POS',
+  'on-call': 'On call',
+  foodpanda: 'Foodpanda',
+}
+
+function buildOrderSalesReport(type, period, orders, branchesById, rowSource) {
+  const delivered = orders.filter((order) => order.status === 'delivered')
+  const revenue = delivered.reduce((sum, order) => sum + num(order.total), 0)
+  return makeReport(type, period, {
+    orders: orders.length,
+    deliveredOrders: delivered.length,
+    revenue,
+    averageOrderValue: delivered.length ? revenue / delivered.length : 0,
+  }, orders.map((order) => ({
+    id: order.id,
+    date: getBusinessDateForOrder(
+      order.createdAt,
+      branchesById.get(order.branchId)?.opensAt,
+      branchesById.get(order.branchId)?.closesAt,
+    ),
+    createdAt: order.createdAt,
+    customer: order.customerName || 'Walk-in',
+    status: order.status,
+    total: num(order.total),
+    source: rowSource(order),
+  })))
+}
 
 function parseReportDate(value, field) {
   if (!value) return null
@@ -499,7 +582,7 @@ function dateQuery(query) {
   return {
     dateFrom,
     dateTo,
-    from: dateFrom ? `${dateFrom} 00:00:00` : undefined,
+    from: dateFrom ? `${addDays(dateFrom, -1)} 00:00:00` : undefined,
     // Include the following calendar day for orders after midnight in an overnight business day.
     to: dateTo ? `${nextDate(nextDate(dateTo))} 00:00:00` : undefined,
   }
@@ -563,9 +646,22 @@ function makeReport(type, query, summary, rows) {
   }
 }
 
+async function withProfit(report, orders) {
+  report.profit = await getProfitSummary(orders)
+  return report
+}
+
 export async function getReportData(type, query = {}, actor = null) {
   if (!REPORT_TYPES.has(type)) throw new ApiError(404, 'Report not found')
-  const period = dateQuery(query)
+  const currentBusinessDay = query.currentBusinessDay === 'true'
+  if (currentBusinessDay && (type !== 'sales' || query.dateFrom || query.dateTo)) {
+    throw new ApiError(400, 'Current business day is only available for sales without a date range')
+  }
+  const now = new Date()
+  const today = karachiDateString(now)
+  const period = currentBusinessDay
+    ? dateQuery({ dateFrom: addDays(today, -1), dateTo: today })
+    : dateQuery(query)
   const branchScope = await reportBranchIds(query, actor)
   const orderFilters = { from: period.from, to: period.to }
   const orders = await fetchScopedRows(
@@ -577,6 +673,9 @@ export async function getReportData(type, query = {}, actor = null) {
     ? orders.filter((order) => {
         const branch = branchesById.get(order.branchId)
         const date = getBusinessDateForOrder(order.createdAt, branch?.opensAt, branch?.closesAt)
+        if (currentBusinessDay) {
+          return date === getBusinessDateForOrder(now, branch?.opensAt, branch?.closesAt)
+        }
         return inReportDateRange(date, period.dateFrom, period.dateTo)
       })
     : orders
@@ -603,6 +702,7 @@ export async function getReportData(type, query = {}, actor = null) {
       revenue,
       averageOrderValue: delivered.length ? revenue / delivered.length : 0,
     }, [...days.values()].sort((a, b) => a.date.localeCompare(b.date)))
+    if (currentBusinessDay) report.currentBusinessDay = true
     report.sales = delivered.map((order) => ({
       id: order.id,
       businessDate: getBusinessDateForOrder(
@@ -622,7 +722,7 @@ export async function getReportData(type, query = {}, actor = null) {
       total: num(order.total),
       status: order.status,
     }))
-    return report
+    return withProfit(report, delivered)
   }
 
   if (type === 'top-products') {
@@ -641,11 +741,11 @@ export async function getReportData(type, query = {}, actor = null) {
       }
     }
     const rows = [...products.values()].sort((a, b) => b.quantity - a.quantity)
-    return makeReport(type, period, {
+    return withProfit(makeReport(type, period, {
       products: rows.length,
       quantitySold: rows.reduce((sum, row) => sum + row.quantity, 0),
       revenue: rows.reduce((sum, row) => sum + row.revenue, 0),
-    }, rows)
+    }, rows), delivered)
   }
 
   if (type === 'best-customers') {
@@ -664,12 +764,202 @@ export async function getReportData(type, query = {}, actor = null) {
     const rows = [...ordersByCustomer.values()].sort((a, b) =>
       b.spent - a.spent,
     )
-    return makeReport(type, period, {
+    return withProfit(makeReport(type, period, {
       customers: rows.length,
       orders: rows.reduce((sum, row) => sum + row.orders, 0),
       revenue: rows.reduce((sum, row) => sum + row.spent, 0),
-    }, rows)
+    }, rows), eligibleOrders)
   }
+
+  if (type === 'new-customers') {
+    const ordersByCustomer = new Map()
+    const eligibleOrders = delivered.filter((order) => order.customerId)
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 30)
+    
+    for (const order of eligibleOrders) {
+      const customer = orderCustomer(order)
+      if (!ordersByCustomer.has(customer.id)) {
+        ordersByCustomer.set(customer.id, { ...customer, orders: 0, spent: 0, lastOrderAt: order.createdAt, joinedAt: order.createdAt })
+      }
+      const row = ordersByCustomer.get(customer.id)
+      row.orders += 1
+      row.spent += num(order.total)
+      if (String(order.createdAt) > String(row.lastOrderAt)) row.lastOrderAt = order.createdAt
+      if (String(order.createdAt) < String(row.joinedAt)) row.joinedAt = order.createdAt
+    }
+    
+    const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().slice(0, 10)
+    const rows = [...ordersByCustomer.values()]
+      .filter((customer) => String(customer.joinedAt).slice(0, 10) >= thirtyDaysAgoStr)
+      .sort((a, b) => String(b.joinedAt).localeCompare(String(a.joinedAt)))
+    
+    return withProfit(makeReport(type, period, {
+      customers: rows.length,
+      orders: rows.reduce((sum, row) => sum + row.orders, 0),
+      revenue: rows.reduce((sum, row) => sum + row.spent, 0),
+    }, rows), eligibleOrders)
+  }
+
+  if (type === 'vip-customers') {
+    const ordersByCustomer = new Map()
+    const eligibleOrders = delivered.filter((order) => order.customerId)
+    
+    for (const order of eligibleOrders) {
+      const customer = orderCustomer(order)
+      if (!ordersByCustomer.has(customer.id)) {
+        ordersByCustomer.set(customer.id, { ...customer, orders: 0, spent: 0, lastOrderAt: order.createdAt })
+      }
+      const row = ordersByCustomer.get(customer.id)
+      row.orders += 1
+      row.spent += num(order.total)
+      if (String(order.createdAt) > String(row.lastOrderAt)) row.lastOrderAt = order.createdAt
+    }
+    
+    const rows = [...ordersByCustomer.values()]
+      .filter((customer) => customer.spent >= 10000 || customer.orders >= 10)
+      .sort((a, b) => b.spent - a.spent)
+    
+    return withProfit(makeReport(type, period, {
+      customers: rows.length,
+      orders: rows.reduce((sum, row) => sum + row.orders, 0),
+      revenue: rows.reduce((sum, row) => sum + row.spent, 0),
+    }, rows), eligibleOrders)
+  }
+
+  if (type === 'recurring-customers') {
+    const ordersByCustomer = new Map()
+    const allCustomerOrders = businessDateOrders.filter((order) => order.customerId && order.status === 'delivered')
+    const ninetyDaysAgo = new Date()
+    ninetyDaysAgo.setUTCDate(ninetyDaysAgo.getUTCDate() - 90)
+    const ninetyDaysAgoStr = ninetyDaysAgo.toISOString().slice(0, 10)
+    
+    for (const order of allCustomerOrders) {
+      const customer = orderCustomer(order)
+      if (!ordersByCustomer.has(customer.id)) {
+        ordersByCustomer.set(customer.id, { ...customer, orders: 0, spent: 0, lastOrderAt: order.createdAt })
+      }
+      const row = ordersByCustomer.get(customer.id)
+      row.orders += 1
+      row.spent += num(order.total)
+      if (String(order.createdAt) > String(row.lastOrderAt)) row.lastOrderAt = order.createdAt
+    }
+    
+    const rows = [...ordersByCustomer.values()]
+      .filter((customer) => customer.orders >= 2 && String(customer.lastOrderAt).slice(0, 10) >= ninetyDaysAgoStr)
+      .sort((a, b) => b.spent - a.spent)
+    
+    return withProfit(makeReport(type, period, {
+      customers: rows.length,
+      orders: rows.reduce((sum, row) => sum + row.orders, 0),
+      revenue: rows.reduce((sum, row) => sum + row.spent, 0),
+    }, rows), allCustomerOrders)
+  }
+
+  if (type === 'dormant-customers') {
+    const ordersByCustomer = new Map()
+    const allCustomerOrders = businessDateOrders.filter((order) => order.customerId && order.status === 'delivered')
+    const ninetyDaysAgo = new Date()
+    ninetyDaysAgo.setUTCDate(ninetyDaysAgo.getUTCDate() - 90)
+    const ninetyDaysAgoStr = ninetyDaysAgo.toISOString().slice(0, 10)
+    
+    for (const order of allCustomerOrders) {
+      const customer = orderCustomer(order)
+      if (!ordersByCustomer.has(customer.id)) {
+        ordersByCustomer.set(customer.id, { ...customer, orders: 0, spent: 0, lastOrderAt: order.createdAt })
+      }
+      const row = ordersByCustomer.get(customer.id)
+      row.orders += 1
+      row.spent += num(order.total)
+      if (String(order.createdAt) > String(row.lastOrderAt)) row.lastOrderAt = order.createdAt
+    }
+    
+    const rows = [...ordersByCustomer.values()]
+      .filter((customer) => customer.orders >= 1 && String(customer.lastOrderAt).slice(0, 10) < ninetyDaysAgoStr)
+      .sort((a, b) => String(b.lastOrderAt).localeCompare(String(a.lastOrderAt)))
+    
+    return withProfit(makeReport(type, period, {
+      customers: rows.length,
+      orders: rows.reduce((sum, row) => sum + row.orders, 0),
+      revenue: rows.reduce((sum, row) => sum + row.spent, 0),
+    }, rows), allCustomerOrders)
+  }
+
+ 
+if (type === 'one-time-customers') {
+  const ordersByCustomer = new Map()
+
+  // Only consider delivered orders with a registered customer.
+  const eligibleOrders = delivered.filter(
+    (order) => order.customerId
+  )
+
+  for (const order of eligibleOrders) {
+    const customer = orderCustomer(order)
+
+    // Skip invalid customer IDs.
+    if (!customer.id) continue
+
+    if (!ordersByCustomer.has(customer.id)) {
+      ordersByCustomer.set(customer.id, {
+        ...customer,
+        orders: 0,
+        spent: 0,
+        lastOrderAt: order.createdAt || null,
+      })
+    }
+
+    const row = ordersByCustomer.get(customer.id)
+
+    // Count delivered orders and total spending.
+    row.orders += 1
+    row.spent += num(order.total)
+
+    // Keep the latest order date.
+    const currentDate = new Date(order.createdAt || 0).getTime()
+    const previousDate = new Date(row.lastOrderAt || 0).getTime()
+
+    if (
+      Number.isFinite(currentDate) &&
+      (!Number.isFinite(previousDate) || currentDate > previousDate)
+    ) {
+      row.lastOrderAt = order.createdAt
+    }
+  }
+
+  // Customers with exactly one delivered order in the selected period.
+  const rows = [...ordersByCustomer.values()]
+    .filter((customer) => customer.orders === 1)
+    .sort((a, b) => {
+      const dateA = new Date(a.lastOrderAt || 0).getTime()
+      const dateB = new Date(b.lastOrderAt || 0).getTime()
+
+      return (
+        (Number.isFinite(dateB) ? dateB : 0) -
+        (Number.isFinite(dateA) ? dateA : 0)
+      )
+    })
+
+  // Calculate report summary.
+  const summary = {
+    customers: rows.length,
+    orders: rows.length,
+    revenue: rows.reduce(
+      (sum, customer) => sum + num(customer.spent),
+      0
+    ),
+  }
+
+  const report = makeReport(
+    type,
+    period,
+    summary,
+    rows
+  )
+
+  return withProfit(report, eligibleOrders)
+}
+
 
   if (type === 'pos-sales') {
     const posOrders = businessDateOrders.filter((order) =>
@@ -677,9 +967,18 @@ export async function getReportData(type, query = {}, actor = null) {
       !order.customerId ||
       /source:\s*pos|walk-?in/i.test(String(order.notes || '')),
     )
+    return buildOrderSalesReport(type, period, posOrders, branchesById, (order) =>
+      !order.customerId ? 'POS' : order.source || 'POS',
+    )
+  }
+
+  if (CHANNEL_REPORT_TYPES[type]) {
+    const channel = CHANNEL_REPORT_TYPES[type]
+    const channelOrders = businessDateOrders.filter((order) => order.channel === channel)
+    return buildOrderSalesReport(type, period, channelOrders, branchesById, () => CHANNEL_LABELS[channel])
     const posDelivered = posOrders.filter((order) => order.status === 'delivered')
     const revenue = posDelivered.reduce((sum, order) => sum + num(order.total), 0)
-    return makeReport(type, period, {
+    return withProfit(makeReport(type, period, {
       orders: posOrders.length,
       deliveredOrders: posDelivered.length,
       revenue,
@@ -696,7 +995,7 @@ export async function getReportData(type, query = {}, actor = null) {
       status: order.status,
       total: num(order.total),
       source: !order.customerId ? 'POS' : order.source || 'POS',
-    })))
+    }))), posDelivered)
   }
 
   if (type === 'customers') {

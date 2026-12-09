@@ -48,6 +48,8 @@ export function generateId(prefix = 'id') {
 export function formatOrderId(id) {
   if (!id) return '—'
   const raw = String(id).trim().replace(/^#/, '')
+  // DRAFT is a placeholder used before an order is punched — never show it on slips
+  if (!raw || raw === 'DRAFT') return '—'
   if (!raw.includes('_') && raw.length <= 12) return raw.toUpperCase()
   const parts = raw.split('_')
   const short = parts.length > 1 ? parts[parts.length - 1] : raw

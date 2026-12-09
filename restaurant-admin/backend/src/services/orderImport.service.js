@@ -8,7 +8,7 @@ import {
   writeProductsWorksheet,
 } from './productImport.service.js'
 
-const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
+const VALID_STATUSES = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
 const VALID_PAYMENTS = ['cash', 'card', 'debit', 'credit', 'online', 'Cash', 'Card', 'Online']
 const VALID_DELIVERY = ['pickup', 'delivery']
 const VALID_SOURCES = ['admin', 'website', 'pos']

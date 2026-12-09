@@ -1,8 +1,8 @@
 import crypto from 'crypto'
 import pool from '../config/database.js'
-import { mapOrder, mapOrderItem } from '../utils/mappers.js'
+import { mapOrder } from '../utils/mappers.js'
 
-const UPCOMING_STATUSES = ['pending', 'confirmed', 'preparing', 'on_the_way']
+const UPCOMING_STATUSES = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way']
 const REJECTED_STATUSES = ['rejected', 'cancelled']
 const DELIVERED_STATUSES = ['delivered']
 
@@ -15,7 +15,7 @@ export async function findOrderItems(orderIds) {
   const map = new Map()
   for (const row of rows) {
     if (!map.has(row.order_id)) map.set(row.order_id, [])
-    map.get(row.order_id).push(mapOrderItem(row))
+    map.get(row.order_id).push(row)
   }
   return map
 }
@@ -58,6 +58,10 @@ export async function findAllOrders(filters = {}) {
     sql += ' AND branch_id = :branchId'
     queryParams.branchId = filters.branchId
   }
+  if (filters.channel) {
+    sql += ' AND channel = :channel'
+    queryParams.channel = filters.channel
+  }
   if (filters.from) {
     sql += ' AND created_at >= :from'
     queryParams.from = filters.from
@@ -93,20 +97,20 @@ export async function insertOrder(connection, order, items) {
   await connection.query(
     `INSERT INTO orders (
       id, customer_id, customer_name, customer_email, customer_phone,
-      status, subtotal, offer_discount, coupon_discount, coupon_code, tax_amount, total,
-      notes, source, branch_id, delivery_type, shipping_fee, created_at
+      status, token_number, subtotal, offer_discount, coupon_discount, coupon_code, tax_amount, total,
+      notes, source, branch_id, delivery_type, channel, shipping_fee, created_at
     ) VALUES (
       :id, :customerId, :customerName, :customerEmail, :customerPhone,
-      :status, :subtotal, :offerDiscount, :couponDiscount, :couponCode, :taxAmount, :total,
-      :notes, :source, :branchId, :deliveryType, :shippingFee, :createdAt
+      :status, :tokenNumber, :subtotal, :offerDiscount, :couponDiscount, :couponCode, :taxAmount, :total,
+      :notes, :source, :branchId, :deliveryType, :channel, :shippingFee, :createdAt
     )`,
     order
   )
 
   for (const item of items) {
     await connection.query(
-      `INSERT INTO order_items (id, order_id, product_id, name, qty, price)
-       VALUES (:id, :orderId, :productId, :name, :qty, :price)`,
+      `INSERT INTO order_items (id, order_id, product_id, name, qty, price, cost_price, cost_captured)
+       VALUES (:id, :orderId, :productId, :name, :qty, :price, :costPrice, :costCaptured)`,
       item
     )
   }
@@ -172,6 +176,8 @@ export function buildOrderItems(orderId, items) {
     name: item.name,
     qty: Number(item.qty) || 1,
     price: Number(item.price) || 0,
+    costPrice: item.costPrice ?? null,
+    costCaptured: item.costCaptured ? 1 : 0,
   }))
 }
 
@@ -207,7 +213,7 @@ export async function findAvailableRider() {
     `SELECT u.id, u.name,
        (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = 'on_the_way') AS on_road,
        (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id
-          AND o.status IN ('pending', 'confirmed', 'preparing', 'on_the_way')) AS open_count
+          AND o.status IN ('pending', 'received', 'confirmed', 'preparing', 'on_the_way')) AS open_count
      FROM users u WHERE u.role_id = 'role_rider' AND u.status = 'active'
      ORDER BY on_road, open_count, u.name LIMIT 1`,
   )

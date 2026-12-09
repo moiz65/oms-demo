@@ -23,6 +23,12 @@ cp .env.example .env
 
 Image uploads use Cloudinary when configured and the API's `/uploads` route otherwise. Locally uploaded email banners and logos are embedded in customer emails, so the API does not need to be publicly reachable over HTTPS for email images.
 
+Run `npm run db:migrate --prefix backend` before deploying product and order-item cost fields, then restart the backend. Cost prices may be left blank when unknown; product and variation selling prices control checkout prices.
+
+Profit summaries require `reports.view`. They use delivered order totals, including tax and delivery, less product costs captured when an order is placed; net profit also subtracts recorded expenses. Older orders use current product costs where identifiable and are marked estimated. Missing costs, variations without a recorded selection, deals and uncosted extras make profit unavailable rather than assuming zero. The public website API key cannot access P&L or profit summaries.
+
+The dashboard profit summary refreshes every 15 seconds and uses each branch's current business day, including overnight shifts.
+
 Order emails are sent when an order is confirmed and whenever its status changes. Configure `SMTP_HOST`, `SMTP_FROM`, and any required `SMTP_USER` / `SMTP_PASSWORD` values in `.env`, then restart the API. Use port `465` with `SMTP_SECURE=true` for implicit TLS, or port `587` with `SMTP_SECURE=false` for STARTTLS. SMS notifications are not configured.
 
 Abandoned-cart offer emails are sent directly using the configured SMTP account. Configure `SMTP_HOST`, `SMTP_FROM`, and any required `SMTP_USER` / `SMTP_PASSWORD` values in `.env`, then restart the API. Design the email under **Settings → Abandoned Cart Email**: reorder and edit the brand header, banner, urgency message, headline, cart items, offers, branch locations, app promo, buttons, and footer. The sent email renders enabled blocks in the same order as the editor; image URLs and button links must be public HTTPS URLs. On **Abandoned Carts**, choose a 1–100% coupon discount and code prefix before sending. Each recipient gets a unique, single-use coupon with a short random suffix and a seven-day expiry, plus a branch-specific free-delivery offer on orders above Rs 5,000. Customers can use one offer, not both. Use the `{{discountPercent}}` template token to show the selected coupon percentage in the email. Apply the database migrations when deploying the backend.

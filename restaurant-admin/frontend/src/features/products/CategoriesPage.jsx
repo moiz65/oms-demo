@@ -51,6 +51,7 @@ export default function CategoriesPage() {
   }
 
   const handleOpenChange = (next) => {
+    if (!next && uploading) return
     if (!next) resetAndClose()
     else setOpen(true)
   }
@@ -206,10 +207,10 @@ export default function CategoriesPage() {
         title={`${editing ? 'Edit' : 'Add'} Category`}
         footer={
           <>
-            <Button variant="outline" onClick={resetAndClose} disabled={saving}>
+            <Button variant="outline" onClick={resetAndClose} disabled={saving || uploading}>
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={saving || !canEdit}>
+            <Button onClick={handleSave} disabled={saving || uploading || !canEdit}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </>
@@ -220,7 +221,10 @@ export default function CategoriesPage() {
           onChange={(ids) => setForm({ ...form, branchIds: ids })}
         />
         <div className="grid gap-2">
-          <Label>Image</Label>
+          <Label>Category banner image</Label>
+          <p className="text-xs text-muted-foreground">
+            Optional image shown behind this category's heading on the website. A wide image works best.
+          </p>
           <div className="flex items-center gap-3">
             {previewSrc ? (
               <img src={previewSrc} alt="" className="h-12 w-12 rounded object-cover border" />
@@ -231,7 +235,12 @@ export default function CategoriesPage() {
                 {uploading ? 'Uploading…' : 'Upload'}
               </span>
             </Label>
-            <Input id="cat-image" type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+            <Input id="cat-image" type="file" accept="image/*" className="hidden" disabled={uploading || !canEdit} onChange={handleImageUpload} />
+            {form.image ? (
+              <Button type="button" variant="outline" size="sm" disabled={uploading || !canEdit} onClick={() => setForm((prev) => ({ ...prev, image: '' }))}>
+                Remove
+              </Button>
+            ) : null}
           </div>
         </div>
         <div className="grid gap-2">

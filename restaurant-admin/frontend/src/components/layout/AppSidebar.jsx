@@ -72,13 +72,11 @@ const navItems = [
     title: 'Reports',
     icon: BarChart3,
     children: [
-      { title: 'Reports hub', href: '/reports' },
       { title: 'All reports', href: '/reports?tab=detailed' },
-      { title: 'P&L statement', href: '/reports?tab=pnl' },
+      { title: 'Branch overview', href: '/reports?tab=overview' },
       { title: 'Combined report', href: '/reports?tab=combined' },
+      { title: 'P&L statement', href: '/reports?tab=pnl' },
       { title: 'Shift closing', href: '/reports?tab=shift' },
-      { title: 'Combined report (legacy)', href: '/reports/combined' },
-      { title: 'Shift closing (legacy)', href: '/reports/shift-closing' },
     ],
   },
   {
@@ -110,7 +108,7 @@ const navItems = [
       { title: 'Users & Roles', href: '/settings/users' },
       { title: 'Roles', href: '/settings/roles' },
       { title: 'Branches', href: '/settings/branches' },
-      { title: 'Appearance', href: '/settings/appearance' },
+      // { title: 'Appearance', href: '/settings/appearance' },
     ],
   },
 ]
@@ -222,7 +220,7 @@ export function AppSidebar() {
                   <UtensilsCrossed className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Savory Admin</span>
+                  <span className="truncate font-semibold">Bunmates</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {allMode ? 'All locations' : currentBranch?.name || 'Restaurant Portal'}
                   </span>

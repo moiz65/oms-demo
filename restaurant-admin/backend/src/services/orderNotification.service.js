@@ -15,6 +15,7 @@ import { findActiveBranches } from '../models/catalog.model.js'
 
 const STATUS_LABELS = {
   pending: 'Pending',
+  received: 'Received',
   confirmed: 'Received',
   preparing: 'Prepared',
   on_the_way: 'Rider on the way',
@@ -66,7 +67,14 @@ async function emailImageSource(value, attachments, imageCids) {
   const filename = match[1]
   if (imageCids.has(filename)) return `cid:${imageCids.get(filename)}`
 
-  const content = await fs.readFile(path.join(UPLOADS_DIR, filename))
+  let content
+  try {
+    content = await fs.readFile(path.join(UPLOADS_DIR, filename))
+  } catch (err) {
+    // An image missing on this server (e.g. uploads not deployed) must not block the email
+    console.warn(`[EMAIL] Skipping missing email image ${filename}: ${err.message}`)
+    return ''
+  }
   const cid = `uploaded-image-${attachments.length}@restaurant-admin`
   const extension = path.extname(filename).toLowerCase()
   const contentType = {
@@ -81,17 +89,71 @@ async function emailImageSource(value, attachments, imageCids) {
   return `cid:${cid}`
 }
 
-function getTransporter() {
-  const { host, port, secure, user, password } = config.smtp
-  if (!host || !config.smtp.from) return null
+/**
+ * Get transporter from active email configuration (database-driven)
+ * Falls back to .env config if no active configuration exists
+ */
+function createTransportFromConfig(activeConfig) {
+  const credentials = activeConfig.encrypted_credentials || {}
 
+  if (!activeConfig.smtp_host) {
+    throw new Error(`Active email configuration "${activeConfig.name}" has no SMTP host`)
+  }
+  if (!credentials.password) {
+    throw new Error(
+      credentials.decryptFailed
+        ? `Saved credentials for "${activeConfig.name}" cannot be decrypted. EMAIL_ENCRYPTION_KEY differs from the key used when it was saved; edit the configuration and re-enter the password.`
+        : `Active email configuration "${activeConfig.name}" has no password`,
+    )
+  }
+  return nodemailer.createTransport({
+    host: activeConfig.smtp_host,
+    port: Number(activeConfig.smtp_port) || 465,
+    secure: activeConfig.smtp_secure === 1 || activeConfig.smtp_secure === true,
+    // Gmail has a valid certificate; custom domains may present a hosting-provider cert
+    ...(activeConfig.type === 'gmail' ? {} : { tls: { rejectUnauthorized: false } }),
+    auth: {
+      user: credentials.username || activeConfig.email,
+      pass: credentials.password,
+    },
+  })
+}
+
+/**
+ * Resolve the mail transport and sender for outgoing emails.
+ * The active configuration from the admin dashboard always wins; .env is used
+ * only when no configuration has been activated. A broken active configuration
+ * is reported as an error instead of silently falling back to .env.
+ */
+async function resolveMailer() {
+  const EmailConfigurationModel = (await import('../models/emailConfiguration.model.js')).default
+  const encryptionKey = process.env.EMAIL_ENCRYPTION_KEY || 'default-key'
+  const activeConfig = await EmailConfigurationModel.getActiveConfiguration(encryptionKey)
+
+  if (activeConfig) {
+    console.log(`[EMAIL] Using active email configuration: ${activeConfig.name} (${activeConfig.type})`)
+    return {
+      mailer: createTransportFromConfig(activeConfig),
+      from: `${activeConfig.display_name || 'Restaurant'} <${activeConfig.email}>`,
+      activeConfig,
+    }
+  }
+
+  const { host, port, secure, user, password, from } = config.smtp
+  if (!host || !from) {
+    console.warn('[WARNING] No email configuration available (no active config and .env not set)')
+    return null
+  }
+
+  console.log('[EMAIL] No active configuration - using fallback .env SMTP configuration')
   transporter ??= nodemailer.createTransport({
     host,
     port,
     secure,
+    tls: { rejectUnauthorized: false },
     ...(user ? { auth: { user, pass: password } } : {}),
   })
-  return transporter
+  return { mailer: transporter, from, activeConfig: null }
 }
 
 export async function sendOrderStatusEmail(order) {
@@ -100,10 +162,11 @@ export async function sendOrderStatusEmail(order) {
     return { sent: false, reason: 'Customer has no deliverable email address' }
   }
 
-  const mailer = getTransporter()
-  if (!mailer) {
-    return { sent: false, reason: 'SMTP_HOST and SMTP_FROM must be configured' }
+  const resolved = await resolveMailer()
+  if (!resolved) {
+    return { sent: false, reason: 'No email configuration found. Please configure email in admin dashboard.' }
   }
+  const { mailer, from: fromAddress } = resolved
 
   const statusLabel = STATUS_LABELS[order.status] || order.status
   const customerName = normalizeCustomerName(order.customerName)
@@ -226,7 +289,7 @@ export async function sendOrderStatusEmail(order) {
   }
 
   await mailer.sendMail({
-    from: config.smtp.from,
+    from: fromAddress,
     to: recipient,
     subject: interpolate(template.subject).replace(/[\r\n]+/g, ' '),
     text: textBlocks.join('\n').trim(),
@@ -237,16 +300,36 @@ export async function sendOrderStatusEmail(order) {
   return { sent: true }
 }
 
+/**
+ * Send abandoned cart offer email to customer
+ * Uses ACTIVE email configuration from database (admin dashboard)
+ * 
+ * Flow:
+ * 1. Fetches ACTIVE email config from database
+ * 2. Gets transporter which uses that config's SMTP credentials
+ * 3. Renders HTML email from template with coupon/offer details
+ * 4. Sends email from admin-configured email address
+ * 
+ * Priority Chain:
+ * - PRIMARY: Active database config (set via admin dashboard)
+ * - FALLBACK: .env SMTP config (if no active config)
+ * - NONE: Error returned (if neither available)
+ * 
+ * @param {Object} cart - Cart data with customer email, items, etc
+ * @param {Object} options - { couponCode, discountPercent, expiresAt }
+ * @returns {Promise<{sent: boolean, reason?: string}>}
+ */
 export async function sendAbandonedCartOfferEmail(cart, { couponCode, discountPercent, expiresAt }) {
   const recipient = String(cart.email || '').trim()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.toLowerCase().endsWith('@saved.local')) {
     throw new Error('Customer does not have a deliverable email address')
   }
 
-  const mailer = getTransporter()
-  if (!mailer) {
-    return { sent: false, reason: 'SMTP_HOST and SMTP_FROM must be configured' }
+  const resolved = await resolveMailer()
+  if (!resolved) {
+    return { sent: false, reason: 'No email configuration found. Please configure email in admin dashboard.' }
   }
+  const { mailer, from: fromAddress } = resolved
 
   const customerName = String(cart.customerName || '').trim()
   const firstName = firstNameOf(customerName)
@@ -416,7 +499,7 @@ export async function sendAbandonedCartOfferEmail(cart, { couponCode, discountPe
   }
 
   await mailer.sendMail({
-    from: config.smtp.from,
+    from: fromAddress,
     to: recipient,
     subject: interpolate(template.subject || DEFAULT_ABANDONED_CART_EMAIL_TEMPLATE.subject).replace(/[\r\n]+/g, ' '),
     text: textBlocks.join('\n').trim(),

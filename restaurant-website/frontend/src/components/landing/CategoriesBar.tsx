@@ -5,15 +5,35 @@ import { useMenuStore } from "@/store/MenuStore";
 import { cn } from "@/lib/utils";
 
 export function Categories({ sticky = false }: { sticky?: boolean }) {
+  const barRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(true);
   const categories = useMenuStore((s) => s.categories);
+  const selectedBranchId = useMenuStore((s) => s.selectedBranchId);
+  const loading = useMenuStore((s) => s.loading);
+  const loaded = useMenuStore((s) => s.loaded);
+  const error = useMenuStore((s) => s.error);
   const products = useMenuStore((s) => s.products);
   const activeCategorySlug = useMenuStore((s) => s.activeCategorySlug);
   const setActiveCategorySlug = useMenuStore((s) => s.setActiveCategorySlug);
   const clearCategoryFilter = useMenuStore((s) => s.clearCategoryFilter);
   const loadMenu = useMenuStore((s) => s.loadMenu);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!sticky || !bar) return;
+    const update = () => {
+      document.documentElement.style.setProperty("--categories-bar-height", `${bar.offsetHeight}px`);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    update();
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--categories-bar-height");
+    };
+  }, [sticky]);
 
   useEffect(() => {
     loadMenu();
@@ -52,15 +72,15 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
     handleScroll();
   }, [chips.length]);
 
-  if (chips.length <= 1) return null;
-
   // Highlight only — do not filter other categories out of the menu.
   const isAllActive = !activeCategorySlug;
 
   return (
     <div
+      ref={barRef}
+      aria-label="Menu categories"
       className={cn(
-        "w-full border-y border-border/70 bg-background/95 backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",
+        "w-full border-y border-border/70 bg-background backdrop-blur-xl shadow-[0_8px_24px_-18px_rgba(0,0,0,0.65)]",
         sticky && "sticky z-40 theme-sticky-under-nav",
       )}
     >
@@ -79,7 +99,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="flex items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-8"
+          className="flex justify-center items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-8"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
           {chips.map((category) => {
@@ -133,6 +153,25 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
               </motion.button>
             );
           })}
+          {!selectedBranchId ? (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("open-branch-picker"))}
+              className="shrink-0 rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              Select a branch to view categories
+            </button>
+          ) : error ? (
+            <button
+              type="button"
+              onClick={() => void loadMenu()}
+              className="shrink-0 rounded-full border border-destructive/40 px-4 py-2 text-xs text-destructive"
+            >
+              Unable to load categories. Retry
+            </button>
+          ) : loaded && !loading && categories.length === 0 ? (
+            <span className="shrink-0 px-2 text-xs text-muted-foreground">No categories available for this branch</span>
+          ) : null}
         </div>
 
         {showRight && (

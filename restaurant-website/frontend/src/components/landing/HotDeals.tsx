@@ -9,8 +9,23 @@ import { DrinkChoicePicker } from "./DrinkChoicePicker";
 import { useCartStore } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
 import { trackViewContent } from "@/lib/metaPixel";
+import { useWebsiteTheme } from "@/components/ThemeProvider";
 
 const DEALS_POLL_MS = 20_000;
+
+export type HotDealLayout = "classic" | "split" | "overlay" | "compact" | "banner";
+
+const HOT_DEAL_LAYOUT_CLASSES: Record<HotDealLayout, string> = {
+  classic: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6",
+  split: "grid-cols-1 md:grid-cols-2 gap-5",
+  overlay: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6",
+  compact: "grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4",
+  banner: "grid-cols-1 md:grid-cols-2 gap-5",
+};
+
+function dealLayoutClass(layout: HotDealLayout) {
+  return HOT_DEAL_LAYOUT_CLASSES[layout] || HOT_DEAL_LAYOUT_CLASSES.classic;
+}
 
 function formatCountdown(ms: number) {
   if (ms <= 0) return "Ended";
@@ -74,11 +89,13 @@ function DealCard({
   now,
   onAdd,
   justAdded,
+  layout,
 }: {
   deal: PublicDeal;
   now: number;
   onAdd: (deal: PublicDeal) => void;
   justAdded: boolean;
+  layout: HotDealLayout;
 }) {
   const endMs = deal.endAt ? new Date(deal.endAt).getTime() : null;
   const remaining = endMs != null ? endMs - now : null;
@@ -104,17 +121,44 @@ function DealCard({
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.5 }}
       whileHover={{ y: -4 }}
-      className="group relative text-left rounded-3xl bg-card border border-border p-6 overflow-hidden hover:border-primary/50 transition-colors flex flex-col"
+      data-theme-deal-card
+      data-hot-deal-layout={layout}
+      className={
+        layout === "split"
+          ? "group relative min-h-64 overflow-hidden rounded-3xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 sm:block"
+          : layout === "overlay"
+            ? "group relative flex min-h-[22rem] flex-col justify-end overflow-hidden rounded-3xl border border-border bg-card p-5 text-left text-white transition-colors hover:border-primary/50"
+            : layout === "compact"
+              ? "group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/50"
+              : layout === "banner"
+                    ? "group relative min-h-[18rem] overflow-hidden rounded-3xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/50 sm:block sm:p-6"
+                : "group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card p-6 text-left transition-colors hover:border-primary/50"
+      }
     >
       <div className="absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/20 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity" />
       {deal.image ? (
-        <div className="relative mb-4 overflow-hidden rounded-2xl aspect-[16/9]">
+        <div
+          className={
+            layout === "overlay"
+              ? "absolute inset-0"
+              : layout === "split"
+                ? "relative mb-4 aspect-[4/3] overflow-hidden rounded-2xl sm:float-left sm:mb-0 sm:mr-5 sm:aspect-auto sm:h-52 sm:w-[38%]"
+                : layout === "compact"
+                  ? "relative mb-3 aspect-square overflow-hidden rounded-xl"
+                  : layout === "banner"
+                    ? "relative mb-4 aspect-[16/9] overflow-hidden rounded-2xl sm:float-left sm:mb-0 sm:mr-5 sm:aspect-auto sm:h-64 sm:w-[42%]"
+                    : "relative mb-4 aspect-[16/9] overflow-hidden rounded-2xl"
+          }
+        >
           <img
             src={resolveMediaUrl(deal.image)}
             alt=""
             className="h-full w-full object-cover"
           />
         </div>
+      ) : null}
+      {layout === "overlay" ? (
+        <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
       ) : null}
       <div className="relative flex items-start justify-between gap-3">
         <div className="grid place-items-center h-12 w-12 rounded-2xl bg-gradient-primary shadow-glow">
@@ -202,6 +246,14 @@ function DealCard({
 }
 
 export function HotDeals({ embedded = false }: { embedded?: boolean }) {
+  const { layout: themeLayout } = useWebsiteTheme();
+  const hotDealLayout: HotDealLayout =
+    themeLayout.hotDealLayout === "split" ||
+    themeLayout.hotDealLayout === "overlay" ||
+    themeLayout.hotDealLayout === "compact" ||
+    themeLayout.hotDealLayout === "banner"
+      ? themeLayout.hotDealLayout
+      : "classic";
   const [deals, setDeals] = useState<PublicDeal[]>([]);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
@@ -430,16 +482,27 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {[0, 1, 2].map((i) => (
+          <div className={`grid ${dealLayoutClass(hotDealLayout)}`}>
+            {Array.from({ length: hotDealLayout === "compact" ? 5 : hotDealLayout === "banner" ? 2 : 3 }).map((_, i) => (
               <div
                 key={i}
-                className="h-72 rounded-3xl bg-muted/40 animate-pulse border border-border"
+                className={
+                  hotDealLayout === "compact"
+                    ? "h-56 rounded-2xl bg-muted/40 animate-pulse border border-border"
+                    : hotDealLayout === "overlay"
+                      ? "h-[22rem] rounded-3xl bg-muted/40 animate-pulse border border-border"
+                      : hotDealLayout === "banner"
+                        ? "h-72 rounded-3xl bg-muted/40 animate-pulse border border-border"
+                        : "h-72 rounded-3xl bg-muted/40 animate-pulse border border-border"
+                }
               />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+          <div
+            className={`grid ${dealLayoutClass(hotDealLayout)}`}
+            data-hot-deal-layout={hotDealLayout}
+          >
             {visible.map((deal) => (
               <DealCard
                 key={deal.id}
@@ -447,6 +510,7 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                 now={now}
                 onAdd={openDealModal}
                 justAdded={addedId === deal.id}
+                layout={hotDealLayout}
               />
             ))}
           </div>
