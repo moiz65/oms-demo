@@ -103,6 +103,24 @@ export async function updateOrderStatusRequest(token, id, status, rejectionReaso
   return data.order
 }
 
+export async function fetchRiders(token) {
+  return (await apiRequest('/orders/riders', { token })).riders
+}
+
+export async function fetchRides(token) {
+  return (await apiRequest('/orders/rides', { token })).orders
+}
+
+export async function assignRiderRequest(token, id, riderId) {
+  const data = await apiRequest(`/orders/${id}/rider`, { method: 'PATCH', token, body: { riderId } })
+  return data.order
+}
+
+export async function updateRideStatusRequest(token, id, status) {
+  const data = await apiRequest(`/orders/rides/${id}/status`, { method: 'PATCH', token, body: { status } })
+  return data.order
+}
+
 /** Move a pending order to another branch. */
 export async function transferOrderRequest(token, id, payload) {
   const data = await apiRequest(`/orders/${id}/transfer`, {

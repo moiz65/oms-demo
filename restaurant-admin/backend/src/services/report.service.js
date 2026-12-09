@@ -53,8 +53,10 @@ function buildItemBreakdown(orders) {
 function summarizeOrders(orders) {
   const byStatus = {
     pending: 0,
+    received: 0,
     confirmed: 0,
     preparing: 0,
+    on_the_way: 0,
     delivered: 0,
     rejected: 0,
     cancelled: 0,

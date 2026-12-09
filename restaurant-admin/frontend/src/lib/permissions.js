@@ -41,6 +41,7 @@ export const ROUTE_PERMISSIONS = {
   '/settings/roles': 'roles.view',
   '/settings/branches': 'branches.view',
   '/settings/appearance': 'settings.view',
+  '/rides': 'rides.view',
 }
 
 /** Sidebar nav item permission — parent needs any child or its own permission */
@@ -48,6 +49,7 @@ export const NAV_PERMISSIONS = {
   Dashboard: 'dashboard.view',
   POS: 'pos.view',
   Orders: 'orders.view',
+  Rides: 'rides.view',
   Customers: 'customers.view',
   Expenses: 'expenses.view',
   Products: 'products.view',

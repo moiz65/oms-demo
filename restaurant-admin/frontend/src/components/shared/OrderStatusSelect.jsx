@@ -12,6 +12,7 @@ export const ORDER_STATUS_OPTIONS = [
   { value: 'received', label: 'Received' },
   { value: 'confirmed', label: 'Confirmed' },
   { value: 'preparing', label: 'Preparing' },
+  { value: 'on_the_way', label: 'Rider on the way' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'rejected', label: 'Rejected' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -22,6 +23,7 @@ const STATUS_CLASS = {
   received: 'text-cyan-600 dark:text-cyan-400',
   confirmed: 'text-blue-600 dark:text-blue-400',
   preparing: 'text-orange-600 dark:text-orange-400',
+  on_the_way: 'text-purple-600 dark:text-purple-400',
   delivered: 'text-green-600 dark:text-green-400',
   rejected: 'text-destructive',
   cancelled: 'text-muted-foreground',
@@ -32,9 +34,10 @@ export function getUpcomingStatusOptions(currentStatus) {
   const base = ORDER_STATUS_OPTIONS.filter((o) => o.value === currentStatus)
   const next = {
     pending: ['confirmed', 'rejected'],
-    received: ['confirmed', 'preparing', 'delivered', 'rejected'],
-    confirmed: ['preparing', 'delivered', 'rejected'],
-    preparing: ['delivered', 'rejected'],
+    received: ['confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected'],
+    confirmed: ['preparing', 'on_the_way', 'delivered', 'rejected'],
+    preparing: ['on_the_way', 'delivered', 'rejected'],
+    on_the_way: ['delivered', 'rejected'],
   }[currentStatus] || []
 
   const extras = ORDER_STATUS_OPTIONS.filter((o) => next.includes(o.value))

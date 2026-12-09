@@ -6,6 +6,7 @@ const statusConfig = {
   received: { label: 'Received', tone: 'info' },
   confirmed: { label: 'Confirmed', tone: 'info' },
   preparing: { label: 'Preparing', tone: 'orange' },
+  on_the_way: { label: 'Rider on the way', tone: 'purple' },
   delivered: { label: 'Delivered', tone: 'success' },
   rejected: { label: 'Rejected', tone: 'danger' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },

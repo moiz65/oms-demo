@@ -11,6 +11,8 @@ export const PERMISSION_DEFS = [
     label: 'Delete delivered sales orders',
     sortOrder: 22,
   },
+  { key: 'rides.view', module: 'rides', action: 'view', label: 'View rides', sortOrder: 23 },
+  { key: 'rides.manage', module: 'rides', action: 'manage', label: 'Rider: start & complete own rides', sortOrder: 24 },
   { key: 'pos.view', module: 'pos', action: 'view', label: 'View POS', sortOrder: 25 },
   { key: 'pos.manage', module: 'pos', action: 'manage', label: 'Use POS (punch orders)', sortOrder: 26 },
   { key: 'customers.view', module: 'customers', action: 'view', label: 'View customers', sortOrder: 30 },
@@ -65,6 +67,14 @@ export const DEFAULT_ROLE_TEMPLATES = [
           'sales.delete',
         ].includes(k)
     ),
+  },
+  {
+    id: 'role_rider',
+    name: 'Rider',
+    slug: 'rider',
+    description: 'Sees and completes own deliveries',
+    isSystem: true,
+    permissions: ['rides.view', 'rides.manage'],
   },
   {
     id: 'role_staff',
