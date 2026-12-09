@@ -237,7 +237,7 @@ export function Cart({
       scored.push({
         id: p.id,
         name: variation ? `${p.name} (${variation.name})` : p.name,
-        price: variation ? variation.discountedPrice || variation.price : p.discountedPrice || p.price,
+        price: variation ? variation.discountedPrice ?? variation.price : p.discountedPrice ?? p.price,
         src: resolveMediaUrl(p.image) || FALLBACK_ITEM_IMAGE,
         score,
         rating: p.rating ?? 0,

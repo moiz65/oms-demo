@@ -569,7 +569,7 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
   const src = resolveMediaUrl(product.image);
   const price = Number(product.price ?? 0);
   const rawDiscount = product.discountedPrice != null ? Number(product.discountedPrice) : undefined;
-  const hasValidDiscount = rawDiscount !== undefined && rawDiscount > 0 && rawDiscount < price;
+  const hasValidDiscount = rawDiscount !== undefined && rawDiscount >= 0 && rawDiscount < price;
   const discountedPrice = hasValidDiscount ? rawDiscount : undefined;
   const outOfStock = !isMenuItemAvailable(product);
 

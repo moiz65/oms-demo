@@ -974,26 +974,6 @@ if (type === 'one-time-customers') {
     const channel = CHANNEL_REPORT_TYPES[type]
     const channelOrders = businessDateOrders.filter((order) => order.channel === channel)
     return buildOrderSalesReport(type, period, channelOrders, branchesById, () => CHANNEL_LABELS[channel])
-    const posDelivered = posOrders.filter((order) => order.status === 'delivered')
-    const revenue = posDelivered.reduce((sum, order) => sum + num(order.total), 0)
-    return withProfit(makeReport(type, period, {
-      orders: posOrders.length,
-      deliveredOrders: posDelivered.length,
-      revenue,
-      averageOrderValue: posDelivered.length ? revenue / posDelivered.length : 0,
-    }, posOrders.map((order) => ({
-      id: order.id,
-      date: getBusinessDateForOrder(
-        order.createdAt,
-        branchesById.get(order.branchId)?.opensAt,
-        branchesById.get(order.branchId)?.closesAt,
-      ),
-      createdAt: order.createdAt,
-      customer: order.customerName || 'Walk-in',
-      status: order.status,
-      total: num(order.total),
-      source: !order.customerId ? 'POS' : order.source || 'POS',
-    }))), posDelivered)
   }
 
   if (type === 'customers') {

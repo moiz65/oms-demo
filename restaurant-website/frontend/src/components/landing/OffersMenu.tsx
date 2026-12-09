@@ -69,7 +69,7 @@ function getOfferIcon(type?: string) {
 
 function productPrice(p: MenuProduct) {
   const discounted = Number(p.discountedPrice);
-  if (Number.isFinite(discounted) && discounted > 0) return discounted;
+  if (p.discountedPrice != null && Number.isFinite(discounted) && discounted >= 0) return discounted;
   return Number(p.price) || 0;
 }
 

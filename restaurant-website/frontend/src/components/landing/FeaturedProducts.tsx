@@ -64,7 +64,7 @@ export function FeaturedProducts() {
     if (onlySale) {
       list = list.filter(
         (p) =>
-          (p.discountedPrice != null && p.discountedPrice > 0 && p.discountedPrice < p.price) ||
+          (p.discountedPrice != null && p.discountedPrice >= 0 && p.discountedPrice < p.price) ||
           Boolean(p.tag)
       );
     }
