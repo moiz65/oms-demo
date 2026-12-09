@@ -3,6 +3,8 @@ const API_KEY = import.meta.env.VITE_API_KEY || "";
 
 export type OrderItemPayload = {
   productId?: string;
+  variationId?: string;
+  hasUncostedExtras?: boolean;
   name: string;
   qty: number;
   price: number;
@@ -48,6 +50,8 @@ export type OrderResponse = {
 type CartItem = {
   id: string;
   productId?: string;
+  variationId?: string;
+  hasUncostedExtras?: boolean;
   name: string;
   price: number;
   quantity: number;
@@ -87,6 +91,8 @@ export function expandCartItemsForApi(items: CartItem[]): OrderItemPayload[] {
     }
     out.push({
       productId: item.productId || item.id,
+      variationId: item.variationId,
+      hasUncostedExtras: item.hasUncostedExtras,
       name: item.name,
       qty: item.quantity,
       price: item.price,
@@ -434,45 +440,6 @@ export async function fetchTrackingSettings(): Promise<TrackingSettings> {
   return data.settings;
 }
 
-/**
- * Flat theme-token map returned by /public/appearance.
- * Used only by `fetchPublicAppearance()` below.
- */
-export type PublicAppearanceTheme = Partial<
-  Record<
-    | "background"
-    | "foreground"
-    | "heading"
-    | "surface"
-    | "card"
-    | "cardForeground"
-    | "popover"
-    | "popoverForeground"
-    | "primary"
-    | "primaryGlow"
-    | "primaryForeground"
-    | "secondary"
-    | "secondaryForeground"
-    | "muted"
-    | "mutedForeground"
-    | "accent"
-    | "accentForeground"
-    | "destructive"
-    | "destructiveForeground"
-    | "border"
-    | "input"
-    | "ring",
-    string
-  >
->;
-
-export async function fetchPublicAppearance(): Promise<PublicAppearanceTheme> {
-  const data = await parseResponse(
-    await fetch(`${API_BASE}/public/appearance`, { cache: "no-store" }),
-  );
-  return data.theme;
-}
-
 export async function fetchPublicOrder(orderId: string, phone?: string): Promise<PublicOrder> {
   const query = phone ? `?phone=${encodeURIComponent(phone)}` : "";
   const data = await parseResponse(await fetch(`${API_BASE}/public/orders/${orderId}${query}`));
@@ -551,6 +518,8 @@ export type DisplayProduct = {
   currency: string;
   rating: number;
   tag?: string;
+  isFeatured?: boolean;
+  sortOrder?: number;
   src: string;
   discountedPrice?: number;
   stock?: number | null;
@@ -612,6 +581,8 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
     currency: "Rs ",
     rating: Number(product.rating ?? 4.5),
     tag: product.tag || (hasValidDiscount ? "OFFER" : undefined),
+    isFeatured: Boolean(product.isFeatured),
+    sortOrder: Number(product.sortOrder ?? 0),
     src,
     discountedPrice,
     stock: product.stock ?? null,
@@ -723,18 +694,36 @@ export type PublicWebsiteTheme = {
   presetId: string;
   tokens: Record<string, string>;
   layout: {
+    sectionOrder?: string[];
     heroStyle?: "inset" | "fullBleed" | "framed" | "cinematic" | "compact" | string;
     navStyle?: "tall" | "comfortable" | "compact" | "minimal" | string;
     density?: "dense" | "comfortable" | "compact" | "airy" | "spacious" | string;
     fontScale?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | string;
     buttonStyle?: "pill" | "soft" | "rounded" | "square" | "sharp" | string;
     cardStyle?: "elevated" | "soft" | "flat" | "outline" | "glass" | string;
+    cardLayout?:
+      | "classic"
+      | "split"
+      | "compact"
+      | "list"
+      | "minimal"
+      | "banner"
+      | "round"
+      | "mini"
+      | string;
+    hotDealLayout?: "classic" | "split" | "overlay" | "compact" | "banner" | string;
     headingWeight?: "regular" | "medium" | "semibold" | "bold" | "black" | string;
+    pageWidth?: "compact" | "standard" | "wide" | "full" | string;
+    pageStyle?: "standard" | "editorial" | "immersive" | "minimal" | string;
+    productLayout?: "grid" | "compact" | "list" | string;
+    colorMode?: "solid" | "gradient" | string;
   };
 };
 
-export async function fetchWebsiteTheme(): Promise<PublicWebsiteTheme> {
-  const data = await parseResponse(await fetch(`${API_BASE}/public/theme`));
+export async function fetchWebsiteTheme(signal?: AbortSignal): Promise<PublicWebsiteTheme> {
+  const data = await parseResponse(
+    await fetch(`${API_BASE}/public/theme`, { cache: "no-store", signal }),
+  );
   const theme = data.theme || data;
   return {
     presetId: theme.presetId || "midnight_ember",

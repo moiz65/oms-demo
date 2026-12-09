@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -72,6 +72,18 @@ const WALK_IN = {
   customerName: 'Walk-in Customer',
   customerEmail: '',
   customerPhone: '',
+  customerAddress: '',
+  channel: 'walk-in',
+}
+
+const CUSTOMER_CHANNELS = [
+  { value: 'walk-in', label: 'Walk-in / POS' },
+  { value: 'on-call', label: 'On call' },
+  { value: 'foodpanda', label: 'Foodpanda' },
+]
+
+function channelLabelOf(value) {
+  return CUSTOMER_CHANNELS.find((c) => c.value === value)?.label || CUSTOMER_CHANNELS[0].label
 }
 
 /** POS item amounts: > .50 rounds up, otherwise rounds down. */
@@ -112,6 +124,10 @@ function stockLabel(product) {
   const stock = Number(product.stock)
   if (!Number.isFinite(stock) || stock < 0) return '∞'
   return `${stock} pc`
+}
+
+function cartLineKey(line) {
+  return `${line.productId}:${line.variationId || ''}`
 }
 
 function applyDiscountToItems(items, discount) {
@@ -157,10 +173,12 @@ export default function PosPage() {
   const [categoryId, setCategoryId] = useState('all')
   const [brandId, setBrandId] = useState('all')
   const [cart, setCart] = useState([])
+  const [variationProduct, setVariationProduct] = useState(null)
   const [customer, setCustomer] = useState({ ...WALK_IN })
   const [discount, setDiscount] = useState('')
   const [discountType, setDiscountType] = useState('fixed') // 'fixed' | 'percent'
   const [shipping, setShipping] = useState('')
+  const [instructions, setInstructions] = useState('')
   const [payment, setPayment] = useState('Cash')
   const [punching, setPunching] = useState(false)
   const [holdsOpen, setHoldsOpen] = useState(false)
@@ -206,11 +224,13 @@ export default function PosPage() {
     setCategoryId('all')
     setBrandId('all')
     setCart([])
+    setVariationProduct(null)
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
     setDiscount('')
     setDiscountType('fixed')
     setShipping('')
+    setInstructions('')
     setPayment('Cash')
     setCheckoutOpen(false)
     setReceipt(null)
@@ -221,7 +241,7 @@ export default function PosPage() {
     [products],
   )
 
-  
+
 
   const visibleProducts = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -271,7 +291,7 @@ export default function PosPage() {
   const taxInclusive = taxTotals.taxInclusive
   const total = taxTotals.total
 
-  const addProduct = (product) => {
+  const addProduct = (product, variation = null) => {
     if (!canPunch) {
       toast.error('You do not have permission to use POS')
       return
@@ -284,18 +304,23 @@ export default function PosPage() {
       toast.error('Product is not available')
       return
     }
+    if (!variation && product.variations?.length) {
+      setVariationProduct(product)
+      return
+    }
     setCart((prev) => {
-      const idx = prev.findIndex((l) => l.productId === product.id)
+      const idx = prev.findIndex((l) => l.productId === product.id && (l.variationId || null) === (variation?.id || null))
       if (idx === -1) {
         const tax = taxFieldsFromProduct(product, taxCodes)
         return [
           ...prev,
           {
             productId: product.id,
-            name: product.name,
+            variationId: variation?.id || null,
+            name: variation ? `${product.name} (${variation.name})` : product.name,
             qty: 1,
-            price: productUnitPrice(product),
-            comparePrice: productComparePrice(product),
+            price: productUnitPrice(variation || product),
+            comparePrice: productComparePrice(variation || product),
             image: product.image || null,
             ...tax,
           },
@@ -307,16 +332,16 @@ export default function PosPage() {
     })
   }
 
-  const setQty = (productId, qty) => {
+  const setQty = (key, qty) => {
     const n = Math.max(0, Math.floor(Number(qty) || 0))
     setCart((prev) => {
-      if (n <= 0) return prev.filter((l) => l.productId !== productId)
-      return prev.map((l) => (l.productId === productId ? { ...l, qty: n } : l))
+      if (n <= 0) return prev.filter((l) => cartLineKey(l) !== key)
+      return prev.map((l) => (cartLineKey(l) === key ? { ...l, qty: n } : l))
     })
   }
 
-  const removeLine = (productId) => {
-    setCart((prev) => prev.filter((l) => l.productId !== productId))
+  const removeLine = (key) => {
+    setCart((prev) => prev.filter((l) => cartLineKey(l) !== key))
   }
 
   const resetCart = () => {
@@ -327,6 +352,7 @@ export default function PosPage() {
     setDiscount('')
     setDiscountType('fixed')
     setShipping('')
+    setInstructions('')
     setPayment('Cash')
     toast.success('Cart cleared')
   }
@@ -349,6 +375,7 @@ export default function PosPage() {
       discount,
       discountType,
       shipping,
+      instructions,
       payment,
       saveCustomer,
       branchId: writeBranchId,
@@ -360,6 +387,7 @@ export default function PosPage() {
     setDiscount('')
     setDiscountType('fixed')
     setShipping('')
+    setInstructions('')
     setPayment('Cash')
     toast.success('Order held', {
       description: `${entry.cart?.length || 0} item(s) parked. Open Holds to resume.`,
@@ -384,6 +412,7 @@ export default function PosPage() {
     setDiscount(hold.discount ?? '')
     setDiscountType(hold.discountType === 'percent' ? 'percent' : 'fixed')
     setShipping(hold.shipping ?? '')
+    setInstructions(hold.instructions ?? '')
     setPayment(hold.payment || 'Cash')
     setSaveCustomer(Boolean(hold.saveCustomer))
     removeHold(hold.id)
@@ -420,6 +449,11 @@ export default function PosPage() {
       }
     }
 
+    if (customer.channel === 'on-call' && !customer.customerAddress?.trim()) {
+      toast.error('On call orders ke liye address zaroori hai')
+      return
+    }
+
     if (discountType === 'percent' && discountInput > 100) {
       toast.error('Discount cannot exceed 100%')
       return
@@ -454,6 +488,7 @@ export default function PosPage() {
     let items = applyDiscountToItems(
       cartWithTax.map((l) => ({
         productId: l.productId,
+        variationId: l.variationId,
         name: l.name,
         qty: l.qty,
         price: l.price,
@@ -505,6 +540,12 @@ export default function PosPage() {
       taxInclusive,
       taxBreakdown: taxTotals.byCode,
       shippingFee: shippingAmt,
+      notes: [
+        `Channel: ${channelLabelOf(customer.channel)}`,
+        instructions.trim() ? `Instructions: ${instructions.trim()}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n'),
       total: dueTotal,
       createdAt: new Date().toISOString(),
       status: 'pending',
@@ -548,6 +589,7 @@ export default function PosPage() {
       let items = applyDiscountToItems(
         cartWithTax.map((l) => ({
           productId: l.productId,
+          variationId: l.variationId,
           name: l.name,
           qty: l.qty,
           price: l.price,
@@ -569,15 +611,15 @@ export default function PosPage() {
           },
         ]
       }
-      if (shippingAmt > 0) {
-        items = [...items, { name: 'Shipping', qty: 1, price: shippingAmt }]
-      }
-
       const noteParts = [
+        `Channel: ${channelLabelOf(customer.channel)}`,
         `Payment: ${payLabel}`,
         'Source: POS',
         'Delivery type: pickup',
       ]
+      if (customer.channel === 'on-call' && customer.customerAddress?.trim()) {
+        noteParts.push(`Address: ${customer.customerAddress.trim()}`)
+      }
       if (String(payLabel).toLowerCase() === 'cash') {
         noteParts.push(`Tendered: ${receipt.tenderedAmt ?? receipt.tendered}`)
         noteParts.push(`Change: ${receipt.changeAmt ?? receipt.change}`)
@@ -605,6 +647,7 @@ export default function PosPage() {
           noteParts.push(`Bank RRN: ${receipt.bankRrn || receipt.order?.bankRrn}`)
         }
       }
+      if (instructions.trim()) noteParts.push(`Instructions: ${instructions.trim()}`)
       if (shippingAmt > 0) noteParts.push(`Shipping: ${shippingAmt}`)
       if (taxExclusive > 0) noteParts.push(`Tax exclusive: ${taxExclusive}`)
       if (taxInclusive > 0) noteParts.push(`Tax inclusive: ${taxInclusive}`)
@@ -622,10 +665,12 @@ export default function PosPage() {
         customerEmail: walkIn ? undefined : customer.customerEmail?.trim() || undefined,
         customerPhone: walkIn ? undefined : customer.customerPhone?.trim() || undefined,
         walkIn,
-        status: 'pending',
+        channel: customer.channel || 'walk-in',
+        status: 'received',
         source: 'admin',
         branchId: writeBranchId || undefined,
         deliveryType: 'pickup',
+        shippingFee: shippingAmt,
         notes: noteParts.join('\n'),
         items,
         id: newClientOrderId(),
@@ -638,7 +683,7 @@ export default function PosPage() {
         if (err instanceof ApiError) throw err
         // No connection: keep the sale on this device and send it when back online.
         queueOrder(payload)
-        order = { ...receipt.order, id: payload.id, status: 'pending' }
+        order = { ...receipt.order, id: payload.id, status: payload.status }
         toast.info('Offline — order saved on this device and will sync automatically')
       }
       dispatch(addOrder(order))
@@ -659,6 +704,7 @@ export default function PosPage() {
       setDiscount('')
       setDiscountType('fixed')
       setShipping('')
+      setInstructions('')
       setPayment('Cash')
 
       if (print) {
@@ -688,10 +734,11 @@ export default function PosPage() {
           tendered: receipt.tendered,
           change: receipt.change,
         })
-        setTimeout(() => window.print(), 150)
+        // ✅ Ab yahan koi print call NAHI
       } else {
         setReceipt(null)
       }
+      return order
     } catch (err) {
       toast.error(err.message || 'Failed to punch order')
     } finally {
@@ -782,16 +829,21 @@ export default function PosPage() {
     setCustomerDialogOpen(false)
   }
 
-  const openSaveCustomer = () => {
-    setSaveCustomer(true)
-    if (!customer.customerId && customer.customerName === 'Walk-in Customer') {
-      setCustomer({
-        customerId: '',
-        customerName: '',
-        customerEmail: '',
-        customerPhone: '',
-      })
+  const selectChannel = (channel) => {
+    if (channel === 'walk-in') {
+      switchToWalkIn()
+      return
     }
+    setSaveCustomer(true)
+    setCustomer((prev) => {
+      const isPlaceholder = !prev.customerId && prev.customerName === WALK_IN.customerName
+      return {
+        ...(isPlaceholder
+          ? { customerId: '', customerName: '', customerEmail: '', customerPhone: '', customerAddress: '' }
+          : prev),
+        channel,
+      }
+    })
     setCustomerDialogOpen(true)
   }
 
@@ -868,30 +920,6 @@ export default function PosPage() {
               Log out
             </Button>
           ) : null}
-          <div className="flex items-center gap-1.5 rounded-lg border bg-muted/30 p-1">
-            <Button
-              type="button"
-              size="sm"
-              variant={isWalkIn ? 'default' : 'ghost'}
-              className="h-8"
-              onClick={switchToWalkIn}
-              disabled={!canPunch}
-            >
-              <User className="mr-1.5 h-3.5 w-3.5" />
-              Walk-in
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={!isWalkIn ? 'default' : 'ghost'}
-              className="h-8"
-              onClick={openSaveCustomer}
-              disabled={!canPunch}
-            >
-              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-              Save customer
-            </Button>
-          </div>
           <Button
             type="button"
             variant="outline"
@@ -911,7 +939,7 @@ export default function PosPage() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:items-stretch lg:overflow-hidden">
+      <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 sm:p-4 lg:grid-cols-[minmax(340px,420px)_minmax(0,1fr)] lg:items-stretch lg:overflow-hidden">
         {/* Cart */}
         <aside className="flex min-h-[420px] w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm lg:min-h-0">
           <div className="shrink-0 border-b px-4 py-3">
@@ -920,21 +948,39 @@ export default function PosPage() {
           </div>
 
           <div className="shrink-0 space-y-2 border-b px-4 py-3">
+            <div className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/30 p-1">
+              {CUSTOMER_CHANNELS.map((channel) => {
+                const active = (customer.channel || 'walk-in') === channel.value
+                return (
+                  <Button
+                    key={channel.value}
+                    type="button"
+                    size="sm"
+                    variant={active ? 'default' : 'ghost'}
+                    className="h-9 px-2 text-sm"
+                    onClick={() => selectChannel(channel.value)}
+                    disabled={!canPunch}
+                  >
+                    {channel.label}
+                  </Button>
+                )
+              })}
+            </div>
             <button
               type="button"
               className="flex w-full items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/50 disabled:opacity-60"
-              onClick={!isWalkIn ? openSaveCustomer : undefined}
+              onClick={!isWalkIn ? () => setCustomerDialogOpen(true) : undefined}
               disabled={!canPunch || isWalkIn}
             >
               <span className="flex min-w-0 items-center gap-2">
                 {isWalkIn ? (
-                  <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                 ) : (
-                  <UserPlus className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <UserPlus className="h-4 w-4 shrink-0 text-primary" />
                 )}
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{customerLabel}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="block truncate text-base font-medium">{customerLabel}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
                     {isWalkIn
                       ? 'No Customers record · receipt shows — for contact'
                       : customer.customerPhone || customer.customerEmail || 'Tap to edit details'}
@@ -949,7 +995,7 @@ export default function PosPage() {
             </button>
           </div>
 
-          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] gap-1 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_4rem_4.75rem_4.75rem_1.75rem] gap-1 border-b bg-muted/40 px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             <span>Product</span>
             <span className="text-center">Qty</span>
             <span className="text-right">Price</span>
@@ -967,15 +1013,15 @@ export default function PosPage() {
               <ul className="divide-y">
                 {cart.map((line) => (
                   <li
-                    key={line.productId}
-                    className="grid grid-cols-[minmax(0,1fr)_3.25rem_4.25rem_4.25rem_1.75rem] items-center gap-1 px-3 py-1.5"
+                    key={cartLineKey(line)}
+                    className="grid grid-cols-[minmax(0,1fr)_4rem_4.75rem_4.75rem_1.75rem] items-center gap-1 px-3 py-2"
                   >
-                    <p className="truncate text-sm font-medium">{line.name}</p>
+                    <p className="truncate text-base font-medium">{line.name}</p>
                     <div className="flex items-center justify-center gap-0.5">
                       <button
                         type="button"
                         className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-40"
-                        onClick={() => setQty(line.productId, line.qty - 1)}
+                        onClick={() => setQty(cartLineKey(line), line.qty - 1)}
                         disabled={!canPunch}
                         aria-label="Decrease qty"
                       >
@@ -985,14 +1031,14 @@ export default function PosPage() {
                       <button
                         type="button"
                         className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-40"
-                        onClick={() => setQty(line.productId, line.qty + 1)}
+                        onClick={() => setQty(cartLineKey(line), line.qty + 1)}
                         disabled={!canPunch}
                         aria-label="Increase qty"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <span className="text-right text-xs tabular-nums text-muted-foreground">
+                    <span className="text-right text-sm tabular-nums text-muted-foreground">
                       {line.comparePrice != null && line.comparePrice > line.price ? (
                         <span className="mr-1 line-through opacity-70">
                           {formatCurrency(line.comparePrice)}
@@ -1000,13 +1046,13 @@ export default function PosPage() {
                       ) : null}
                       {formatCurrency(line.price)}
                     </span>
-                    <span className="text-right text-sm font-medium tabular-nums">
+                    <span className="text-right text-base font-medium tabular-nums">
                       {formatCurrency(line.price * line.qty)}
                     </span>
                     <button
                       type="button"
                       className="justify-self-end rounded p-1 text-muted-foreground hover:text-destructive disabled:opacity-40"
-                      onClick={() => removeLine(line.productId)}
+                      onClick={() => removeLine(cartLineKey(line))}
                       disabled={!canPunch}
                       aria-label="Remove item"
                     >
@@ -1022,14 +1068,14 @@ export default function PosPage() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <div className="mb-1 flex items-center justify-between gap-1">
-                  <label className="text-[11px] font-medium text-muted-foreground">
+                  <label className="text-sm font-semibold text-foreground">
                     Discount {discountType === 'percent' ? '%' : 'Rs'}
                   </label>
                   <div className="flex rounded-md border bg-muted/40 p-0.5">
                     <button
                       type="button"
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                        'rounded px-2.5 py-1 text-xs font-semibold leading-none',
                         discountType === 'fixed'
                           ? 'bg-background text-foreground shadow-sm'
                           : 'text-muted-foreground',
@@ -1042,7 +1088,7 @@ export default function PosPage() {
                     <button
                       type="button"
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                        'rounded px-2.5 py-1 text-xs font-semibold leading-none',
                         discountType === 'percent'
                           ? 'bg-background text-foreground shadow-sm'
                           : 'text-muted-foreground',
@@ -1062,12 +1108,12 @@ export default function PosPage() {
                   value={discount}
                   onChange={(e) => setDiscount(e.target.value)}
                   disabled={!canPunch}
-                  className="h-9"
+                  className="h-10 text-base font-medium"
                   placeholder="0"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                <label className="mb-1 block text-sm font-semibold text-foreground">
                   Shipping Rs
                 </label>
                 <Input
@@ -1077,10 +1123,22 @@ export default function PosPage() {
                   value={shipping}
                   onChange={(e) => setShipping(e.target.value)}
                   disabled={!canPunch}
-                  className="h-9"
+                  className="h-10 text-base font-medium"
                   placeholder="0"
                 />
               </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+                Instructions (kitchen / delivery)
+              </label>
+              <Input
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                disabled={!canPunch}
+                className="h-9"
+                placeholder="e.g. less spicy, extra sauce"
+              />
             </div>
 
             <div className="space-y-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
@@ -1182,9 +1240,13 @@ export default function PosPage() {
             />
           </div>
 
-          <div className="shrink-0 overflow-x-auto pb-1">
+          <DraggableScrollRow className="shrink-0 pb-1">
             <div className="flex w-max gap-2">
-              <FilterPill active={categoryId === 'all'} onClick={() => setCategoryId('all')}>
+              <FilterPill
+                active={categoryId === 'all'}
+                onClick={() => setCategoryId('all')}
+                className="px-4 py-2 text-sm"
+              >
                 All Categories
               </FilterPill>
               {categories.map((c) => (
@@ -1192,12 +1254,13 @@ export default function PosPage() {
                   key={c.id}
                   active={categoryId === c.id}
                   onClick={() => setCategoryId(c.id)}
+                  className="px-4 py-2 text-sm"
                 >
                   {c.name}
                 </FilterPill>
               ))}
             </div>
-          </div>
+          </DraggableScrollRow>
 
           {brands.length > 0 ? (
             <div className="shrink-0 overflow-x-auto pb-1">
@@ -1228,14 +1291,14 @@ export default function PosPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-5 gap-2">
                 {visibleProducts.map((product) => {
                   const price = productUnitPrice(product)
                   const compare = productComparePrice(product)
                   const stock = Number(product.stock)
                   const showStock = Number.isFinite(stock) && stock >= 0
                   const inCart = cartIds.has(product.id)
-                  const cartQty = cart.find((l) => l.productId === product.id)?.qty || 0
+                  const cartQty = cart.filter((l) => l.productId === product.id).reduce((sum, line) => sum + line.qty, 0)
                   return (
                     <button
                       key={product.id}
@@ -1307,6 +1370,26 @@ export default function PosPage() {
         </section>
       </div>
 
+      <Dialog open={Boolean(variationProduct)} onOpenChange={(open) => { if (!open) setVariationProduct(null) }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Choose a variation</DialogTitle>
+            <DialogDescription>{variationProduct?.name}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {(variationProduct?.variations || []).map((variation) => (
+              <Button key={variation.id} variant="outline" className="justify-between" onClick={() => {
+                addProduct(variationProduct, variation)
+                setVariationProduct(null)
+              }}>
+                <span>{variation.name}</span>
+                <span>{formatCurrency(productUnitPrice(variation))}</span>
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={customerDialogOpen}
         onOpenChange={(open) => {
@@ -1332,20 +1415,22 @@ export default function PosPage() {
               customerName={customer.customerName}
               onSelect={(c) => {
                 setSaveCustomer(true)
-                setCustomer({
+                setCustomer((prev) => ({
+                  ...prev,
                   customerId: c.id,
                   customerName: c.name || '',
                   customerEmail: c.email || '',
                   customerPhone: c.phone || '',
-                })
+                }))
               }}
               onClear={() =>
-                setCustomer({
+                setCustomer((prev) => ({
+                  ...prev,
                   customerId: '',
                   customerName: '',
                   customerEmail: '',
                   customerPhone: '',
-                })
+                }))
               }
               placeholder="Search existing customer…"
             />
@@ -1388,6 +1473,19 @@ export default function PosPage() {
                     />
                   </div>
                 </div>
+                {customer.channel === 'on-call' ? (
+                  <div className="grid gap-1.5">
+                    <Label>Address *</Label>
+                    <Input
+                      value={customer.customerAddress || ''}
+                      onChange={(e) =>
+                        setCustomer((prev) => ({ ...prev, customerAddress: e.target.value }))
+                      }
+                      placeholder="Delivery address (required for On call)"
+                      disabled={!canPunch}
+                    />
+                  </div>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   Phone or email is required to save into Customers.
                 </p>
@@ -1399,6 +1497,19 @@ export default function PosPage() {
                   {[customer.customerPhone, customer.customerEmail].filter(Boolean).join(' · ') ||
                     'No contact on file'}
                 </p>
+                {customer.channel === 'on-call' ? (
+                  <div className="mt-2 grid gap-1.5">
+                    <Label>Address *</Label>
+                    <Input
+                      value={customer.customerAddress || ''}
+                      onChange={(e) =>
+                        setCustomer((prev) => ({ ...prev, customerAddress: e.target.value }))
+                      }
+                      placeholder="Delivery address (required for On call)"
+                      disabled={!canPunch}
+                    />
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
@@ -1422,6 +1533,13 @@ export default function PosPage() {
                     (!customer.customerPhone?.trim() && !customer.customerEmail?.trim()))
                 ) {
                   toast.error('Enter name and phone or email to save the customer')
+                  return
+                }
+                if (
+                  customer.channel === 'on-call' &&
+                  !customer.customerAddress?.trim()
+                ) {
+                  toast.error('On call ke liye address zaroori hai')
                   return
                 }
                 setSaveCustomer(true)
@@ -1546,7 +1664,7 @@ export default function PosPage() {
   )
 }
 
-function FilterPill({ active, onClick, children }) {
+function FilterPill({ active, onClick, children, className }) {
   return (
     <button
       type="button"
@@ -1556,9 +1674,54 @@ function FilterPill({ active, onClick, children }) {
         active
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-background text-foreground hover:border-primary/40 hover:bg-primary/5',
+        className,
       )}
     >
       {children}
     </button>
+  )
+}
+
+// Mouse drag se horizontal scroll; touch par native scroll chalta hai.
+function DraggableScrollRow({ children, className }) {
+  const ref = useRef(null)
+  const drag = useRef({ active: false, startX: 0, startLeft: 0, moved: false })
+
+  function onPointerDown(e) {
+    if (e.pointerType !== 'mouse') return
+    drag.current = { active: true, startX: e.clientX, startLeft: ref.current.scrollLeft, moved: false }
+  }
+
+  function onPointerMove(e) {
+    const d = drag.current
+    if (!d.active) return
+    const dx = e.clientX - d.startX
+    if (Math.abs(dx) > 4) d.moved = true
+    ref.current.scrollLeft = d.startLeft - dx
+  }
+
+  function endDrag() {
+    drag.current.active = false
+  }
+
+  function onClickCapture(e) {
+    if (drag.current.moved) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
+  return (
+    <div
+      ref={ref}
+      className={cn('cursor-grab overflow-x-auto select-none active:cursor-grabbing', className)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerLeave={endDrag}
+      onClickCapture={onClickCapture}
+    >
+      {children}
+    </div>
   )
 }

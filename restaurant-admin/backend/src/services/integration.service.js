@@ -141,7 +141,25 @@ export async function getMetaPixelIntegration() {
 export async function listEnabledIntegrations() {
   const row = await findMetaPixelIntegration()
   const status = publicStatus(row)
-  return status.enabled ? [status] : []
+  const integrations = status.enabled ? [status] : []
+
+  const EmailConfigurationModel = (await import('../models/emailConfiguration.model.js')).default
+  const activeEmail = await EmailConfigurationModel.getActiveConfiguration(
+    process.env.EMAIL_ENCRYPTION_KEY || 'default-key',
+  )
+  if (activeEmail) {
+    integrations.push({
+      provider: 'email',
+      name: activeEmail.type === 'gmail' ? 'Email (Gmail)' : 'Email (SMTP)',
+      connected: true,
+      enabled: true,
+      configName: activeEmail.name,
+      senderEmail: activeEmail.email,
+      emailType: activeEmail.type,
+    })
+  }
+
+  return integrations
 }
 
 export async function connectMetaPixel(payload = {}) {

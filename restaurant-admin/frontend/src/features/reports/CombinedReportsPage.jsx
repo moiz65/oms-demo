@@ -25,6 +25,8 @@ import {
   selectHqRevenueChartData,
 } from '@/store/selectors'
 import { formatCurrency, formatCurrencyCompact } from '@/lib/formatters'
+import { ProfitSummary } from '@/features/reports/ProfitSummary'
+import { profitSummaryRows, useSalesProfit } from '@/features/reports/useSalesProfit'
 
 const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 
@@ -33,6 +35,7 @@ export default function CombinedReportsPage({ embedded = false } = {}) {
   const byBranch = useAppSelector(selectCombinedBranchStats)
   const revenueData = useAppSelector(selectHqRevenueChartData)
   const orders = useAppSelector(selectHqOrders)
+  const profitState = useSalesProfit({ allBranches: true })
 
   const pieData = byBranch
     .filter((b) => b.revenue > 0)
@@ -50,7 +53,10 @@ export default function CombinedReportsPage({ embedded = false } = {}) {
       b.avgOrderValue.toFixed(2),
       b.share.toFixed(1),
     ])
-    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
+    const csv = [
+      ['Summary'], ['All orders', stats.totalOrders], ['Customers', stats.totalCustomers],
+      ...profitSummaryRows(profitState.profit), [], headers, ...rows,
+    ].map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -78,7 +84,7 @@ export default function CombinedReportsPage({ embedded = false } = {}) {
           <p className="text-sm text-muted-foreground">
             Headquarters view of every location (ignores branch switcher).
           </p>
-          <Button variant="outline" size="sm" onClick={handleExport}>
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={profitState.allowed && !profitState.profit}>
             <Download className="mr-2 h-4 w-4" /> Export CSV
           </Button>
         </div>
@@ -87,7 +93,7 @@ export default function CombinedReportsPage({ embedded = false } = {}) {
           title="Combined report"
           description="Headquarters view of every location together. This page always shows all branches, independent of the switcher."
           action={
-            <Button variant="outline" onClick={handleExport}>
+            <Button variant="outline" onClick={handleExport} disabled={profitState.allowed && !profitState.profit}>
               <Download className="mr-2 h-4 w-4" /> Export CSV
             </Button>
           }
@@ -100,6 +106,9 @@ export default function CombinedReportsPage({ embedded = false } = {}) {
         <StatCard title="Customers" value={stats.totalCustomers} />
         <StatCard title="Avg order value" value={formatCurrency(stats.avgOrderValue)} />
       </div>
+      {profitState.error ? <p role="alert" className="text-sm text-destructive">{profitState.error}</p> : (
+        <ProfitSummary profit={profitState.profit} title="Combined profit (all dates)" />
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

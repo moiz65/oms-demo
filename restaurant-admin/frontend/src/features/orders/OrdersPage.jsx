@@ -25,6 +25,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  ORDER_STATUS_OPTIONS,
   OrderStatusSelect,
   getUpcomingStatusOptions,
 } from '@/components/shared/OrderStatusSelect'
@@ -45,6 +46,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -73,9 +75,11 @@ import { BranchBadge } from '@/components/shared/BranchBadge'
 import {
   deleteOrderRequest,
   fetchOrders,
+  fetchTrackingSettings,
   updateOrderStatusRequest,
 } from '@/lib/api'
 import { assignRiderRequest, fetchRiders } from '@/lib/api'
+import { buildKotHtml, buildReceiptHtml, buildSlipData, printHtmlInIframe } from '@/lib/receiptPrint'
 import { getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
@@ -92,20 +96,10 @@ const ORDER_TABS = [
 const TAB_STATUSES = {
   all: null,
   pending: ['pending'],
-  accepted: ['confirmed', 'preparing', 'on_the_way'],
+  accepted: ['received', 'confirmed', 'preparing', 'on_the_way'],
   rejected: ['rejected', 'cancelled'],
   delivered: ['delivered'],
 }
-
-const MANUAL_ORDER_STATUS_OPTIONS = [
-  { value: 'pending',    label: 'Pending' },
-  { value: 'confirmed',  label: 'Confirmed' },
-  { value: 'preparing',  label: 'Preparing' },
-  { value: 'on_the_way', label: 'Rider on the way' },
-  { value: 'delivered',  label: 'Delivered' },
-  { value: 'rejected',   label: 'Rejected' },
-  { value: 'cancelled',  label: 'Cancelled' },
-]
 
 const businessDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Karachi',
@@ -118,7 +112,7 @@ const businessDateFormatter = new Intl.DateTimeFormat('en-CA', {
 })
 
 // shortcut: fixed minutes per status, move to tracking settings if owners want to tune them.
-const LATE_AFTER_MIN = { pending: 10, confirmed: 20, preparing: 30, on_the_way: 45 }
+const LATE_AFTER_MIN = { pending: 10, received: 20, confirmed: 20, preparing: 30, on_the_way: 45 }
 
 function formatLate(min) {
   const d = Math.floor(min / 1440)
@@ -173,6 +167,23 @@ function isWalkInOrder(order) {
   if (!order.customerId) return true
   const notes = String(order.notes || '')
   return notes.includes('Source: POS')
+}
+
+const CHANNEL_LABELS = {
+  'walk-in': 'Walk-in / POS',
+  'on-call': 'On call',
+  foodpanda: 'Foodpanda',
+}
+
+function orderChannelLabel(order) {
+  if (order?.channel && CHANNEL_LABELS[order.channel]) return CHANNEL_LABELS[order.channel]
+  return isWalkInOrder(order) ? 'Walk-in / POS' : 'Customer'
+}
+
+function matchesChannelFilter(order, filter) {
+  if (filter === 'customer') return !isWalkInOrder(order)
+  if (filter === 'walk-in') return order.channel ? order.channel === 'walk-in' : isWalkInOrder(order)
+  return order.channel === filter
 }
 
 function orderSource(order) {
@@ -271,8 +282,10 @@ export default function OrdersPage() {
 
   useEffect(() => {
     const channel = searchParams.get('channel')
-    if (channel === 'walkin' || channel === 'customer') {
-      setChannelFilter(channel)
+    if (channel === 'walkin') {
+      setChannelFilter('walk-in')
+    } else if (channel === 'customer') {
+      setChannelFilter('customer')
     }
   }, [searchParams])
 
@@ -300,8 +313,7 @@ export default function OrdersPage() {
       .filter((o) => matchesTab(o, activeTab))
       .filter((o) => {
         if (sourceFilter !== 'all' && orderSource(o) !== sourceFilter) return false
-        if (channelFilter === 'walkin' && !isWalkInOrder(o)) return false
-        if (channelFilter === 'customer' && isWalkInOrder(o)) return false
+        if (channelFilter !== 'all' && !matchesChannelFilter(o, channelFilter)) return false
 
         const notes = parseOrderNotes(o.notes)
         const delivery = String(notes.deliveryType || o.deliveryType || '').toLowerCase()
@@ -454,7 +466,7 @@ export default function OrdersPage() {
         o.customerPhone || '',
         branchNames[o.branchId] || o.branchId || '',
         orderSource(o),
-        isWalkInOrder(o) ? 'walk-in' : 'customer',
+        o.channel || (isWalkInOrder(o) ? 'walk-in' : 'customer'),
         o.status,
         o.items?.length || 0,
         o.subtotal ?? '',
@@ -540,7 +552,7 @@ export default function OrdersPage() {
   const parsedNotes = selected ? parseOrderNotes(selected.notes) : null
 
   const canInlineStatus = (status) =>
-    ['pending', 'confirmed', 'preparing', 'on_the_way'].includes(status)
+    ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(status)
 
   const handleStatus = async (id, status, rejectionReason) => {
     const existing = orders.find((o) => o.id === id) || filteredOrders.find((o) => o.id === id)
@@ -553,6 +565,8 @@ export default function OrdersPage() {
       toast.success('Demo order updated')
       return
     }
+    const previous = existing ? { status: existing.status, rejectionReason: existing.rejectionReason ?? null } : null
+    dispatch(updateOrderStatus({ id, status, rejectionReason: rejectionReason ?? null }))
     try {
       const order = await updateOrderStatusRequest(token, id, status, rejectionReason)
       dispatch(updateOrderStatus({
@@ -561,14 +575,12 @@ export default function OrdersPage() {
         rejectionReason: order.rejectionReason ?? null,
       }))
       if (order.riderId) dispatch(updateOrder({ id, riderId: order.riderId, riderName: order.riderName }))
-      const label =
-        status === 'confirmed'
-          ? 'Received'
-          : status === 'pending'
-            ? 'New (unreceived)'
-            : status
+      const label = ORDER_STATUS_OPTIONS.find((o) => o.value === status)?.label || status
       toast.success(order.riderName && status === 'on_the_way' ? `Rider assigned: ${order.riderName}` : `Order updated to ${label}`)
     } catch (err) {
+      if (previous) {
+        dispatch(updateOrderStatus({ id, status: previous.status, rejectionReason: previous.rejectionReason }))
+      }
       toast.error(err.message || 'Failed to update order')
     }
   }
@@ -600,6 +612,25 @@ export default function OrdersPage() {
     }
     handleStatus(order.id, status)
   }
+
+  const handlePrintSlip = async (order, type) => {
+    try {
+      const branding = await fetchTrackingSettings(token).catch(() => null)
+      const branch = branches.find((b) => b.id === order.branchId) || null
+      const slip = buildSlipData(order, {
+        branding: branding && typeof branding === 'object' && !Array.isArray(branding) ? branding : null,
+        branch,
+      })
+      if (type === 'kot') {
+        await printHtmlInIframe(buildKotHtml(slip))
+      } else {
+        await printHtmlInIframe(buildReceiptHtml(slip))
+      }
+    } catch (err) {
+      toast.error(err.message || 'Print failed')
+    }
+  }
+
 
   const confirmReject = async () => {
     if (!rejectTarget) return
@@ -723,7 +754,7 @@ export default function OrdersPage() {
       header: 'Channel',
       render: (r) => (
         <span className="text-xs text-muted-foreground">
-          {isWalkInOrder(r) ? 'Walk-in / POS' : 'Customer'}
+          {orderChannelLabel(r)}
         </span>
       ),
     },
@@ -809,6 +840,13 @@ export default function OrdersPage() {
             <DropdownMenuItem onClick={() => setSelected(r)}>
               <Eye className="mr-2 h-4 w-4" /> View Full Details
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handlePrintSlip(r, 'receipt')}>
+              <Receipt className="mr-2 h-4 w-4" /> Print Customer Receipt
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handlePrintSlip(r, 'kot')}>
+              <Package className="mr-2 h-4 w-4" /> Print KOT (Kitchen Copy)
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {canEdit && r.status === 'pending' ? (
               <DropdownMenuItem onClick={() => openTransfer(r)}>
                 <ArrowRightLeft className="mr-2 h-4 w-4" /> Transfer to branch
@@ -1054,8 +1092,10 @@ export default function OrdersPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All channels</SelectItem>
+                <SelectItem value="walk-in">Walk-in / POS</SelectItem>
+                <SelectItem value="on-call">On call</SelectItem>
+                <SelectItem value="foodpanda">Foodpanda</SelectItem>
                 <SelectItem value="customer">Saved customer</SelectItem>
-                <SelectItem value="walkin">Walk-in / POS</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1264,7 +1304,7 @@ export default function OrdersPage() {
           data={filteredOrders}
           columns={columns}
           bulkStatusOptions={canEdit
-            ? MANUAL_ORDER_STATUS_OPTIONS.filter((option) => option.value !== 'pending')
+            ? ORDER_STATUS_OPTIONS.filter((option) => option.value !== 'pending')
             : undefined}
           bulkStatusCanSelect={(order) => canInlineStatus(order.status)}
           onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
@@ -1319,7 +1359,7 @@ export default function OrdersPage() {
                 </div>
               </DetailSection>
 
-              {canEdit && ['pending', 'confirmed', 'preparing', 'on_the_way'].includes(selected.status) ? (
+              {canEdit && ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(selected.status) ? (
                 <DetailSection title="Rider">
                   <Select
                     value={selected.riderId || 'none'}
@@ -1438,6 +1478,42 @@ export default function OrdersPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      <FormDialog
+        open={rejectOpen}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRejectOpen(false)
+            setRejectTarget(null)
+            setRejectReason('')
+          }
+        }}
+        title={rejectTarget?.status === 'cancelled' ? 'Cancel order' : 'Reject order'}
+        description="A reason is required. It is shared with the customer in order tracking and notifications."
+        size="sm"
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setRejectOpen(false)}>
+              Back
+            </Button>
+            <Button variant="destructive" onClick={confirmReject} disabled={!rejectReason.trim()}>
+              {rejectTarget?.status === 'cancelled' ? 'Cancel order' : 'Reject order'}
+            </Button>
+          </>
+        )}
+      >
+        <div className="grid gap-2">
+          <Label htmlFor="reject-reason">Reason</Label>
+          <Textarea
+            id="reject-reason"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="e.g. Out of stock, kitchen closed"
+            rows={3}
+            autoFocus
+          />
+        </div>
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleteId}

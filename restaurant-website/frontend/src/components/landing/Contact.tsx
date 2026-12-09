@@ -1,7 +1,15 @@
 import { Mail, MapPin, Phone, Send } from "lucide-react";
 import { SectionHeader } from "./HotDeals";
+import { useTrackingSettings } from "@/hooks/useTrackingSettings";
 
 export function Contact() {
+  const { data: settings } = useTrackingSettings();
+  const contactDetails = [
+    { icon: Mail, label: settings?.supportEmail },
+    { icon: Phone, label: settings?.phone },
+    { icon: MapPin, label: settings?.address },
+  ].filter((detail) => detail.label);
+
   return (
     <section id="contact" className="theme-section-pad">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-12">
@@ -12,11 +20,7 @@ export function Contact() {
             subtitle="Questions, partnerships, or just craving a chat? We respond within 24 hours."
           />
           <div className="mt-10 space-y-4">
-            {[
-              { icon: Mail, label: "hello@Studio 7teas.app" },
-              { icon: Phone, label: "+1 (555) 010-0123" },
-              { icon: MapPin, label: "221B Flame Street, NY" },
-            ].map((c) => (
+            {contactDetails.map((c) => (
               <div key={c.label} className="flex items-center gap-4">
                 <div className="grid place-items-center h-11 w-11 rounded-xl bg-primary/15 border border-primary/30 text-primary shrink-0">
                   <c.icon className="h-5 w-5" />

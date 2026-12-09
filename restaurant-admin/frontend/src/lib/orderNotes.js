@@ -6,6 +6,7 @@ const KNOWN_PREFIXES = [
   'Payment:',
   'Alternate phone:',
   'Instructions:',
+  'Channel:',
 ]
 
 function isItemExtraLine(line) {

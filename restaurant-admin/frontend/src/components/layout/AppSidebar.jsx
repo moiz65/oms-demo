@@ -108,7 +108,7 @@ const navItems = [
       { title: 'Users & Roles', href: '/settings/users' },
       { title: 'Roles', href: '/settings/roles' },
       { title: 'Branches', href: '/settings/branches' },
-      { title: 'Appearance', href: '/settings/appearance' },
+      // { title: 'Appearance', href: '/settings/appearance' },
     ],
   },
 ]
@@ -220,7 +220,7 @@ export function AppSidebar() {
                   <UtensilsCrossed className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Savory Admin</span>
+                  <span className="truncate font-semibold">Bunmates</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {allMode ? 'All locations' : currentBranch?.name || 'Restaurant Portal'}
                   </span>

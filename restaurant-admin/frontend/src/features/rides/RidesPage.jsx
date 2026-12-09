@@ -19,7 +19,7 @@ import { formatCurrency, formatDateTime, formatOrderId } from '@/lib/formatters'
 
 // pending = assigned, not started; active = rider is out; previous = delivered
 const TABS = [
-  { key: 'pending', label: 'Pending', match: (s) => ['pending', 'confirmed', 'preparing'].includes(s) },
+  { key: 'pending', label: 'Pending', match: (s) => ['pending', 'received', 'confirmed', 'preparing'].includes(s) },
   { key: 'active', label: 'Active', match: (s) => s === 'on_the_way' },
   { key: 'previous', label: 'Previous', match: (s) => s === 'delivered' },
 ]

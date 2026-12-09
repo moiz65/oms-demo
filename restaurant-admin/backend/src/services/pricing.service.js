@@ -377,11 +377,17 @@ export async function quoteCart({
     if (!product && !trustClientPrices && productId) {
       throw new ApiError(400, `Product not found: ${productId}`)
     }
+    const variation = item.variationId
+      ? product?.variations?.find((option) => option.id === item.variationId)
+      : null
+    if (item.variationId && !variation) {
+      throw new ApiError(400, 'Product variation not found')
+    }
     const basePrice =
       trustClientPrices && item.price != null && item.price !== ''
         ? Number(item.price) || 0
         : product
-          ? Number(product.discountedPrice ?? product.price ?? 0)
+          ? Number(variation?.discountedPrice ?? variation?.price ?? product.discountedPrice ?? product.price ?? 0)
           : Number(item.price) || 0
     const addonExtra =
       trustClientPrices && item.price != null && item.price !== ''
@@ -395,7 +401,7 @@ export async function quoteCart({
       kind: 'product',
       productId: productId || null,
       dealId: null,
-      name: product?.name || item.name || 'Item',
+      name: variation ? `${product.name} (${variation.name})` : product?.name || item.name || 'Item',
       qty,
       unitPrice,
       lineTotal,

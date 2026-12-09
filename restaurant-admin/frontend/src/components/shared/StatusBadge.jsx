@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 /** Compact SaaS status chips — soft fill, tight padding, no oversized pills. */
 const statusConfig = {
   pending: { label: 'New', tone: 'warning' },
-  confirmed: { label: 'Received', tone: 'info' },
+  received: { label: 'Received', tone: 'info' },
+  confirmed: { label: 'Confirmed', tone: 'info' },
   preparing: { label: 'Preparing', tone: 'orange' },
   on_the_way: { label: 'Rider on the way', tone: 'purple' },
   delivered: { label: 'Delivered', tone: 'success' },

@@ -14,11 +14,15 @@ function parseJson(raw, fallback) {
 export function mapThemeSettings(row) {
   const defaults = defaultThemeSettings()
   if (!row) return { ...defaults, updatedAt: null }
+  const layout = { ...defaults.layout, ...parseJson(row.layout, {}) }
+  if (layout.cardLayout === 'glass' || layout.cardLayout === 'overlay') {
+    layout.cardLayout = 'classic'
+  }
   return {
     id: row.id || THEME_DEFAULT_ID,
     presetId: row.preset_id || defaults.presetId,
     tokens: { ...defaults.tokens, ...parseJson(row.tokens, {}) },
-    layout: { ...defaults.layout, ...parseJson(row.layout, {}) },
+    layout,
     updatedAt: row.updated_at || null,
   }
 }

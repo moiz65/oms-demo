@@ -16,6 +16,7 @@ export function Burgers() {
 
   return (
     <ProductSection
+      sectionId="burgers"
       title="Burgers"
       eyebrow="Flame Grilled"
       subtitle="Juicy burgers stacked with premium ingredients."

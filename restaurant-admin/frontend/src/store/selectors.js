@@ -100,7 +100,7 @@ export const selectCarts = createSelector(
 )
 
 export const selectUpcomingOrders = createSelector([selectOrders], (orders) =>
-  orders.filter((o) => ['pending', 'confirmed', 'preparing', 'on_the_way'].includes(o.status))
+  orders.filter((o) => ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(o.status))
 )
 
 /** Orders placed but not yet received/confirmed by admin */
@@ -208,7 +208,7 @@ export const selectRevenueChartData = createSelector([selectOrders], buildRevenu
 export const selectHqRevenueChartData = createSelector([selectHqOrders], buildRevenueChart)
 
 export function buildOrdersByStatus(orders) {
-  const statuses = ['pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
+  const statuses = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
   return statuses.map((status) => ({
     status,
     count: orders.filter((o) => o.status === status).length,

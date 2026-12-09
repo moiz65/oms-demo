@@ -23,10 +23,18 @@ import {
 } from '../models/customer.model.js'
 import * as catalog from '../models/catalog.model.js'
 import { quoteCart } from './pricing.service.js'
+import { getBusinessDateForOrder, getShiftWindowForDate } from '../utils/branchHours.js'
+import { captureOrderCosts } from './profit.service.js'
 import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
 
-const VALID_STATUSES = ['pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
+const VALID_STATUSES = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
+export const ORDER_CHANNELS = ['walk-in', 'on-call', 'foodpanda']
+
+function normalizeChannel(value) {
+  const key = String(value || '').trim().toLowerCase()
+  return ORDER_CHANNELS.includes(key) ? key : null
+}
 
 async function notifyCustomerOfOrderStatus(order) {
   try {
@@ -37,6 +45,21 @@ async function notifyCustomerOfOrderStatus(order) {
   } catch (err) {
     console.error(`[order-notifications] Failed to email order ${order.id}`, err)
   }
+}
+
+function refreshCustomerStatsInBackground(customerId) {
+  pool
+    .getConnection()
+    .then(async (connection) => {
+      try {
+        await refreshCustomerStats(connection, customerId)
+      } finally {
+        connection.release()
+      }
+    })
+    .catch((err) => {
+      console.error(`[order] Failed to refresh stats for customer ${customerId}`, err)
+    })
 }
 
 function actorHasExactPermission(actor, key) {
@@ -59,11 +82,27 @@ async function allocateOrderId(preferred) {
   return newOrderTrackId(8)
 }
 
+// Token branch + business day (shift window) ke andar 1 se start hota hai; naya business day = reset.
+async function allocateTokenNumber(connection, { branchId, createdAt }) {
+  const branch = branchId ? await catalog.findBranchById(branchId) : null
+  const orderTime = createdAt ? new Date(createdAt) : new Date()
+  const businessDate = getBusinessDateForOrder(orderTime, branch?.opensAt, branch?.closesAt)
+  const { start, end } = getShiftWindowForDate(branch?.opensAt, branch?.closesAt, businessDate)
+  const [rows] = await connection.query(
+    `SELECT COALESCE(MAX(CAST(token_number AS UNSIGNED)), 0) + 1 AS next
+       FROM orders
+      WHERE created_at >= :start AND created_at < :end AND branch_id <=> :branchId`,
+    { start, end, branchId: branchId || null }
+  )
+  return String(rows[0].next)
+}
+
 export async function listOrders(query = {}) {
   return findAllOrders({
     status: query.status,
     group: query.group,
     branchId: query.branchId || null,
+    channel: query.channel && query.channel !== 'all' ? String(query.channel) : null,
   })
 }
 
@@ -223,11 +262,17 @@ export async function createOrder(payload) {
   }
 
   const source = payload.source || 'admin'
-  // Live website checkouts start pending. Imports may set any status (default delivered).
+  if (source === 'admin' && normalizeChannel(payload.channel) === 'on-call') {
+    if (!/^Address:\s*\S/m.test(payload.notes || '')) {
+      throw new ApiError(400, 'Address is required for On call orders')
+    }
+  }
+  // Live website checkouts start pending. POS/admin counter orders are received
+  // straight into the kitchen (no manual "receive" step). Imports may set any status.
   const status =
     source === 'website' && !payload.importMode
       ? 'pending'
-      : payload.status || 'delivered'
+      : payload.status || (source === 'admin' ? 'received' : 'delivered')
   if (!VALID_STATUSES.includes(status)) {
     throw new ApiError(400, 'Invalid order status')
   }
@@ -250,14 +295,18 @@ export async function createOrder(payload) {
   const trustClientPrices = source === 'admin'
   const deliveryType = payload.deliveryType || 'delivery'
   // Import/bulk only: never invent catalog delivery fees (was adding ₹100 when blank).
+  // POS/admin counter orders: jo shipping counter par enter ho wahi honi chahiye (catalog fee nahi).
+  const hasManualShippingFee = payload.shippingFee !== undefined && payload.shippingFee !== ''
   const shippingFeeOverride =
     payload.shippingFeeOverride !== undefined
       ? payload.shippingFeeOverride
       : payload.importMode
-        ? payload.shippingFee !== undefined && payload.shippingFee !== ''
+        ? hasManualShippingFee
           ? Number(payload.shippingFee)
           : 0
-        : undefined
+        : source === 'admin' && hasManualShippingFee
+          ? Number(payload.shippingFee)
+          : undefined
   const quote = await quoteCart({
     items,
     couponCode: payload.couponCode || null,
@@ -275,13 +324,20 @@ export async function createOrder(payload) {
 
     const customer = await resolveCustomer(connection, payload)
     const orderId = await allocateOrderId(payload.id)
+    const orderToken = await allocateTokenNumber(connection, {
+      branchId: payload.branchId || null,
+      createdAt: payload.createdAt,
+    })
+    
+    const costs = await captureOrderCosts(connection, items, quote.lines, payload.notes, payload.importMode)
     const normalizedItems = buildOrderItems(
       orderId,
-      quote.lines.map((l) => ({
+      quote.lines.map((l, index) => ({
         productId: l.productId,
         name: l.name,
         qty: l.qty,
         price: l.price,
+        ...costs[index],
       }))
     )
 
@@ -289,6 +345,7 @@ export async function createOrder(payload) {
       connection,
       {
         id: orderId,
+        tokenNumber: orderToken,
         customerId: customer.id || null,
         customerName: customer.name,
         customerEmail: customer.email || null,
@@ -304,6 +361,7 @@ export async function createOrder(payload) {
         source,
         branchId: payload.branchId || null,
         deliveryType: payload.deliveryType || null,
+        channel: source === 'admin' ? normalizeChannel(payload.channel) || 'walk-in' : null,
         shippingFee: quote.shippingFee || 0,
         createdAt: payload.createdAt || new Date(),
       },
@@ -357,17 +415,13 @@ export async function updateOrderStatus(id, status, rejectionReason) {
     }
   }
 
+  // Stats refresh and customer email run after the response so the status change returns immediately.
   if (existing.customerId) {
-    const connection = await pool.getConnection()
-    try {
-      await refreshCustomerStats(connection, existing.customerId)
-    } finally {
-      connection.release()
-    }
+    refreshCustomerStatsInBackground(existing.customerId)
   }
 
   if (existing.status !== status && order) {
-    await notifyCustomerOfOrderStatus(order)
+    void notifyCustomerOfOrderStatus(order)
   }
 
   return order
@@ -513,7 +567,7 @@ export async function updateRideStatus(id, status, user) {
   if (!['on_the_way', 'delivered'].includes(status)) throw new ApiError(400, 'Invalid ride status')
   const order = await findOrderById(id)
   if (!order || order.riderId !== user.id) throw new ApiError(404, 'Ride not found')
-  const from = { on_the_way: ['confirmed', 'preparing'], delivered: ['on_the_way'] }[status]
+  const from = { on_the_way: ['received', 'confirmed', 'preparing'], delivered: ['on_the_way'] }[status]
   if (!from.includes(order.status)) {
     throw new ApiError(400, status === 'on_the_way' ? 'Order is not ready for pickup yet' : 'Start the ride first')
   }

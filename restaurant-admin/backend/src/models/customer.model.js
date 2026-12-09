@@ -5,7 +5,7 @@ export async function findAllCustomers({ branchId, includeGuests = false } = {})
   let sql = 'SELECT * FROM customers WHERE 1=1'
   const params = {}
   if (!includeGuests) {
-    sql += ` AND email NOT LIKE '%@guest.local' AND email NOT LIKE '%@saved.local'`
+    sql += ` AND email NOT LIKE '%@guest.local'`
   }
   if (branchId) {
     sql += ' AND branch_id = :branchId'
