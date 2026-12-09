@@ -5,6 +5,7 @@ import {
   getDeliveryChargeSettings,
 } from './deliveryCharge.service.js'
 import * as deliveryAreaService from './deliveryArea.service.js'
+import { applyWebsiteCategoryDiscounts, loadWebsiteDiscounts } from './categoryDiscount.service.js'
 
 function roundMoney(n) {
   return Math.round((Number(n) || 0) * 100) / 100
@@ -312,14 +313,18 @@ export async function quoteCart({
   const rawItems = Array.isArray(items) ? items : []
   if (!rawItems.length) throw new ApiError(400, 'At least one item is required')
 
-  const [activeOffers, products, deals, shippingMethods, deliverySettings] = await Promise.all([
+  const [activeOffers, products, deals, shippingMethods, deliverySettings, discountData] = await Promise.all([
     catalog.findActiveOffers({ branchId }),
     catalog.findAllProducts(),
     catalog.findAllDeals(),
     catalog.findEnabledShippingMethods(),
     getDeliveryChargeSettings(),
+    trustClientPrices ? null : loadWebsiteDiscounts(branchId),
   ])
-  const productMap = new Map(products.map((p) => [p.id, p]))
+  const pricedProducts = discountData
+    ? applyWebsiteCategoryDiscounts(products, discountData, branchId)
+    : products
+  const productMap = new Map(pricedProducts.map((p) => [p.id, p]))
   const dealMap = new Map(deals.map((d) => [d.id, d]))
 
   for (const offer of activeOffers) {

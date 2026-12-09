@@ -55,6 +55,38 @@ export function discountAppliesToCategory(discount, categoryName) {
   return cats.some((c) => c.toLowerCase() === target)
 }
 
+/**
+ * Apply active category discounts for a sales channel ('pos' | 'website') to products.
+ * Products with their own sale price are left untouched.
+ */
+export function applyChannelDiscounts(products = [], categories = [], discounts = [], channel = 'pos', branchId = null, now = new Date()) {
+  const names = new Map(categories.map((c) => [c.id, c.name]))
+  const eligible = discounts.filter((d) => {
+    if (!d.active || ![channel, 'all'].includes(d.channel || 'all')) return false
+    if (d.branchId && branchId && d.branchId !== branchId) return false
+    if (d.startDate && new Date(d.startDate) > now) return false
+    if (d.endDate && new Date(d.endDate) < now) return false
+    return Number(d.value) > 0
+  })
+  if (!eligible.length) return products
+
+  return products.map((product) => {
+    if (product.discountedPrice != null && product.discountedPrice !== '') return product
+    const categoryName = names.get(product.categoryId)
+    const discount = eligible.find((d) => discountAppliesToCategory(d, categoryName))
+    if (!discount) return product
+    const apply = (item) => {
+      if (item.discountedPrice != null && item.discountedPrice !== '') return item
+      const sale = applyDiscountToPrice(item.price, discount)
+      return sale == null ? item : { ...item, discountedPrice: sale }
+    }
+    const priced = apply(product)
+    return product.variations?.length
+      ? { ...priced, variations: product.variations.map(apply) }
+      : priced
+  })
+}
+
 /** Display string for table / labels. */
 export function formatDiscountCategories(discount) {
   return parseDiscountCategories(discount?.category).join(', ')

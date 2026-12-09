@@ -144,6 +144,30 @@ export default function ReviewsPage() {
     setBulkBusy(false)
   }
 
+  const applyBulkDelete = async () => {
+    if (!selectedReviews.length) return
+    if (!window.confirm(`Delete ${selectedReviews.length} selected review(s)?`)) return
+    setBulkBusy(true)
+    const results = await settleConcurrent(selectedReviews, (review) =>
+      deleteOrderReviewRequest(token, review.id),
+    )
+    const deletedIds = new Set(
+      results.flatMap((result, index) =>
+        result.status === 'fulfilled' ? [selectedReviews[index].id] : [],
+      ),
+    )
+    const failures = results.filter((result) => result.status === 'rejected')
+    if (deletedIds.size) {
+      setReviews((current) => current.filter((review) => !deletedIds.has(review.id)))
+      setSelectedIds((current) => new Set([...current].filter((id) => !deletedIds.has(id))))
+      toast.success(`Deleted ${deletedIds.size} review${deletedIds.size === 1 ? '' : 's'}`)
+    }
+    if (failures.length) {
+      toast.error(`Failed to delete ${failures.length} review${failures.length === 1 ? '' : 's'}`)
+    }
+    setBulkBusy(false)
+  }
+
   return (
     <div>
       <PageHeader
@@ -337,6 +361,19 @@ export default function ReviewsPage() {
               </TableBody>
             </Table>
           </div>
+          {canEdit && selectedReviews.length > 0 ? (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={applyBulkDelete}
+                disabled={bulkBusy}
+              >
+                Delete selected ({selectedReviews.length})
+              </Button>
+            </div>
+          ) : null}
           {canEdit ? (
             <BulkStatusToolbar
               count={selectedReviews.length}

@@ -42,6 +42,7 @@ const emptyForm = {
   type: 'percentage',
   value: '',
   categories: [ALL],
+  channel: 'pos',
   active: true,
   startDate: '',
   endDate: '',
@@ -91,6 +92,7 @@ export default function DiscountsPage() {
       type: d.type,
       value: String(d.value),
       categories: parseDiscountCategories(d.category),
+      channel: ['website', 'all'].includes(d.channel) ? d.channel : 'pos',
       active: d.active,
       startDate: d.startDate ? String(d.startDate).slice(0, 10) : '',
       endDate: d.endDate ? String(d.endDate).slice(0, 10) : '',
@@ -121,6 +123,7 @@ export default function DiscountsPage() {
       type: form.type,
       value: parseFloat(form.value) || 0,
       category: serializeDiscountCategories(form.categories),
+      channel: form.channel || 'pos',
       active: form.active,
       startDate: form.startDate ? new Date(form.startDate).toISOString() : null,
       endDate: form.endDate ? new Date(`${form.endDate}T23:59:59`).toISOString() : null,
@@ -174,6 +177,13 @@ export default function DiscountsPage() {
     {
       header: 'Category',
       render: (r) => formatDiscountCategories(r),
+    },
+    {
+      header: 'Channel',
+      render: (r) => {
+        const labels = { pos: 'POS', website: 'Website', all: 'POS + Website' }
+        return labels[r.channel] || 'POS + Website'
+      },
     },
     {
       header: 'Period',
@@ -237,10 +247,29 @@ export default function DiscountsPage() {
         }
       >
         <FormSection title="Details">
-          <BranchScopeField
-            value={form.branchScope}
-            onChange={(v) => setForm({ ...form, branchScope: v })}
-          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <BranchScopeField
+              value={form.branchScope}
+              onChange={(v) => setForm({ ...form, branchScope: v })}
+            />
+            <div className="grid gap-2">
+              <Label>Channel</Label>
+              <Select value={form.channel} onValueChange={(v) => setForm({ ...form, channel: v })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pos">POS Only</SelectItem>
+                  <SelectItem value="website">Website Only</SelectItem>
+                  <SelectItem value="all">POS + Website</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Choose which sales channel this discount applies to
+              </p>
+            </div>
+          </div>
+
           <div className="grid gap-2">
             <Label>Name</Label>
             <Input
@@ -249,6 +278,7 @@ export default function DiscountsPage() {
               placeholder="e.g. Weekend 10% Off"
             />
           </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label>Type</Label>
@@ -274,6 +304,7 @@ export default function DiscountsPage() {
               />
             </div>
           </div>
+
           <div className="grid gap-2">
             <Label>Applies to categories</Label>
             <div className="max-h-44 overflow-y-auto rounded-lg border p-3 space-y-2">

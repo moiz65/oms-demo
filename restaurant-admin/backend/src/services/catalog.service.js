@@ -6,6 +6,7 @@ import { resolveRoleId } from './rbac.service.js'
 import * as rbacService from './rbac.service.js'
 import { parseBranchId, parseBranchScope } from '../utils/branchQuery.js'
 import { sendAbandonedCartOfferEmail } from './orderNotification.service.js'
+import { applyWebsiteCategoryDiscounts, loadWebsiteDiscounts } from './categoryDiscount.service.js'
 
 function slugify(text) {
   return String(text || '')
@@ -450,14 +451,15 @@ export async function getPublicMenu(query = {}) {
       taxCodes: taxCodes.filter((t) => t.active),
     }
   }
-  const [categories, products, addons, drinks, taxCodes] = await Promise.all([
+  const [categories, products, addons, drinks, taxCodes, discountData] = await Promise.all([
     catalog.findVisibleCategories({ branchId }),
     catalog.findActiveProductsForMenu({ branchId }),
     catalog.findActiveAddons({ branchId }),
     catalog.findActiveDrinksForMenu({ branchId }),
     catalog.findAllTaxCodes(),
+    loadWebsiteDiscounts(branchId),
   ])
-  const resolvedProducts = products.map((product) => {
+  const resolvedProducts = applyWebsiteCategoryDiscounts(products, discountData, branchId).map((product) => {
     const p = withoutProductCost(product)
     const mode = p.addonMode || 'selected'
     if (mode === 'none') return { ...p, addons: [] }
@@ -571,6 +573,7 @@ export async function createDiscount(body) {
     type: body.type === 'fixed' ? 'fixed' : 'percentage',
     value: Number(body.value ?? 0),
     category: body.category || 'All',
+    channel: body.channel || 'all',
     active: body.active === false ? 0 : 1,
     startDate: normalizeDateTime(body.startDate),
     endDate: normalizeDateTime(body.endDate),
@@ -586,6 +589,7 @@ export async function updateDiscount(id, body) {
     type: body.type ?? existing.type,
     value: Number(body.value ?? existing.value),
     category: body.category ?? existing.category,
+    channel: body.channel ?? existing.channel,
     active: body.active === false ? 0 : body.active === true ? 1 : existing.active ? 1 : 0,
     startDate: body.startDate !== undefined ? normalizeDateTime(body.startDate) : existing.startDate,
     endDate: body.endDate !== undefined ? normalizeDateTime(body.endDate) : existing.endDate,

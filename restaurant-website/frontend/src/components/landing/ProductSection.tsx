@@ -199,7 +199,7 @@ export function ProductSection({
       id: product.id,
       name: product.name,
       value:
-        product.discountedPrice != null && product.discountedPrice > 0
+        product.discountedPrice != null && product.discountedPrice >= 0
           ? product.discountedPrice
           : product.price,
       currency: "PKR",
@@ -239,7 +239,7 @@ export function ProductSection({
       ? selectedVariation.discountedPrice
       : selectedProduct.discountedPrice;
     const unit =
-      rawSale != null && Number(rawSale) > 0 && Number(rawSale) < base ? Number(rawSale) : base;
+      rawSale != null && Number(rawSale) >= 0 && Number(rawSale) < base ? Number(rawSale) : base;
     const extras =
       selectedAddons.reduce((sum, addon) => sum + Number(addon.price || 0), 0) +
       Number(selectedDrink?.price || 0);
@@ -416,7 +416,7 @@ export function ProductSection({
                           {variations.map((variation) => {
                             const sale =
                               variation.discountedPrice != null &&
-                              Number(variation.discountedPrice) > 0 &&
+                              Number(variation.discountedPrice) >= 0 &&
                               Number(variation.discountedPrice) < Number(variation.price)
                                 ? Number(variation.discountedPrice)
                                 : null;
@@ -801,7 +801,7 @@ const DEFAULT_DESC = "Prepared fresh with signature ingredients.";
 
 function getPricing(p: DisplayProduct) {
   const hasDiscount =
-    p.discountedPrice != null && p.discountedPrice > 0 && p.discountedPrice < p.price;
+    p.discountedPrice != null && p.discountedPrice >= 0 && p.discountedPrice < p.price;
   const currentPrice = hasDiscount ? p.discountedPrice! : p.price;
   const unavailable = Boolean(p.outOfStock);
   return { hasDiscount, currentPrice, unavailable };
@@ -831,7 +831,7 @@ function getProductBadge(product: DisplayProduct) {
   if (product.outOfStock) return "Out of stock";
   if (
     product.discountedPrice != null &&
-    product.discountedPrice > 0 &&
+    product.discountedPrice >= 0 &&
     product.discountedPrice < product.price
   ) {
     const discount = Math.round(

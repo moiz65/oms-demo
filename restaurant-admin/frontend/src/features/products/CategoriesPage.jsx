@@ -137,6 +137,12 @@ export default function CategoriesPage() {
     }
   }
 
+  const handleBulkDelete = async (category) => {
+    if (!token) throw new Error('Please sign in again')
+    await deleteCategoryRequest(token, category.id)
+    dispatch(deleteCategory(category.id))
+  }
+
   const handleBulkStatusChange = async (category, status) => {
     if (!token) throw new Error('Please sign in again')
     const updated = await updateCategoryRequest(token, category.id, {
@@ -200,6 +206,7 @@ export default function CategoriesPage() {
           { value: 'hidden', label: 'Hidden' },
         ] : undefined}
         onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
       />
       <FormDialog
         open={open}

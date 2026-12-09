@@ -110,6 +110,12 @@ export default function BrandsPage() {
     }
   }
 
+  const handleBulkDelete = async (brand) => {
+    if (!token) throw new Error('Please sign in again')
+    await deleteBrandRequest(token, brand.id)
+    dispatch(deleteBrand(brand.id))
+  }
+
   const columns = [
     { header: '', render: (r) => <span className="text-xl">{r.logo}</span> },
     { header: 'Name', key: 'name' },
@@ -141,7 +147,12 @@ export default function BrandsPage() {
         actionLabel={canEdit ? 'Add Brand' : undefined}
         onAction={canEdit ? openCreate : undefined}
       />
-      <DataTable data={brands} columns={columns} searchKey="name" />
+      <DataTable
+        data={brands}
+        columns={columns}
+        searchKey="name"
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
+      />
       <FormDialog
         open={open}
         onOpenChange={handleOpenChange}

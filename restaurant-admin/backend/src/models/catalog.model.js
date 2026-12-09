@@ -161,6 +161,7 @@ export function mapDiscount(row) {
     type: row.type,
     value: toNumber(row.value),
     category: row.category ?? 'All',
+    channel: row.channel ?? 'all',
     active: Boolean(row.active),
     startDate: row.start_date,
     endDate: row.end_date,
@@ -911,7 +912,7 @@ export async function findAllDiscounts({ branchId } = {}) {
     sql += clause.sql
     Object.assign(params, clause.params)
   }
-  sql += ' ORDER BY created_at DESC'
+  sql += ' ORDER BY created_at DESC, id DESC'
   const [rows] = await pool.query(sql, params)
   return rows.map(mapDiscount)
 }
@@ -923,9 +924,9 @@ export async function findDiscountById(id) {
 
 export async function insertDiscount(data) {
   await pool.query(
-    `INSERT INTO discounts (id, name, type, value, category, active, start_date, end_date, branch_id)
-     VALUES (:id, :name, :type, :value, :category, :active, :startDate, :endDate, :branchId)`,
-    { ...data, branchId: data.branchId ?? null }
+    `INSERT INTO discounts (id, name, type, value, category, channel, active, start_date, end_date, branch_id)
+     VALUES (:id, :name, :type, :value, :category, :channel, :active, :startDate, :endDate, :branchId)`,
+    { ...data, channel: data.channel ?? 'all', branchId: data.branchId ?? null }
   )
   return findDiscountById(data.id)
 }
@@ -934,9 +935,9 @@ export async function updateDiscountRecord(id, data) {
   await pool.query(
     `UPDATE discounts
      SET name = :name, type = :type, value = :value, category = :category,
-         active = :active, start_date = :startDate, end_date = :endDate, branch_id = :branchId
+         channel = :channel, active = :active, start_date = :startDate, end_date = :endDate, branch_id = :branchId
      WHERE id = :id`,
-    { id, ...data, branchId: data.branchId ?? null }
+    { id, ...data, channel: data.channel ?? 'all', branchId: data.branchId ?? null }
   )
   return findDiscountById(id)
 }
