@@ -257,6 +257,11 @@ export async function createOrder(payload) {
   }
 
   const source = payload.source || 'admin'
+  if (source === 'admin' && normalizeChannel(payload.channel) === 'on-call') {
+    if (!/^Address:\s*\S/m.test(payload.notes || '')) {
+      throw new ApiError(400, 'Address is required for On call orders')
+    }
+  }
   // Live website checkouts start pending. POS/admin counter orders are received
   // straight into the kitchen (no manual "receive" step). Imports may set any status.
   const status =

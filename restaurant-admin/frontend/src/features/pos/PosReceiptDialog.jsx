@@ -135,12 +135,12 @@ export function PosReceiptDialog({
               Review the slip, choose copies, then Print or Close to punch.
             </DialogDescription>
           ) : (
-            <DialogDescription>Dynamic POS sale invoice</DialogDescription>
+            <DialogDescription>POS sale invoice</DialogDescription>
           )}
         </DialogHeader>
 
         {/* ===== PREVIEW (screen only) — same markup as the printed slip ===== */}
-        <div className="mx-auto w-full max-w-[360px] rounded-md border border-black bg-white px-3 py-3 text-black shadow-sm">
+        <div className="mx-auto w-full max-w-[360px] rounded-md border border-grey bg-white px-3 py-3 text-black shadow-sm">
           <style>{SLIP_CSS}</style>
           <div dangerouslySetInnerHTML={{ __html: buildReceiptHtml(slip) }} />
         </div>

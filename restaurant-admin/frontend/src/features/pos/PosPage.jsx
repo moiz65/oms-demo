@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -70,6 +70,7 @@ const WALK_IN = {
   customerName: 'Walk-in Customer',
   customerEmail: '',
   customerPhone: '',
+  customerAddress: '',
   channel: 'walk-in',
 }
 
@@ -446,6 +447,11 @@ export default function PosPage() {
       }
     }
 
+    if (customer.channel === 'on-call' && !customer.customerAddress?.trim()) {
+      toast.error('On call orders ke liye address zaroori hai')
+      return
+    }
+
     if (discountType === 'percent' && discountInput > 100) {
       toast.error('Discount cannot exceed 100%')
       return
@@ -609,6 +615,9 @@ export default function PosPage() {
         'Source: POS',
         'Delivery type: pickup',
       ]
+      if (customer.channel === 'on-call' && customer.customerAddress?.trim()) {
+        noteParts.push(`Address: ${customer.customerAddress.trim()}`)
+      }
       if (String(payLabel).toLowerCase() === 'cash') {
         noteParts.push(`Tendered: ${receipt.tenderedAmt ?? receipt.tendered}`)
         noteParts.push(`Change: ${receipt.changeAmt ?? receipt.change}`)
@@ -817,7 +826,9 @@ export default function PosPage() {
     setCustomer((prev) => {
       const isPlaceholder = !prev.customerId && prev.customerName === WALK_IN.customerName
       return {
-        ...(isPlaceholder ? { customerId: '', customerName: '', customerEmail: '', customerPhone: '' } : prev),
+        ...(isPlaceholder
+          ? { customerId: '', customerName: '', customerEmail: '', customerPhone: '', customerAddress: '' }
+          : prev),
         channel,
       }
     })
@@ -1044,14 +1055,14 @@ export default function PosPage() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <div className="mb-1 flex items-center justify-between gap-1">
-                  <label className="text-xs font-medium text-muted-foreground">
+                  <label className="text-sm font-semibold text-foreground">
                     Discount {discountType === 'percent' ? '%' : 'Rs'}
                   </label>
                   <div className="flex rounded-md border bg-muted/40 p-0.5">
                     <button
                       type="button"
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                        'rounded px-2.5 py-1 text-xs font-semibold leading-none',
                         discountType === 'fixed'
                           ? 'bg-background text-foreground shadow-sm'
                           : 'text-muted-foreground',
@@ -1064,7 +1075,7 @@ export default function PosPage() {
                     <button
                       type="button"
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                        'rounded px-2.5 py-1 text-xs font-semibold leading-none',
                         discountType === 'percent'
                           ? 'bg-background text-foreground shadow-sm'
                           : 'text-muted-foreground',
@@ -1084,12 +1095,12 @@ export default function PosPage() {
                   value={discount}
                   onChange={(e) => setDiscount(e.target.value)}
                   disabled={!canPunch}
-                  className="h-9"
+                  className="h-10 text-base font-medium"
                   placeholder="0"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-sm font-semibold text-foreground">
                   Shipping Rs
                 </label>
                 <Input
@@ -1099,7 +1110,7 @@ export default function PosPage() {
                   value={shipping}
                   onChange={(e) => setShipping(e.target.value)}
                   disabled={!canPunch}
-                  className="h-9"
+                  className="h-10 text-base font-medium"
                   placeholder="0"
                 />
               </div>
@@ -1216,9 +1227,13 @@ export default function PosPage() {
             />
           </div>
 
-          <div className="shrink-0 overflow-x-auto pb-1">
+          <DraggableScrollRow className="shrink-0 pb-1">
             <div className="flex w-max gap-2">
-              <FilterPill active={categoryId === 'all'} onClick={() => setCategoryId('all')}>
+              <FilterPill
+                active={categoryId === 'all'}
+                onClick={() => setCategoryId('all')}
+                className="px-4 py-2 text-sm"
+              >
                 All Categories
               </FilterPill>
               {categories.map((c) => (
@@ -1226,12 +1241,13 @@ export default function PosPage() {
                   key={c.id}
                   active={categoryId === c.id}
                   onClick={() => setCategoryId(c.id)}
+                  className="px-4 py-2 text-sm"
                 >
                   {c.name}
                 </FilterPill>
               ))}
             </div>
-          </div>
+          </DraggableScrollRow>
 
           {brands.length > 0 ? (
             <div className="shrink-0 overflow-x-auto pb-1">
@@ -1262,7 +1278,7 @@ export default function PosPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-5 gap-2">
                 {visibleProducts.map((product) => {
                   const price = productUnitPrice(product)
                   const compare = productComparePrice(product)
@@ -1444,6 +1460,19 @@ export default function PosPage() {
                     />
                   </div>
                 </div>
+                {customer.channel === 'on-call' ? (
+                  <div className="grid gap-1.5">
+                    <Label>Address *</Label>
+                    <Input
+                      value={customer.customerAddress || ''}
+                      onChange={(e) =>
+                        setCustomer((prev) => ({ ...prev, customerAddress: e.target.value }))
+                      }
+                      placeholder="Delivery address (required for On call)"
+                      disabled={!canPunch}
+                    />
+                  </div>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   Phone or email is required to save into Customers.
                 </p>
@@ -1455,6 +1484,19 @@ export default function PosPage() {
                   {[customer.customerPhone, customer.customerEmail].filter(Boolean).join(' · ') ||
                     'No contact on file'}
                 </p>
+                {customer.channel === 'on-call' ? (
+                  <div className="mt-2 grid gap-1.5">
+                    <Label>Address *</Label>
+                    <Input
+                      value={customer.customerAddress || ''}
+                      onChange={(e) =>
+                        setCustomer((prev) => ({ ...prev, customerAddress: e.target.value }))
+                      }
+                      placeholder="Delivery address (required for On call)"
+                      disabled={!canPunch}
+                    />
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
@@ -1478,6 +1520,13 @@ export default function PosPage() {
                     (!customer.customerPhone?.trim() && !customer.customerEmail?.trim()))
                 ) {
                   toast.error('Enter name and phone or email to save the customer')
+                  return
+                }
+                if (
+                  customer.channel === 'on-call' &&
+                  !customer.customerAddress?.trim()
+                ) {
+                  toast.error('On call ke liye address zaroori hai')
                   return
                 }
                 setSaveCustomer(true)
@@ -1602,7 +1651,7 @@ export default function PosPage() {
   )
 }
 
-function FilterPill({ active, onClick, children }) {
+function FilterPill({ active, onClick, children, className }) {
   return (
     <button
       type="button"
@@ -1612,9 +1661,54 @@ function FilterPill({ active, onClick, children }) {
         active
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-background text-foreground hover:border-primary/40 hover:bg-primary/5',
+        className,
       )}
     >
       {children}
     </button>
+  )
+}
+
+// Mouse drag se horizontal scroll; touch par native scroll chalta hai.
+function DraggableScrollRow({ children, className }) {
+  const ref = useRef(null)
+  const drag = useRef({ active: false, startX: 0, startLeft: 0, moved: false })
+
+  function onPointerDown(e) {
+    if (e.pointerType !== 'mouse') return
+    drag.current = { active: true, startX: e.clientX, startLeft: ref.current.scrollLeft, moved: false }
+  }
+
+  function onPointerMove(e) {
+    const d = drag.current
+    if (!d.active) return
+    const dx = e.clientX - d.startX
+    if (Math.abs(dx) > 4) d.moved = true
+    ref.current.scrollLeft = d.startLeft - dx
+  }
+
+  function endDrag() {
+    drag.current.active = false
+  }
+
+  function onClickCapture(e) {
+    if (drag.current.moved) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
+  return (
+    <div
+      ref={ref}
+      className={cn('cursor-grab overflow-x-auto select-none active:cursor-grabbing', className)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerLeave={endDrag}
+      onClickCapture={onClickCapture}
+    >
+      {children}
+    </div>
   )
 }
