@@ -130,6 +130,12 @@ export default function AddonsPage() {
     }
   }
 
+  const handleBulkDelete = async (addon) => {
+    if (!token) throw new Error('Please sign in again')
+    await deleteAddonRequest(token, addon.id)
+    dispatch(deleteAddon(addon.id))
+  }
+
   const handleBulkStatusChange = async (addon, status) => {
     if (!token) throw new Error('Please sign in again')
     const updated = await updateAddonRequest(token, addon.id, { status })
@@ -208,6 +214,7 @@ export default function AddonsPage() {
           { value: 'inactive', label: 'Inactive' },
         ] : undefined}
         onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
       />
       <FormDialog
         open={open}

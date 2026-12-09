@@ -59,7 +59,6 @@ const navItems = [
     children: [
       { title: 'All Products', href: '/products' },
       { title: 'Categories', href: '/products/categories' },
-      { title: 'Drinks', href: '/products/drinks' },
       { title: 'Addons', href: '/products/addons' },
       { title: 'Brands/Collections', href: '/products/brands' },
       { title: 'Order Reviews', href: '/products/reviews' },

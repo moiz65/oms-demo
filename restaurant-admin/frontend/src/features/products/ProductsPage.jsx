@@ -170,11 +170,27 @@ export default function ProductsPage() {
     [allBrands, form.branchScope],
   )
 
-  const formDiscounts = useMemo(() => {
-    const scoped = filterByBranch(allDiscounts, form.branchScope || 'all', { includeAllScoped: true })
-    const categoryName = formCategories.find((c) => c.id === form.categoryId)?.name
+  const discountsFor = (branchScope, categoryId) => {
+    const scoped = filterByBranch(allDiscounts, branchScope || 'all', { includeAllScoped: true })
+    const categoryName = allCategories.find((c) => c.id === categoryId)?.name
     return scoped.filter((d) => discountAppliesToCategory(d, categoryName || null))
-  }, [allDiscounts, form.branchScope, form.categoryId, formCategories])
+  }
+
+  const formDiscounts = useMemo(
+    () => discountsFor(form.branchScope, form.categoryId),
+    [allDiscounts, allCategories, form.branchScope, form.categoryId],
+  )
+
+  const autoDiscounts = useMemo(() => {
+    const now = new Date()
+    return formDiscounts.filter(
+      (d) =>
+        d.active !== false &&
+        Number(d.value) > 0 &&
+        (!d.startDate || new Date(d.startDate) <= now) &&
+        (!d.endDate || new Date(d.endDate) >= now),
+    )
+  }, [formDiscounts])
 
   const resetAndClose = () => {
     setOpen(false)
@@ -255,7 +271,11 @@ export default function ProductsPage() {
       product.discountedPrice != null ? String(product.discountedPrice) : ''
     // Only keep a sale price when it matches an active discount rule.
     // Otherwise "No discount" must mean list price (no leftover sale).
-    const discountId = findMatchingDiscount(price, storedSale, formDiscounts)
+    const discountId = findMatchingDiscount(
+      price,
+      storedSale,
+      discountsFor(branchScopeFromRecord(product.branchId), product.categoryId),
+    )
     const sale = discountId ? storedSale : ''
     setForm({
       name: product.name,
@@ -389,6 +409,12 @@ export default function ProductsPage() {
     } catch (err) {
       toast.error(err.message || 'Failed to delete product')
     }
+  }
+
+  const handleBulkDelete = async (product) => {
+    if (!token) throw new Error('Please sign in again')
+    await deleteProductRequest(token, product.id)
+    dispatch(deleteProduct(product.id))
   }
 
   const handleBulkStatusChange = async (product, status) => {
@@ -623,6 +649,7 @@ export default function ProductsPage() {
           { value: 'out_of_stock', label: 'Out of stock' },
         ] : undefined}
         onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
         emptyMessage={hasActiveFilters ? 'No products match your filters.' : 'No products yet. Add your first menu item.'}
       />
 
@@ -760,9 +787,17 @@ export default function ProductsPage() {
                 value={form.discountId || NONE}
                 onValueChange={setDiscountId}
               >
-                <SelectTrigger><SelectValue placeholder="No discount" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="No discount">
+                    {form.discountId || !autoDiscounts.length
+                      ? undefined
+                      : `Auto: ${formatDiscountLabel(autoDiscounts[0])}`}
+                  </SelectValue>
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>No discount</SelectItem>
+                  <SelectItem value={NONE}>
+                    {autoDiscounts.length ? 'Auto (category discount from Discounts page)' : 'No discount'}
+                  </SelectItem>
                   {formDiscounts.filter((d) => d.active !== false).map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {formatDiscountLabel(d)}
@@ -774,16 +809,33 @@ export default function ProductsPage() {
           </div>
           <div className="rounded-lg border bg-muted/40 px-3 py-2.5 text-sm flex items-center justify-between gap-3">
             <span className="text-muted-foreground">
-              {form.discountId ? 'Sale price on website' : 'Price on website'}
+              {form.discountId || autoDiscounts.length ? 'Sale price' : 'Price'}
             </span>
             <span className="font-semibold tabular-nums">
               {form.discountId && form.discountedPrice !== ''
                 ? formatCurrency(parseFloat(form.discountedPrice) || 0)
-                : form.price !== ''
+                : !form.discountId && autoDiscounts.length && form.price !== ''
+                  ? formatCurrency(applyDiscountToPrice(form.price, autoDiscounts[0]) ?? (parseFloat(form.price) || 0))
+                  : form.price !== ''
                   ? formatCurrency(parseFloat(form.price) || 0)
                   : '—'}
             </span>
           </div>
+          {!form.discountId && autoDiscounts.length > 0 ? (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm space-y-1">
+              <p className="font-medium">Category discounts applied automatically</p>
+              {autoDiscounts.map((d) => {
+                const sale = applyDiscountToPrice(form.price, d)
+                return (
+                  <p key={d.id} className="text-xs text-muted-foreground">
+                    {formatDiscountLabel(d)} ·{' '}
+                    {{ pos: 'POS', website: 'Website', all: 'POS + Website' }[d.channel] || 'POS + Website'}
+                    {sale != null ? ` · ${formatCurrency(sale)}` : ''}
+                  </p>
+                )
+              })}
+            </div>
+          ) : null}
           {formDiscounts.filter((d) => d.active !== false).length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No active discounts yet.{' '}

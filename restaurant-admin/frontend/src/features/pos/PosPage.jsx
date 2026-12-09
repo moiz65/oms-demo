@@ -50,7 +50,9 @@ import {
   selectCurrentBranch,
   selectWriteBranchId,
   selectBranchCardOffers,
+  selectBranchDiscounts,
 } from '@/store/selectors'
+import { applyChannelDiscounts } from '@/lib/discounts'
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { addOrder } from '@/store/slices/ordersSlice'
 import { setCustomers } from '@/store/slices/customersSlice'
@@ -156,8 +158,9 @@ export default function PosPage() {
   const { token } = useAppSelector(selectAuth)
   const exitPath = getPosExitPath(permissions)
 
-  const products = useAppSelector(selectBranchProducts)
+  const baseProducts = useAppSelector(selectBranchProducts)
   const categories = useAppSelector(selectBranchCategories)
+  const discountRules = useAppSelector(selectBranchDiscounts)
   const brands = useAppSelector(selectBranchBrands)
   const customers = useAppSelector(selectCustomers)
   const taxCodes = useAppSelector((s) => s.settings.taxCodes || [])
@@ -166,6 +169,10 @@ export default function PosPage() {
   const currentBranch = useAppSelector(selectCurrentBranch)
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const cardOffers = useAppSelector(selectBranchCardOffers)
+  const products = useMemo(
+    () => applyChannelDiscounts(baseProducts || [], categories || [], discountRules || [], 'pos', writeBranchId),
+    [baseProducts, categories, discountRules, writeBranchId],
+  )
 
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('all')
@@ -1322,6 +1329,11 @@ export default function PosPage() {
                             No image
                           </div>
                         )}
+                        {compare != null ? (
+                          <span className="absolute bottom-2 left-2 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-destructive-foreground shadow">
+                            {Math.round(((compare - price) / compare) * 100)}% OFF
+                          </span>
+                        ) : null}
                         {showStock ? (
                           <span className="absolute top-2 right-2 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium shadow-sm">
                             {stockLabel(product)}

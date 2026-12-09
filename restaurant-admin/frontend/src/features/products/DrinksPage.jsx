@@ -155,6 +155,12 @@ export default function DrinksPage() {
     }
   }
 
+  const handleBulkDelete = async (drink) => {
+    if (!token) throw new Error('Please sign in again')
+    await deleteDrinkRequest(token, drink.id)
+    dispatch(deleteDrink(drink.id))
+  }
+
   const handleBulkStatusChange = async (drink, status) => {
     if (!token) throw new Error('Please sign in again')
     if (status === 'active' && Number(drink.stock) === 0) {
@@ -233,6 +239,7 @@ export default function DrinksPage() {
           { value: 'out_of_stock', label: 'Out of stock' },
         ] : undefined}
         onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
+        onBulkDelete={canEdit ? handleBulkDelete : undefined}
       />
 
       <FormDialog

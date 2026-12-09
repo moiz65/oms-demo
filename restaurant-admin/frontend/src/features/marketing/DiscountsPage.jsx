@@ -92,7 +92,7 @@ export default function DiscountsPage() {
       type: d.type,
       value: String(d.value),
       categories: parseDiscountCategories(d.category),
-      channel: d.channel === 'website' ? 'website' : 'pos',
+      channel: ['website', 'all'].includes(d.channel) ? d.channel : 'pos',
       active: d.active,
       startDate: d.startDate ? String(d.startDate).slice(0, 10) : '',
       endDate: d.endDate ? String(d.endDate).slice(0, 10) : '',
@@ -181,8 +181,8 @@ export default function DiscountsPage() {
     {
       header: 'Channel',
       render: (r) => {
-        const labels = { pos: 'POS', website: 'Website' }
-        return labels[r.channel] || 'POS'
+        const labels = { pos: 'POS', website: 'Website', all: 'POS + Website' }
+        return labels[r.channel] || 'POS + Website'
       },
     },
     {
@@ -261,6 +261,7 @@ export default function DiscountsPage() {
                 <SelectContent>
                   <SelectItem value="pos">POS Only</SelectItem>
                   <SelectItem value="website">Website Only</SelectItem>
+                  <SelectItem value="all">POS + Website</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
