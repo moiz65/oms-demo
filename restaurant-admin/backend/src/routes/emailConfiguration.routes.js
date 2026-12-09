@@ -1,7 +1,13 @@
 import express from 'express'
+import { authenticate } from '../middleware/authenticate.js'
+import { requirePermission } from '../middleware/requirePermission.js'
 import EmailConfigurationController from '../controllers/emailConfiguration.controller.js'
 
 const router = express.Router()
+
+router.use(authenticate, (req, res, next) =>
+  requirePermission(req.method === 'GET' ? 'settings.view' : 'settings.manage')(req, res, next),
+)
 
 // List all email configurations
 router.get('/configurations', EmailConfigurationController.listConfigurations)

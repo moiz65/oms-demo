@@ -17,6 +17,7 @@ import {
   Package,
   ArrowRightLeft,
   FileSpreadsheet,
+  AlertTriangle,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
@@ -55,7 +56,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { updateOrderStatus, deleteOrder, setOrders } from '@/store/slices/ordersSlice'
+import { updateOrderStatus, updateOrder, deleteOrder, setOrders } from '@/store/slices/ordersSlice'
 import { updateDemoOrderStatus, deleteDemoOrder } from '@/store/slices/branchesSlice'
 import {
   selectAccessibleBranches,
@@ -77,6 +78,7 @@ import {
   fetchTrackingSettings,
   updateOrderStatusRequest,
 } from '@/lib/api'
+import { assignRiderRequest, fetchRiders } from '@/lib/api'
 import { buildKotHtml, buildReceiptHtml, buildSlipData, printHtmlInIframe } from '@/lib/receiptPrint'
 import { getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 import { usePermission } from '@/hooks/usePermission'
@@ -94,7 +96,7 @@ const ORDER_TABS = [
 const TAB_STATUSES = {
   all: null,
   pending: ['pending'],
-  accepted: ['received', 'confirmed', 'preparing'],
+  accepted: ['received', 'confirmed', 'preparing', 'on_the_way'],
   rejected: ['rejected', 'cancelled'],
   delivered: ['delivered'],
 }
@@ -108,6 +110,22 @@ const businessDateFormatter = new Intl.DateTimeFormat('en-CA', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+
+// shortcut: fixed minutes per status, move to tracking settings if owners want to tune them.
+const LATE_AFTER_MIN = { pending: 10, received: 20, confirmed: 20, preparing: 30, on_the_way: 45 }
+
+function formatLate(min) {
+  const d = Math.floor(min / 1440)
+  const h = Math.floor((min % 1440) / 60)
+  return [d && `${d}d`, h && `${h}h`, `${min % 60}m`].filter(Boolean).join(' ')
+}
+
+/** Minutes past the allowed time for an open order, or 0 if on time. */
+function minutesLate(order, now) {
+  const limit = LATE_AFTER_MIN[order.status]
+  const age = (now - new Date(order.createdAt).getTime()) / 60000
+  return limit && age > limit ? Math.floor(age - limit) : 0
+}
 
 function parseClockToMinutes(value) {
   const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/)
@@ -229,6 +247,7 @@ export default function OrdersPage() {
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const [importOpen, setImportOpen] = useState(false)
   const [selected, setSelected] = useState(null)
+  const [riders, setRiders] = useState([])
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectTarget, setRejectTarget] = useState(null)
@@ -533,7 +552,7 @@ export default function OrdersPage() {
   const parsedNotes = selected ? parseOrderNotes(selected.notes) : null
 
   const canInlineStatus = (status) =>
-    ['pending', 'received', 'confirmed', 'preparing'].includes(status)
+    ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(status)
 
   const handleStatus = async (id, status, rejectionReason) => {
     const existing = orders.find((o) => o.id === id) || filteredOrders.find((o) => o.id === id)
@@ -555,8 +574,9 @@ export default function OrdersPage() {
         status,
         rejectionReason: order.rejectionReason ?? null,
       }))
+      if (order.riderId) dispatch(updateOrder({ id, riderId: order.riderId, riderName: order.riderName }))
       const label = ORDER_STATUS_OPTIONS.find((o) => o.value === status)?.label || status
-      toast.success(`Order updated to ${label}`)
+      toast.success(order.riderName && status === 'on_the_way' ? `Rider assigned: ${order.riderName}` : `Order updated to ${label}`)
     } catch (err) {
       if (previous) {
         dispatch(updateOrderStatus({ id, status: previous.status, rejectionReason: previous.rejectionReason }))
@@ -660,6 +680,27 @@ export default function OrdersPage() {
     navigate(`/orders/${encodeURIComponent(order.id)}/transfer`)
   }
 
+  useEffect(() => {
+    if (token && canEdit) fetchRiders(token).then(setRiders).catch(() => {})
+  }, [token, canEdit])
+
+  const assignRider = async (order, v) => {
+    try {
+      const o = await assignRiderRequest(token, order.id, v === 'none' ? null : v)
+      dispatch(updateOrder(o))
+      setSelected((cur) => (cur?.id === o.id ? o : cur))
+      toast.success(o.riderId ? 'Rider assigned' : 'Rider removed')
+    } catch (err) {
+      toast.error(err.message || 'Could not assign rider')
+    }
+  }
+
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(t)
+  }, [])
+
   const columns = [
     {
       header: 'Track ID',
@@ -719,16 +760,44 @@ export default function OrdersPage() {
     },
     {
       header: 'Status',
+      render: (r) => {
+        const late = minutesLate(r, now)
+        return (
+          <div className="flex flex-col items-start gap-1">
+            {canEdit && canInlineStatus(r.status) ? (
+              <OrderStatusSelect
+                key={`${r.id}-${r.status}`}
+                value={r.status}
+                options={getUpcomingStatusOptions(r.status)}
+                onChange={(status) => handleStatusChange(r, status)}
+              />
+            ) : (
+              <StatusBadge status={r.status} />
+            )}
+            {late > 0 ? (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
+                <AlertTriangle className="h-3 w-3" /> Delayed {formatLate(late)}
+              </span>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
+      header: 'Rider',
       render: (r) =>
         canEdit && canInlineStatus(r.status) ? (
-          <OrderStatusSelect
-            key={`${r.id}-${r.status}`}
-            value={r.status}
-            options={getUpcomingStatusOptions(r.status)}
-            onChange={(status) => handleStatusChange(r, status)}
-          />
+          <Select value={r.riderId || 'none'} onValueChange={(v) => assignRider(r, v)}>
+            <SelectTrigger className="h-8 w-[140px]"><SelectValue placeholder="Assign rider" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No rider</SelectItem>
+              {riders.map((x) => (
+                <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : (
-          <StatusBadge status={r.status} />
+          <span className="text-sm text-muted-foreground">{r.riderName || '—'}</span>
         ),
     },
     ...(activeTab === 'rejected' || activeTab === 'all'
@@ -1289,6 +1358,23 @@ export default function OrdersPage() {
                   <DetailRow label="Alt. phone" value={parsedNotes.alternatePhone} />
                 </div>
               </DetailSection>
+
+              {canEdit && ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(selected.status) ? (
+                <DetailSection title="Rider">
+                  <Select
+                    value={selected.riderId || 'none'}
+                    onValueChange={(v) => assignRider(selected, v)}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Assign rider" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No rider</SelectItem>
+                      {riders.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </DetailSection>
+              ) : null}
 
               {(parsedNotes.deliveryType || parsedNotes.address || parsedNotes.branch || parsedNotes.payment) && (
                 <DetailSection title="Delivery & payment">

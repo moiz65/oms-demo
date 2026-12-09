@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { onCatalogChange } from "@/lib/liveEvents";
 import { useMenuStore } from "@/store/MenuStore";
 
 const MENU_POLL_MS = 30_000;
@@ -34,7 +35,10 @@ export function CatalogLiveSync() {
     window.addEventListener("focus", onVisible);
     window.addEventListener("branch-selected", onBranchSelected);
 
+    const stopLive = onCatalogChange(() => loadMenu({ silent: true, branchId: selectedBranchId }));
+
     return () => {
+      stopLive();
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);

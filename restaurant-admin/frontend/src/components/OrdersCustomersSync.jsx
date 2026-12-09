@@ -6,13 +6,15 @@ import { setCustomers } from '@/store/slices/customersSlice'
 import { logout } from '@/store/slices/authSlice'
 import { selectAuth, selectSelectedBranchId } from '@/store/selectors'
 import { fetchCustomers, fetchOrders, isUnauthorizedError } from '@/lib/api'
+import { hasPermission } from '@/lib/permissions'
+import { onLiveChange } from '@/lib/liveEvents'
 import { apiBranchParams } from '@/lib/branches'
 import { formatOrderId } from '@/lib/formatters'
 
 const POLL_INTERVAL_MS = 15_000
 const NEW_ORDER_TOAST_ID = 'new-pending-orders'
 
-function playNewOrderChime() {
+export function playNewOrderChime() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
@@ -39,7 +41,8 @@ function playNewOrderChime() {
 
 export function OrdersCustomersSync() {
   const dispatch = useAppDispatch()
-  const { token, isAuthenticated } = useAppSelector(selectAuth)
+  const { token, isAuthenticated, user } = useAppSelector(selectAuth)
+  const permissions = user?.permissions
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const knownIdsRef = useRef(null)
 
@@ -49,6 +52,7 @@ export function OrdersCustomersSync() {
 
   useEffect(() => {
     if (!isAuthenticated || !token) return
+    if (!hasPermission(permissions, 'orders.view') && !hasPermission(permissions, 'pos.view')) return
 
     let active = true
     const branchParams = apiBranchParams(selectedBranchId)
@@ -116,8 +120,11 @@ export function OrdersCustomersSync() {
     load(true)
     const intervalId = window.setInterval(() => load(false), POLL_INTERVAL_MS)
 
+    const stopLive = onLiveChange('orders', () => load(false))
+
     return () => {
       active = false
+      stopLive()
       window.clearInterval(intervalId)
     }
   }, [dispatch, isAuthenticated, token, selectedBranchId])

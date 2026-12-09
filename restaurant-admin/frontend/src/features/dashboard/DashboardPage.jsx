@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Banknote, ShoppingCart, Users, TrendingUp } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -7,28 +8,75 @@ import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { BranchBadge } from '@/components/shared/BranchBadge'
 import { useAppSelector } from '@/store/hooks'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  buildDashboardStats,
+  buildOrdersByStatus,
+  buildRecentOrders,
+  buildRevenueChart,
+  buildTopProducts,
+  isPosOrder,
+  selectBranchProducts,
   selectCombinedBranchStats,
   selectCurrentBranch,
-  selectDashboardStats,
+  selectCustomers,
   selectIsAllBranches,
-  selectRevenueChartData,
-  selectOrdersByStatus,
-  selectRecentOrders,
-  selectTopProducts,
+  selectOrders,
 } from '@/store/selectors'
 import { formatCurrency, formatCurrencyCompact, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { resolveMediaUrl } from '@/lib/api'
 import { SalesProfitSummary } from '@/features/reports/ProfitSummary'
 
 export default function DashboardPage() {
-  const stats = useAppSelector(selectDashboardStats)
-  const revenueData = useAppSelector(selectRevenueChartData)
-  const ordersByStatus = useAppSelector(selectOrdersByStatus)
-  const recentOrders = useAppSelector(selectRecentOrders)
-  const topProducts = useAppSelector(selectTopProducts)
+  const orders = useAppSelector(selectOrders)
   const allMode = useAppSelector(selectIsAllBranches)
   const currentBranch = useAppSelector(selectCurrentBranch)
+  const posOrders = useMemo(() => orders.filter(isPosOrder), [orders])
+  const onlineOrders = useMemo(() => orders.filter((o) => !isPosOrder(o)), [orders])
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+        <p className="text-muted-foreground text-sm">
+          {allMode
+            ? 'Combined overview of every restaurant location'
+            : `Overview of ${currentBranch?.name || 'this location'}`}
+          {allMode ? (
+            <>
+              {' · '}
+              <Link to="/reports/combined" className="text-primary hover:underline">
+                Open combined report
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </div>
+      <Tabs defaultValue="analytics">
+        <TabsList>
+          <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="pos">POS</TabsTrigger>
+        </TabsList>
+        <TabsContent value="analytics" className="space-y-6">
+          <DashboardView orders={onlineOrders} showBranches />
+        </TabsContent>
+        <TabsContent value="pos" className="space-y-6">
+          <DashboardView orders={posOrders} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
+function DashboardView({ orders, showBranches = false }) {
+  const customers = useAppSelector(selectCustomers)
+  const products = useAppSelector(selectBranchProducts)
+  const stats = useMemo(() => buildDashboardStats(orders, customers), [orders, customers])
+  const revenueData = useMemo(() => buildRevenueChart(orders), [orders])
+  const ordersByStatus = useMemo(() => buildOrdersByStatus(orders), [orders])
+  const recentOrders = useMemo(() => buildRecentOrders(orders), [orders])
+  const topProducts = useMemo(() => buildTopProducts(products, orders), [products, orders])
+  const allMode = useAppSelector(selectIsAllBranches)
   const branchStats = useAppSelector(selectCombinedBranchStats)
 
   const recentColumns = [
@@ -49,24 +97,7 @@ export default function DashboardPage() {
   ]
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground text-sm">
-          {allMode
-            ? 'Combined overview of every restaurant location'
-            : `Overview of ${currentBranch?.name || 'this location'}`}
-          {allMode ? (
-            <>
-              {' · '}
-              <Link to="/reports/combined" className="text-primary hover:underline">
-                Open combined report
-              </Link>
-            </>
-          ) : null}
-        </p>
-      </div>
-
+    <>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Today's Revenue" value={formatCurrency(stats.todayRevenue)} icon={Banknote} trend={12} />
         <StatCard title="Today's Orders" value={stats.todayOrders} icon={ShoppingCart} trend={8} />
@@ -75,7 +106,7 @@ export default function DashboardPage() {
       </div>
       <SalesProfitSummary title="Today's profit (business day)" currentBusinessDay refreshInterval={15_000} />
 
-      {allMode ? (
+      {allMode && showBranches ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {branchStats.map((b) => (
             <Card key={b.id}>
@@ -176,6 +207,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </>
   )
 }

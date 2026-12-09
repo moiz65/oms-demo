@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import pool from '../config/database.js'
 import { mapOrder } from '../utils/mappers.js'
 
-const UPCOMING_STATUSES = ['pending', 'received', 'confirmed', 'preparing']
+const UPCOMING_STATUSES = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way']
 const REJECTED_STATUSES = ['rejected', 'cancelled']
 const DELIVERED_STATUSES = ['delivered']
 
@@ -19,6 +19,8 @@ export async function findOrderItems(orderIds) {
   }
   return map
 }
+
+const RIDER_NAME = '(SELECT name FROM users WHERE id = orders.rider_id) AS rider_name'
 
 async function attachItems(orders) {
   const itemsMap = await findOrderItems(orders.map((o) => o.id))
@@ -50,7 +52,7 @@ function buildStatusFilter(status, group) {
 
 export async function findAllOrders(filters = {}) {
   const { clause, params } = buildStatusFilter(filters.status, filters.group)
-  let sql = `SELECT * FROM orders WHERE ${clause}`
+  let sql = `SELECT *, ${RIDER_NAME} FROM orders WHERE ${clause}`
   const queryParams = { ...params }
   if (filters.branchId) {
     sql += ' AND branch_id = :branchId'
@@ -79,7 +81,7 @@ export async function findOrderById(id) {
     .replace(/^#/, '')
   if (!key) return null
   const [rows] = await pool.query(
-    `SELECT * FROM orders
+    `SELECT *, ${RIDER_NAME} FROM orders
      WHERE id = :id
         OR UPPER(id) = UPPER(:id)
         OR UPPER(id) LIKE CONCAT('%_', UPPER(:id))
@@ -180,3 +182,40 @@ export function buildOrderItems(orderId, items) {
 }
 
 export { UPCOMING_STATUSES, REJECTED_STATUSES }
+
+const RIDE_SELECT = `SELECT o.*, u.name AS rider_name FROM orders o
+  JOIN users u ON u.id = o.rider_id`
+
+/** Orders assigned to a rider (all riders when riderId is null). */
+export async function findRides(riderId = null) {
+  const [rows] = await pool.query(
+    `${RIDE_SELECT} WHERE o.status NOT IN ('rejected', 'cancelled')
+     ${riderId ? 'AND o.rider_id = :riderId' : ''} ORDER BY o.created_at DESC`,
+    { riderId },
+  )
+  return attachItems(rows)
+}
+
+export async function findRiders() {
+  const [rows] = await pool.query(
+    `SELECT id, name, email FROM users WHERE role_id = 'role_rider' AND status = 'active' ORDER BY name`,
+  )
+  return rows
+}
+
+export async function setOrderRider(id, riderId) {
+  await pool.query('UPDATE orders SET rider_id = :riderId WHERE id = :id', { id, riderId })
+}
+
+/** Active rider with the fewest orders on the road, then the fewest open orders. */
+export async function findAvailableRider() {
+  const [rows] = await pool.query(
+    `SELECT u.id, u.name,
+       (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id AND o.status = 'on_the_way') AS on_road,
+       (SELECT COUNT(*) FROM orders o WHERE o.rider_id = u.id
+          AND o.status IN ('pending', 'received', 'confirmed', 'preparing', 'on_the_way')) AS open_count
+     FROM users u WHERE u.role_id = 'role_rider' AND u.status = 'active'
+     ORDER BY on_road, open_count, u.name LIMIT 1`,
+  )
+  return rows[0] || null
+}

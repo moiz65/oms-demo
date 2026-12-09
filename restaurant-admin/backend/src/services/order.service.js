@@ -9,7 +9,12 @@ import {
   insertOrderBranchTransfer,
   deleteOrderRecord,
   buildOrderItems,
+  findRides,
+  findAvailableRider,
+  findRiders,
+  setOrderRider,
 } from '../models/order.model.js'
+import { userHasPermission } from './rbac.service.js'
 import {
   findCustomerById,
   findCustomerByEmail,
@@ -23,7 +28,7 @@ import { captureOrderCosts } from './profit.service.js'
 import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
 
-const VALID_STATUSES = ['pending', 'received', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
+const VALID_STATUSES = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
 export const ORDER_CHANNELS = ['walk-in', 'on-call', 'foodpanda']
 
 function normalizeChannel(value) {
@@ -399,7 +404,16 @@ export async function updateOrderStatus(id, status, rejectionReason) {
   const existing = await findOrderById(id)
   if (!existing) throw new ApiError(404, 'Order not found')
 
-  const order = await updateOrderStatusRecord(id, status, rejectionReason)
+  let order = await updateOrderStatusRecord(id, status, rejectionReason)
+
+  // Sending an order out without a rider hands it to the least busy available rider.
+  if (status === 'on_the_way' && !existing.riderId) {
+    const rider = await findAvailableRider()
+    if (rider) {
+      await setOrderRider(id, rider.id)
+      order = { ...(await findOrderById(id)), riderName: rider.name }
+    }
+  }
 
   // Stats refresh and customer email run after the response so the status change returns immediately.
   if (existing.customerId) {
@@ -527,4 +541,35 @@ export async function transferOrder(id, body = {}, actor = null) {
       toBranchName: toLabel,
     },
   }
+}
+
+export async function listRiders() {
+  return findRiders()
+}
+
+export async function listRides(user) {
+  const seeAll = userHasPermission(user.permissions, 'orders.manage')
+  return findRides(seeAll ? null : user.id)
+}
+
+export async function assignRider(id, riderId) {
+  const order = await findOrderById(id)
+  if (!order) throw new ApiError(404, 'Order not found')
+  if (riderId && !(await findRiders()).some((r) => r.id === riderId)) {
+    throw new ApiError(400, 'Rider not found')
+  }
+  await setOrderRider(order.id, riderId || null)
+  return findOrderById(order.id)
+}
+
+/** Rider moves their own order forward: on the way, then delivered. */
+export async function updateRideStatus(id, status, user) {
+  if (!['on_the_way', 'delivered'].includes(status)) throw new ApiError(400, 'Invalid ride status')
+  const order = await findOrderById(id)
+  if (!order || order.riderId !== user.id) throw new ApiError(404, 'Ride not found')
+  const from = { on_the_way: ['received', 'confirmed', 'preparing'], delivered: ['on_the_way'] }[status]
+  if (!from.includes(order.status)) {
+    throw new ApiError(400, status === 'on_the_way' ? 'Order is not ready for pickup yet' : 'Start the ride first')
+  }
+  return updateOrderStatus(order.id, status)
 }

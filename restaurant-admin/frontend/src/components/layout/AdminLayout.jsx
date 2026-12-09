@@ -6,6 +6,7 @@ import { AppHeader } from './AppHeader'
 import { OrdersCustomersSync } from '@/components/OrdersCustomersSync'
 import { NewOrderAlerts } from '@/components/NewOrderAlerts'
 import { CatalogSync } from '@/components/CatalogSync'
+import { OfflineSync } from '@/components/OfflineSync'
 import { useAppSelector } from '@/store/hooks'
 import { selectCurrentBranch, selectIsAllBranches } from '@/store/selectors'
 import { useScrollRestoration } from '@/hooks/useScrollRestoration'
@@ -37,6 +38,7 @@ export function AdminLayout() {
       <>
         <OrdersCustomersSync />
         <CatalogSync />
+        <OfflineSync />
         <div className="flex h-dvh max-h-dvh w-full flex-col overflow-hidden bg-background">
           <Outlet />
         </div>
@@ -48,6 +50,7 @@ export function AdminLayout() {
     <SidebarProvider>
       <OrdersCustomersSync />
       <CatalogSync />
+      <OfflineSync />
       <AppSidebar />
       <SidebarInset>
         <AppHeader />

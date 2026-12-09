@@ -14,6 +14,11 @@ export const DEFAULT_STATUS_MESSAGES = {
     message: 'Our kitchen is preparing your order.',
     eta: '15-20 min',
   },
+  on_the_way: {
+    label: 'Rider on the way',
+    message: 'Your order has been picked up and our rider is on the way.',
+    eta: '10-15 min',
+  },
   delivered: {
     label: 'Delivered',
     message: 'Your order has been delivered. Enjoy!',
@@ -44,4 +49,4 @@ export const DEFAULT_TRACKING_SETTINGS = {
   statusMessages: DEFAULT_STATUS_MESSAGES,
 }
 
-export const TRACKING_STEPS = ['pending', 'confirmed', 'preparing', 'delivered']
+export const TRACKING_STEPS = ['pending', 'confirmed', 'preparing', 'on_the_way', 'delivered']

@@ -3,6 +3,7 @@ import { AdminLayout } from '@/components/layout/AdminLayout'
 import { ProtectedRoute, GuestRoute } from '@/components/auth/ProtectedRoute'
 import LoginPage from '@/features/auth/LoginPage'
 import DashboardPage from '@/features/dashboard/DashboardPage'
+import RidesPage from '@/features/rides/RidesPage'
 import OrdersPage from '@/features/orders/OrdersPage'
 import ManualOrderPage from '@/features/orders/ManualOrderPage'
 import OrderTransferPage from '@/features/orders/OrderTransferPage'
@@ -61,6 +62,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'pos', element: <PosPage /> },
+      { path: 'rides', element: <RidesPage /> },
       { path: 'orders', element: <OrdersPage /> },
       { path: 'orders/new', element: <ManualOrderPage /> },
       { path: 'orders/upcoming', element: <UpcomingOrdersPage /> },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { onCatalogChange } from "@/lib/liveEvents";
 import {
   Tag,
   Percent,
@@ -634,7 +635,11 @@ export function OffersMenu({ onSelectOffer }: { onSelectOffer?: (offer: PublicOf
     loadMenu({ branchId: selectedBranchId });
     loadOffers(true);
     const id = window.setInterval(() => loadOffers(false), OFFERS_POLL_MS);
-    return () => window.clearInterval(id);
+    const stopLive = onCatalogChange(() => loadOffers(false));
+    return () => {
+      stopLive();
+      window.clearInterval(id);
+    };
   }, [loadMenu, loadOffers, selectedBranchId]);
 
   useEffect(() => {

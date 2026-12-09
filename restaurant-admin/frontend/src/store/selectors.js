@@ -100,7 +100,7 @@ export const selectCarts = createSelector(
 )
 
 export const selectUpcomingOrders = createSelector([selectOrders], (orders) =>
-  orders.filter((o) => ['pending', 'confirmed', 'preparing'].includes(o.status))
+  orders.filter((o) => ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(o.status))
 )
 
 /** Orders placed but not yet received/confirmed by admin */
@@ -152,7 +152,7 @@ export const selectSalesMetrics = createSelector([selectDeliveredOrders], (deliv
   }
 })
 
-function buildDashboardStats(orders, customers) {
+export function buildDashboardStats(orders, customers) {
   const todayOrders = orders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
   const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
   const deliveredOrders = orders.filter((o) => o.status === 'delivered')
@@ -182,7 +182,7 @@ export const selectHqDashboardStats = createSelector(
   buildDashboardStats
 )
 
-function buildRevenueChart(orders) {
+export function buildRevenueChart(orders) {
   const days = 7
   const data = []
   for (let i = days - 1; i >= 0; i--) {
@@ -207,17 +207,21 @@ function buildRevenueChart(orders) {
 export const selectRevenueChartData = createSelector([selectOrders], buildRevenueChart)
 export const selectHqRevenueChartData = createSelector([selectHqOrders], buildRevenueChart)
 
-export const selectOrdersByStatus = createSelector([selectOrders], (orders) => {
-  const statuses = ['pending', 'confirmed', 'preparing', 'delivered', 'rejected', 'cancelled']
+export function buildOrdersByStatus(orders) {
+  const statuses = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
   return statuses.map((status) => ({
     status,
     count: orders.filter((o) => o.status === status).length,
   })).filter((s) => s.count > 0)
-})
+}
+export const selectOrdersByStatus = createSelector([selectOrders], buildOrdersByStatus)
 
-export const selectRecentOrders = createSelector([selectOrders], (orders) =>
+export const buildRecentOrders = (orders) =>
   [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10)
-)
+export const selectRecentOrders = createSelector([selectOrders], buildRecentOrders)
+
+/** POS punches carry "Source: POS" in notes (see PosPage). */
+export const isPosOrder = (o) => /source:\s*pos/i.test(o.notes || '')
 
 const branchCatalogOpts = { includeAllScoped: true }
 
@@ -276,9 +280,8 @@ export const selectBranchWebsiteSections = createSelector(
   (sections, branchId) => filterByBranch(sections, branchId, branchCatalogOpts),
 )
 
-export const selectTopProducts = createSelector(
-  [selectBranchProducts, selectOrders],
-  (products, orders) => {
+export function buildTopProducts(products, orders) {
+  {
     const salesByProduct = new Map()
     for (const order of orders) {
       if (order.status !== 'delivered') continue
@@ -294,8 +297,9 @@ export const selectTopProducts = createSelector(
       }))
       .sort((a, b) => b.sales - a.sales)
       .slice(0, 5)
-  },
-)
+  }
+}
+export const selectTopProducts = createSelector([selectBranchProducts, selectOrders], buildTopProducts)
 
 export const selectSalesByCategory = createSelector(
   [selectBranchProducts, selectBranchCategories, selectOrders],
