@@ -72,13 +72,11 @@ const navItems = [
     title: 'Reports',
     icon: BarChart3,
     children: [
-      { title: 'Reports hub', href: '/reports' },
       { title: 'All reports', href: '/reports?tab=detailed' },
-      { title: 'P&L statement', href: '/reports?tab=pnl' },
+      { title: 'Branch overview', href: '/reports?tab=overview' },
       { title: 'Combined report', href: '/reports?tab=combined' },
+      { title: 'P&L statement', href: '/reports?tab=pnl' },
       { title: 'Shift closing', href: '/reports?tab=shift' },
-      { title: 'Combined report (legacy)', href: '/reports/combined' },
-      { title: 'Shift closing (legacy)', href: '/reports/shift-closing' },
     ],
   },
   {
