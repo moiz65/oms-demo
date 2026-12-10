@@ -82,6 +82,14 @@ type OrderData = {
 
 const DETAILS_KEY = "checkout-details";
 
+function phoneInput(value: string) {
+  return value.replace(/[^0-9+() -]/g, "");
+}
+
+function nameInput(value: string) {
+  return value.replace(/\p{N}/gu, "");
+}
+
 function loadSavedDetails(): Record<string, string> {
   try {
     return JSON.parse(localStorage.getItem(DETAILS_KEY) || "{}");
@@ -120,6 +128,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   const [shippingFee, setShippingFee] = useState(0);
   const [freeDeliveryMessage, setFreeDeliveryMessage] = useState("");
   const [quotedTotal, setQuotedTotal] = useState<number | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(true);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
@@ -130,9 +141,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   // Customer Details
   const [saved] = useState(loadSavedDetails);
   const [title, setTitle] = useState(saved.title || "Mr.");
-  const [fullName, setFullName] = useState(saved.fullName || "");
-  const [mobileNumber, setMobileNumber] = useState(saved.mobileNumber || "");
-  const [alternateMobile, setAlternateMobile] = useState(saved.alternateMobile || "");
+  const [fullName, setFullName] = useState(nameInput(saved.fullName || ""));
+  const [mobileNumber, setMobileNumber] = useState(phoneInput(saved.mobileNumber || ""));
+  const [alternateMobile, setAlternateMobile] = useState(phoneInput(saved.alternateMobile || ""));
   const [deliveryAddress, setDeliveryAddress] = useState(saved.deliveryAddress || "");
   const [nearestLandmark, setNearestLandmark] = useState(saved.nearestLandmark || "");
   const [emailAddress, setEmailAddress] = useState(saved.emailAddress || "");
@@ -181,11 +192,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           setPaymentMethodId(gateways[0].id);
           setPaymentMethod(gateways[0].name);
         }
-        const preferred =
-          storedLocation?.branchId && branchList.some((b) => b.id === storedLocation.branchId)
-            ? storedLocation.branchId
-            : branchList.find((b) => b.isPrimary)?.id || branchList[0]?.id || "";
-        if (preferred) setBranchId(preferred);
+        setBranchId((current) =>
+          current && branchList.some((b) => b.id === current)
+            ? current
+            : branchList.find((b) => b.isPrimary)?.id || branchList[0]?.id || "",
+        );
         const deliveryMethod = shipList.find((m) => !/pickup/i.test(m.name)) || shipList[0];
         if (deliveryMethod) setShippingMethodId(deliveryMethod.id);
       } catch {
@@ -202,7 +213,12 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     };
   }, []);
 
-  const quoteItems = () => expandCartItemsForApi(items);
+  const selectedBranch = branches.find((b) => b.id === branchId);
+  const orderingBranch = useMemo(() => {
+    if (selectedBranch) return selectedBranch;
+    return branches.find((b) => b.isPrimary) || branches[0] || null;
+  }, [selectedBranch, branches]);
+  const quoteBranchId = branchId || orderingBranch?.id || null;
 
   useEffect(() => {
     let active = true;
@@ -219,12 +235,17 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
         setQuotedTotal(null);
         setCouponDiscount(0);
         setCoversFullSubtotal(false);
+        setQuoteLoading(false);
+        setQuoteError("");
         return;
       }
+      setQuoteLoading(true);
+      setQuoteError("");
+      setQuotedTotal(null);
       try {
-        const quote = await fetchCheckoutQuote(quoteItems(), appliedCoupon || null, {
+        const quote = await fetchCheckoutQuote(expandCartItemsForApi(items), appliedCoupon || null, {
           deliveryType,
-          branchId: branchId || orderingBranch?.id || branches.find((b) => b.isPrimary)?.id || branches[0]?.id || null,
+          branchId: quoteBranchId,
           shippingMethodId: deliveryType === "delivery" ? shippingMethodId : null,
           deliveryAreaId: deliveryType === "delivery" ? deliveryAreaId || null : null,
         });
@@ -261,6 +282,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
         }
       } catch (err) {
         if (!active) return;
+        console.error("Unable to calculate checkout quote", err);
+        setQuoteError("Unable to calculate your order total. Please try again.");
         setTaxExclusive(0);
         setTaxInclusive(0);
         setQuotedSubtotal(null);
@@ -275,18 +298,14 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
           setCouponMsg(err instanceof Error ? err.message : "Invalid coupon");
           setAppliedCoupon("");
         }
+      } finally {
+        if (active) setQuoteLoading(false);
       }
     })();
     return () => {
       active = false;
     };
-  }, [items, appliedCoupon, deliveryType, shippingMethodId, deliveryAreaId]);
-
-  const selectedBranch = branches.find((b) => b.id === branchId);
-  const orderingBranch = useMemo(() => {
-    if (selectedBranch) return selectedBranch;
-    return branches.find((b) => b.isPrimary) || branches[0] || null;
-  }, [selectedBranch, branches]);
+  }, [items, appliedCoupon, deliveryType, shippingMethodId, deliveryAreaId, quoteBranchId, quoteAttempt]);
   const restaurantClosed = Boolean(orderingBranch && orderingBranch.isOpen === false);
   const closedNotice =
     orderingBranch?.closedMessage ||
@@ -453,6 +472,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
   };
 
   const handleConfirm = async () => {
+    if (quoteLoading || quoteError || quotedTotal === null) return;
     if (restaurantClosed) {
       await saveClosedShiftLead();
       return;
@@ -485,7 +505,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
 
   const isStep1Valid = () => {
     return fullName.trim() !== "" &&
-           mobileNumber.trim() !== "" &&
+           /\d/.test(mobileNumber) &&
+           (!alternateMobile.trim() || /\d/.test(alternateMobile)) &&
            deliveryAddress.trim() !== "" &&
            emailAddress.trim() !== "" &&
            (deliveryType === "pickup" ? branchId !== "" : true);
@@ -596,7 +617,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         <input
                           type="text"
                           value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
+                          onChange={(e) => setFullName(nameInput(e.target.value))}
                           placeholder="Enter your full name"
                           className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                         />
@@ -612,12 +633,16 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <input
                           type="tel"
+                          inputMode="tel"
                           value={mobileNumber}
-                          onChange={(e) => setMobileNumber(e.target.value)}
+                          onChange={(e) => setMobileNumber(phoneInput(e.target.value))}
                           placeholder="03XX-XXXXXXX"
                           className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                         />
                       </div>
+                      {mobileNumber.trim() && !/\d/.test(mobileNumber) && (
+                        <p className="mt-1 text-xs text-destructive">Enter a phone number with digits.</p>
+                      )}
                     </div>
                     <div>
                       <label className="text-sm font-semibold block mb-2">Alternate Mobile</label>
@@ -625,12 +650,16 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <input
                           type="tel"
+                          inputMode="tel"
                           value={alternateMobile}
-                          onChange={(e) => setAlternateMobile(e.target.value)}
+                          onChange={(e) => setAlternateMobile(phoneInput(e.target.value))}
                           placeholder="03XX-XXXXXXX"
                           className="theme-field w-full pl-9 pr-4 py-3 border focus:outline-none transition-colors text-sm"
                         />
                       </div>
+                      {alternateMobile.trim() && !/\d/.test(alternateMobile) && (
+                        <p className="mt-1 text-xs text-destructive">Enter a phone number with digits.</p>
+                      )}
                     </div>
                   </div>
 
@@ -988,7 +1017,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   ) : (
                     <button
                       onClick={handleConfirm}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || quoteLoading || Boolean(quoteError) || quotedTotal === null}
                       className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 h-12 px-4 rounded-full bg-gradient-primary text-primary-foreground text-sm font-medium shadow-glow hover:scale-[1.02] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                     >
                       <CheckCircle className="h-4 w-4 shrink-0" />
@@ -999,6 +1028,14 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 {submitError && (
                   <p className="mt-3 text-sm text-destructive text-center">{submitError}</p>
                 )}
+                {quoteError ? (
+                  <p className="mt-3 text-center text-sm text-destructive" role="alert">
+                    {quoteError}{" "}
+                    <button type="button" className="underline" onClick={() => setQuoteAttempt((value) => value + 1)}>
+                      Retry
+                    </button>
+                  </p>
+                ) : null}
               </motion.div>
             )}
           </div>
@@ -1103,8 +1140,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                   </div>
                 ) : null}
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Delivery</span>
-                  <span className="tabular-nums">{deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + formatAmount(deliveryFee)}</span>
+                  <span className="text-muted-foreground">{deliveryType === "pickup" ? "Pickup" : "Delivery"}</span>
+                  <span className="tabular-nums">
+                    {quoteLoading ? "Calculating…" : quoteError || quotedTotal === null ? "Unavailable" : deliveryFee === 0 ? "Free" : (items[0]?.currency || "Rs ") + formatAmount(deliveryFee)}
+                  </span>
                 </div>
                 {freeDeliveryMessage ? (
                   <p className="theme-success text-xs">{freeDeliveryMessage}</p>
@@ -1122,14 +1161,24 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                 ) : null}
                 <div className="flex justify-between pt-3 border-t border-border font-bold text-base">
                   <span>Total</span>
-                  <span className="text-primary tabular-nums">{items[0]?.currency || "Rs "}{formatAmount(total)}</span>
+                  <span className="text-primary tabular-nums">
+                    {quoteLoading ? "Calculating…" : quoteError || quotedTotal === null ? "Unavailable" : `${items[0]?.currency || "Rs "}${formatAmount(total)}`}
+                  </span>
                 </div>
+                {quoteError ? (
+                  <p className="text-xs text-destructive" role="alert">
+                    {quoteError}{" "}
+                    <button type="button" className="underline" onClick={() => setQuoteAttempt((value) => value + 1)}>
+                      Retry
+                    </button>
+                  </p>
+                ) : null}
               </div>
 
               <div className="mt-4 p-3 rounded-xl bg-primary/5 border border-primary/20">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Phone className="h-3 w-3 text-primary shrink-0" />
-                  <span>Need help? Call <a href="tel:02136349898" className="text-foreground font-medium hover:underline">021-36349898</a></span>
+                  <span>Need help? Call <a href="tel:03162780003" className="text-foreground font-medium hover:underline">03162780003</a></span>
                 </div>
               </div>
             </div>

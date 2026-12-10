@@ -8,6 +8,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Cart } from "./Cart";
 import { DeliveryPopup } from "./DeliveryPopup";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useCartStore } from "../../store/CartStore";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
 import { useMenuStore } from "@/store/MenuStore";
@@ -28,16 +29,9 @@ const LINKS = [
 const FALLBACK_LOGO = defaultLogo;
 
 // ─────────────────────────────────────────────────────────────
-// NAYE NAV LAYOUTS (purane 4 bhi supported hain fallback ke liye)
+// Navbar layouts
 // ─────────────────────────────────────────────────────────────
 const NAV_DESIGNS = {
-  // ── PURANE (unchanged, backward compat) ──
-  tall:        { header: "border-b border-border/60 bg-background/90 backdrop-blur-xl pt-[15px]" },
-  comfortable: { header: "px-2 py-2 sm:px-3 sm:py-2.5" },
-  compact:     { header: "border-b border-border bg-card/95 shadow-sm backdrop-blur-md pt-[15px]" },
-  minimal:     { header: "border-b border-border/40 bg-background/85 backdrop-blur-md pt-[15px]" },
-
-  // ── NAYE LAYOUTS ──
   split: {
     header: "border-b border-border/50 bg-gradient-to-r from-card via-background to-card pt-[15px]",
   },
@@ -95,34 +89,9 @@ function NavLinkItem({
       idle: "text-muted-foreground hover:text-foreground",
       indicator: "absolute inset-0 -z-10 rounded-full bg-gradient-primary",
     },
-    // Purane fallback
-    tall: {
-      base: "relative inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold uppercase tracking-widest transition-colors xl:px-5",
-      active: "text-primary",
-      idle: "text-muted-foreground hover:text-foreground",
-      indicator: "inset-x-3 bottom-0 h-0.5 rounded-full bg-primary",
-    },
-    compact: {
-      base: "relative inline-flex items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors h-10",
-      active: "text-primary",
-      idle: "text-muted-foreground hover:text-foreground",
-      indicator: "inset-x-2 bottom-0 h-0.5 rounded-full bg-primary",
-    },
-    comfortable: {
-      base: "relative inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors",
-      active: "text-primary-foreground",
-      idle: "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-      indicator: "inset-0 -z-10 rounded-full bg-gradient-primary",
-    },
-    minimal: {
-      base: "relative inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-      active: "text-primary",
-      idle: "text-muted-foreground hover:text-foreground",
-      indicator: "inset-x-3 bottom-0 h-0.5 rounded-full bg-primary",
-    },
   };
 
-  const v = styles[variant] || styles.tall;
+  const v = styles[variant];
 
   return (
     <a
@@ -137,7 +106,6 @@ function NavLinkItem({
           transition={{ type: "spring", stiffness: 420, damping: 34 }}
         />
       )}
-      {variant === "compact" && <Icon className="relative h-4 w-4 shrink-0" />}
       {variant === "sidebar" && <Icon className="relative h-4 w-4 shrink-0" />}
       {variant === "centered" && <Icon className="relative h-3.5 w-3.5" />}
       <span className="relative">{link.label}</span>
@@ -165,6 +133,17 @@ export function Navbar() {
   const { layout, logoUrl, isPreview } = useWebsiteTheme();
   const navStyle = layout.navStyle;
   const design = NAV_DESIGNS[navStyle];
+  const [isMobile, setIsMobile] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const isSideDrawer = navStyle !== "pill" || isMobile;
+
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mobile.matches);
+    update();
+    mobile.addEventListener("change", update);
+    return () => mobile.removeEventListener("change", update);
+  }, []);
 
   // Sticky offset
   useEffect(() => {
@@ -223,15 +202,15 @@ export function Navbar() {
 
   // Drawer scroll lock
   useEffect(() => {
-    if (!open) return;
+    if (!open || isSideDrawer) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prev; };
-  }, [open]);
+  }, [open, isSideDrawer]);
 
   // Outside + Esc
   useEffect(() => {
-    if (!open) return;
+    if (!open || isSideDrawer) return;
     const onDown = (e: MouseEvent) => {
       if (e.target instanceof Node && headerRef.current?.contains(e.target)) return;
       setOpen(false);
@@ -243,10 +222,10 @@ export function Navbar() {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, isSideDrawer]);
 
   useEffect(() => {
-    if (!open || navStyle === "minimal" || navStyle === "pill") return;
+    if (!open || navStyle === "pill") return;
     const desktop = window.matchMedia("(min-width: 1024px)");
     const closeOnDesktop = () => {
       if (desktop.matches) setOpen(false);
@@ -366,7 +345,10 @@ export function Navbar() {
   const menuButton = (cls?: string) => (
     <button
       type="button"
-      onClick={() => setOpen((v) => !v)}
+      onClick={(event) => {
+        menuTriggerRef.current = event.currentTarget;
+        setOpen((v) => !v);
+      }}
       className={cn(
         "grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-surface transition hover:border-primary/40 sm:h-10 sm:w-10",
         cls,
@@ -378,9 +360,6 @@ export function Navbar() {
       {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
     </button>
   );
-
-  const island =
-    "flex h-14 items-center gap-1.5 rounded-full border border-border/60 bg-[color-mix(in_oklab,var(--navbar-background)_92%,transparent)] px-2 shadow-lg shadow-black/10 backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-2.5";
 
   // ═════════════════════════════════════════════════════════
   // NAYE LAYOUTS
@@ -588,7 +567,10 @@ export function Navbar() {
             {/* Mobile: just "Menu" button */}
             <button
               type="button"
-              onClick={() => setOpen((value) => !value)}
+              onClick={(event) => {
+                menuTriggerRef.current = event.currentTarget;
+                setOpen((value) => !value);
+              }}
               className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground md:hidden"
               aria-label="Open menu"
               aria-expanded={open}
@@ -613,7 +595,10 @@ export function Navbar() {
 
             <button
               type="button"
-              onClick={() => setOpen((value) => !value)}
+              onClick={(event) => {
+                menuTriggerRef.current = event.currentTarget;
+                setOpen((value) => !value);
+              }}
               className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted/50 hover:text-foreground md:flex"
               aria-label="Open order tracking"
               aria-expanded={open}
@@ -642,87 +627,76 @@ export function Navbar() {
     ),
   };
 
-  // ═════════════════════════════════════════════════════════
-  // PURANE LAYOUTS (fallback — touch nahi kiya)
-  // ═════════════════════════════════════════════════════════
-  const oldLayouts = {
-    tall: (
-      <>
-        <div className="hidden border-b border-border/40 lg:block">
-          <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-6 xl:px-8">
-            <div className="flex items-center gap-4">{branchButton}{phoneLink}</div>
-            <div className="flex items-center gap-3">{trackBox("flex w-56")}{cartButton}</div>
-          </div>
-        </div>
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:h-[4.5rem] sm:px-6 lg:h-20">
-          <div className="min-w-0">
-            <nav className="hidden justify-end gap-1 lg:flex" aria-label="Primary">
-              {LINKS.slice(0, 2).map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="tall" />)}
-            </nav>
-            <div className="flex items-center gap-2 lg:hidden">{menuButton()}{branchButton}</div>
-          </div>
-          <div className="lg:px-6">{logo()}</div>
-          <div className="flex items-center justify-end gap-2">
-            <nav className="hidden gap-1 lg:flex" aria-label="Secondary">
-              {LINKS.slice(2).map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="tall" />)}
-            </nav>
-            {cartButton}
-          </div>
-        </div>
-      </>
-    ),
-    comfortable: (
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2 py-2 sm:px-3 sm:py-2.5">
-        <div className={cn(island, "min-w-0")}>{logo()}<div className="hidden min-w-0 sm:block">{branchButton}</div></div>
-        <nav className={cn(island, "hidden lg:flex lg:gap-1")} aria-label="Main">
-          {LINKS.map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="comfortable" />)}
-        </nav>
-        <div className={island}>{trackBox("hidden w-48 2xl:flex")}{cartButton}{menuButton("lg:hidden")}</div>
-      </div>
-    ),
-    compact: (
-      <>
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:h-[4.5rem] sm:gap-4 sm:px-6">
-          {logo()}<div className="hidden min-w-0 sm:block">{branchButton}</div>
-          <div className="flex min-w-0 flex-1 justify-center">{trackBox("hidden w-full max-w-xl md:flex")}</div>
-          {cartButton}{menuButton("lg:hidden")}
-        </div>
-        <div className="hidden border-t border-border/60 lg:block">
-          <div className="mx-auto flex h-11 max-w-7xl items-center justify-between px-6">
-            <nav className="flex" aria-label="Main">
-              {LINKS.map((l) => <NavLinkItem key={l.href} link={l} active={activeHash === l.href} variant="compact" />)}
-            </nav>
-            {phoneLink}
-          </div>
-        </div>
-      </>
-    ),
-    minimal: (
-      <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:h-[4.5rem] sm:px-6">
-        <div className="flex min-w-0 items-center gap-2">{menuButton()}<div className="hidden min-w-0 sm:block">{branchButton}</div></div>
-        {logo()}
-        <div className="flex items-center justify-end gap-2">{cartButton}</div>
-      </div>
-    ),
-  };
-
-  const layouts = { ...oldLayouts, ...newLayouts };
   const isSidebar = navStyle === "sidebar";
   const isPill = navStyle === "pill";
 
-  // Sidebar drawer hiding
-  const drawerHidden = {
-    tall: "lg:hidden",
-    comfortable: "lg:hidden",
-    compact: "lg:hidden",
-    minimal: "",
-    split: "lg:hidden",
-    centered: "lg:hidden",
-    sidebar: "lg:hidden",
-    pill: "",
-  }[navStyle];
+  const drawerContent = (
+    <nav className="flex flex-col gap-1 p-3 sm:p-4" aria-label="Navigation">
+      <button
+        type="button"
+        onClick={openBranchPicker}
+        className="flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-2.5 text-left text-sm font-medium text-primary"
+      >
+        <MapPin className="h-4 w-4 shrink-0" />
+        <span className="truncate">Change branch · {branchLabel}</span>
+      </button>
 
-  const isSideDrawer = navStyle === "minimal" || navStyle === "sidebar";
+      {LINKS.map((l) => {
+        const Icon = l.icon;
+        const active = activeHash === l.href;
+        return (
+          <a
+            key={l.href}
+            href={l.href}
+            onClick={() => setOpen(false)}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
+              active
+                ? "bg-primary/10 font-medium text-primary"
+                : "text-muted-foreground hover:bg-card hover:text-foreground",
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span>{l.label}</span>
+          </a>
+        );
+      })}
+
+      <div className="mt-1 flex gap-2 px-1 py-2">
+        <input
+          type="text"
+          placeholder="Order ID e.g. K7M2XP"
+          aria-label="Order ID"
+          value={trackOrderId}
+          onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
+          onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
+          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+        />
+        <button
+          type="button"
+          onClick={handleTrackOrder}
+          className="h-10 shrink-0 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15"
+        >
+          Track
+        </button>
+      </div>
+
+      {phone ? (
+        <a
+          href={`tel:${phone.replace(/\s+/g, "")}`}
+          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-card hover:text-foreground"
+        >
+          <Phone className="h-4 w-4 shrink-0" />
+          <span className="truncate">{phone}</span>
+        </a>
+      ) : null}
+
+      <div className="mt-1 flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
+        <Sparkles className="h-3.5 w-3.5 text-primary" />
+        Freshly baked, delivered with love
+      </div>
+    </nav>
+  );
 
   return (
     <>
@@ -742,119 +716,46 @@ export function Navbar() {
           design.header,
         )}
       >
-        {layouts[navStyle]}
+        {newLayouts[navStyle]}
 
         {/* ── Drawer ── */}
         <AnimatePresence>
-          {open && (
-            <>
-              {isSideDrawer && (
-                <motion.div
-                  key="nav-backdrop"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
-                  onClick={() => setOpen(false)}
-                  aria-hidden
-                />
-              )}
-
+          {open && !isSideDrawer && (
               <motion.div
                 key={`drawer-${navStyle}`}
                 id="theme-nav-drawer"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Navigation menu"
-                initial={isSideDrawer ? { x: "-100%" } : { opacity: 0, y: -8 }}
-                animate={isSideDrawer ? { x: 0 } : { opacity: 1, y: 0 }}
-                exit={isSideDrawer ? { x: "-100%" } : { opacity: 0, y: -8 }}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
                 transition={{ type: "spring", stiffness: 380, damping: 34 }}
-                className={cn(
-                  "pointer-events-auto overflow-y-auto overscroll-contain border-border bg-background backdrop-blur-xl",
-                  isSideDrawer
-                    ? cn(
-                        "fixed left-0 z-50 h-screen w-80 max-w-[85vw] border-r shadow-2xl",
-                        isSidebar ? "lg:hidden" : "top-[150px]",
-                      )
-                    : isPill
-                      ? "absolute inset-x-3 bottom-24 z-50 max-h-[calc(100dvh-7rem)] rounded-2xl border shadow-xl"
-                      : "absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-var(--nav-sticky-offset))] border-t shadow-xl",
-                  !isSideDrawer && navStyle === "comfortable" && "mx-2 mt-2 rounded-[1.75rem] border",
-                  drawerHidden,
-                )}
+                className="pointer-events-auto absolute inset-x-3 bottom-24 z-50 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background shadow-xl backdrop-blur-xl"
               >
-                <nav className="flex flex-col gap-1 p-3 sm:p-4">
-                  <button
-                    type="button"
-                    onClick={openBranchPicker}
-                    className="flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-2.5 text-left text-sm font-medium text-primary"
-                  >
-                    <MapPin className="h-4 w-4 shrink-0" />
-                    <span className="truncate">Change branch · {branchLabel}</span>
-                  </button>
-
-                  {LINKS.map((l) => {
-                    const Icon = l.icon;
-                    const active = activeHash === l.href;
-                    return (
-                      <a
-                        key={l.href}
-                        href={l.href}
-                        onClick={() => setOpen(false)}
-                        className={cn(
-                          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
-                          active
-                            ? "bg-primary/10 font-medium text-primary"
-                            : "text-muted-foreground hover:bg-card hover:text-foreground",
-                        )}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span>{l.label}</span>
-                      </a>
-                    );
-                  })}
-
-                  <div className="mt-1 flex gap-2 px-1 py-2">
-                    <input
-                      type="text"
-                      placeholder="Order ID e.g. K7M2XP"
-                      aria-label="Order ID"
-                      value={trackOrderId}
-                      onChange={(e) => setTrackOrderId(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
-                      className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleTrackOrder}
-                      className="h-10 shrink-0 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15"
-                    >
-                      Track
-                    </button>
-                  </div>
-
-                  {phone ? (
-                    <a
-                      href={`tel:${phone.replace(/\s+/g, "")}`}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-card hover:text-foreground"
-                    >
-                      <Phone className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{phone}</span>
-                    </a>
-                  ) : null}
-
-                  <div className="mt-1 flex items-center gap-2 px-3 py-2 text-[11px] text-muted-foreground">
-                    <Sparkles className="h-3.5 w-3.5 text-primary" />
-                    Freshly baked, delivered with love
-                  </div>
-                </nav>
+                {drawerContent}
               </motion.div>
-            </>
           )}
         </AnimatePresence>
       </motion.header>
+
+      <Sheet open={open && isSideDrawer} onOpenChange={setOpen}>
+        <SheetContent
+          id="theme-nav-drawer"
+          side="left"
+          aria-describedby={undefined}
+          className="h-dvh w-80 max-w-[85vw] overflow-y-auto overscroll-contain p-0"
+          onCloseAutoFocus={(event) => {
+            if (menuTriggerRef.current?.isConnected) {
+              event.preventDefault();
+              menuTriggerRef.current.focus();
+            }
+          }}
+        >
+          <SheetTitle className="border-b border-border px-6 py-5 pr-12">Menu</SheetTitle>
+          {drawerContent}
+        </SheetContent>
+      </Sheet>
 
       <Cart
         isOpen={isCartOpen}

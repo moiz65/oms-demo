@@ -10,7 +10,7 @@ const LAYOUT_PRESETS = [
     description: 'Premium menu-first layout with a cinematic hero, split deals and elegant product cards.',
     layout: {
       heroStyle: 'cinematic',
-      navStyle: 'tall',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'lg',
       buttonStyle: 'pill',
@@ -32,7 +32,7 @@ const LAYOUT_PRESETS = [
     description: 'High-speed ordering with compact cards, quick navigation and dense deal visibility.',
     layout: {
       heroStyle: 'compact',
-      navStyle: 'compact',
+      navStyle: 'split',
       density: 'compact',
       fontScale: 'md',
       buttonStyle: 'rounded',
@@ -54,7 +54,7 @@ const LAYOUT_PRESETS = [
     description: 'Warm, spacious dining brand with a framed hero and image-led menu storytelling.',
     layout: {
       heroStyle: 'framed',
-      navStyle: 'comfortable',
+      navStyle: 'split',
       density: 'spacious',
       fontScale: 'lg',
       buttonStyle: 'soft',
@@ -76,7 +76,7 @@ const LAYOUT_PRESETS = [
     description: 'Dark, high-impact delivery storefront with bold cards and deal-first merchandising.',
     layout: {
       heroStyle: 'fullBleed',
-      navStyle: 'comfortable',
+      navStyle: 'split',
       density: 'compact',
       fontScale: 'md',
       buttonStyle: 'pill',
@@ -98,7 +98,7 @@ const LAYOUT_PRESETS = [
     description: 'Clean app-style menu with compact navigation, horizontal rows and clear order actions.',
     layout: {
       heroStyle: 'inset',
-      navStyle: 'minimal',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'md',
       buttonStyle: 'rounded',
@@ -129,7 +129,7 @@ const HERO_CLASSES = {
   compact: 'mx-2 h-7 rounded-md',
 }
 
-const NAV_CLASSES = { tall: 'h-10', comfortable: 'h-6', compact: 'h-5', minimal: 'h-4' }
+const NAV_CLASSES = { split: 'h-12', centered: 'h-16', sidebar: 'h-14', pill: 'h-10' }
 
 function Hero({ heroStyle }) {
   return (
@@ -228,7 +228,6 @@ function Wireframe({ preset }) {
         <div className={cn('relative z-10 flex flex-col bg-card/95 px-2', NAV_CLASSES[navStyle])}>
           <div className="flex flex-1 items-center justify-between">
             <div className="flex items-center gap-1.5">
-              {navStyle === 'minimal' ? <span className="h-2 w-2 rounded-sm bg-foreground/30" /> : null}
               <span className="h-3 w-3 rounded-full bg-primary" />
               <span className="h-1.5 w-8 rounded-full bg-foreground/60" />
             </div>
@@ -237,11 +236,6 @@ function Wireframe({ preset }) {
               <span className="h-3 w-5 rounded-full bg-primary" />
             </div>
           </div>
-          {navStyle === 'tall' ? (
-            <div className="-mx-2 flex h-3 items-center justify-center gap-3 border-t border-border/40">
-              {[0, 1, 2, 3].map((i) => <span key={i} className="h-0.5 w-3 rounded-full bg-foreground/20" />)}
-            </div>
-          ) : null}
         </div>
         <div
           className={cn(

@@ -232,6 +232,17 @@ export async function fetchCheckoutQuote(
     }),
   );
   const quote = data.quote;
+  if (
+    !quote ||
+    quote.shippingFee == null ||
+    quote.total == null ||
+    !Number.isFinite(Number(quote.shippingFee)) ||
+    !Number.isFinite(Number(quote.total)) ||
+    Number(quote.shippingFee) < 0 ||
+    Number(quote.total) < 0
+  ) {
+    throw new Error("Invalid checkout quote");
+  }
   return {
     subtotal: Number(quote.subtotal || 0),
     offerDiscount: Number(quote.offerDiscount || 0),
@@ -366,6 +377,7 @@ export type PublicOrder = {
   eta: string | null;
   items: Array<{ productId?: string | null; name: string; qty: number; price: number }>;
   total: number;
+  shippingFee?: number;
   createdAt: string;
   updatedAt: string;
   deliveryType?: string;
@@ -696,7 +708,7 @@ export type PublicWebsiteTheme = {
   layout: {
     sectionOrder?: string[];
     heroStyle?: "inset" | "fullBleed" | "framed" | "cinematic" | "compact" | string;
-    navStyle?: "tall" | "comfortable" | "compact" | "minimal" | string;
+    navStyle?: "split" | "centered" | "sidebar" | "pill" | string;
     density?: "dense" | "comfortable" | "compact" | "airy" | "spacious" | string;
     fontScale?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | string;
     buttonStyle?: "pill" | "soft" | "rounded" | "square" | "sharp" | string;

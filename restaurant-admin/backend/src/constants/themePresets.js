@@ -18,7 +18,7 @@ export const FONT_ALLOWLIST = [
 ]
 
 export const HERO_STYLES = ['inset', 'fullBleed', 'framed', 'cinematic', 'compact']
-export const NAV_STYLES = ['tall', 'comfortable', 'compact', 'minimal', 'split', 'centered', 'sidebar', 'pill']
+export const NAV_STYLES = ['split', 'centered', 'sidebar', 'pill']
 export const DENSITIES = ['dense', 'compact', 'comfortable', 'airy', 'spacious']
 export const FONT_SCALES = ['xs', 'sm', 'md', 'lg', 'xl', '2xl']
 export const BUTTON_STYLES = ['pill', 'soft', 'rounded', 'square', 'sharp']
@@ -108,7 +108,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'inset',
-      navStyle: 'tall',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'md',
       buttonStyle: 'pill',
@@ -138,7 +138,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'inset',
-      navStyle: 'tall',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'md',
       buttonStyle: 'rounded',
@@ -169,7 +169,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'inset',
-      navStyle: 'tall',
+      navStyle: 'split',
       density: 'airy',
       fontScale: 'lg',
       buttonStyle: 'rounded',
@@ -199,7 +199,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'inset',
-      navStyle: 'compact',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'md',
       buttonStyle: 'pill',
@@ -229,7 +229,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'fullBleed',
-      navStyle: 'compact',
+      navStyle: 'split',
       density: 'compact',
       fontScale: 'sm',
       buttonStyle: 'square',
@@ -269,7 +269,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'cinematic',
-      navStyle: 'compact',
+      navStyle: 'split',
       density: 'spacious',
       fontScale: 'lg',
       buttonStyle: 'square',
@@ -314,7 +314,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'inset',
-      navStyle: 'comfortable',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'md',
       buttonStyle: 'pill',
@@ -359,7 +359,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'framed',
-      navStyle: 'tall',
+      navStyle: 'split',
       density: 'airy',
       fontScale: 'lg',
       buttonStyle: 'soft',
@@ -404,7 +404,7 @@ export const THEME_PRESETS = {
     layout: {
       ...defaultLayoutExtras,
       heroStyle: 'framed',
-      navStyle: 'comfortable',
+      navStyle: 'split',
       density: 'comfortable',
       fontScale: 'lg',
       buttonStyle: 'rounded',

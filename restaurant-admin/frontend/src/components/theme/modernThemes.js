@@ -63,7 +63,7 @@ export const MODERN_THEMES = [
     '#0b0b0c', '#2a2110', '#a16207', '#ca8a04', '#141416', '#1c1c1f', '#f7f3e8', '#b3ac9c',
   ], '0.35rem', {
     heroStyle: 'cinematic',
-    navStyle: 'compact',
+    navStyle: 'split',
     density: 'spacious',
     fontScale: 'lg',
     buttonStyle: 'square',
@@ -75,7 +75,7 @@ export const MODERN_THEMES = [
     '#f7faf7', '#dcfce7', '#15803d', '#16a34a', '#ffffff', '#ffffff', '#10231a', '#4b6356',
   ], '1rem', {
     heroStyle: 'inset',
-    navStyle: 'comfortable',
+    navStyle: 'split',
     density: 'comfortable',
     fontScale: 'md',
     buttonStyle: 'pill',
@@ -87,7 +87,7 @@ export const MODERN_THEMES = [
     '#faf6f1', '#f6dfd0', '#b4451f', '#d1602f', '#f3ebe2', '#fffdfa', '#2b1d16', '#6e5a4e',
   ], '1.75rem', {
     heroStyle: 'framed',
-    navStyle: 'tall',
+    navStyle: 'split',
     density: 'airy',
     fontScale: 'lg',
     buttonStyle: 'soft',
@@ -99,7 +99,7 @@ export const MODERN_THEMES = [
     '#0f2e2b', '#7a2e12', '#c2410c', '#b91c5c', '#153b37', '#1c4843', '#fff6e0', '#d9c9a3',
   ], '0.7rem', {
     heroStyle: 'framed',
-    navStyle: 'comfortable',
+    navStyle: 'split',
     density: 'comfortable',
     fontScale: 'lg',
     buttonStyle: 'rounded',

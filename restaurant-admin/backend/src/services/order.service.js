@@ -259,6 +259,16 @@ export async function createOrder(payload) {
     if (!item.name?.trim() && !item.productId && !item.dealId) {
       throw new ApiError(400, 'Each item must have a name or product/deal id')
     }
+    if (item.selectedAddons != null && (
+      !Array.isArray(item.selectedAddons) ||
+      item.selectedAddons.some((addon) =>
+        !addon || typeof addon.name !== 'string' || !addon.name.trim() ||
+        addon.price == null || addon.price === '' ||
+        !Number.isFinite(Number(addon.price)) || Number(addon.price) < 0
+      )
+    )) {
+      throw new ApiError(400, 'Add-ons must have a name and a valid price')
+    }
   }
 
   const source = payload.source || 'admin'
@@ -337,6 +347,13 @@ export async function createOrder(payload) {
         name: l.name,
         qty: l.qty,
         price: l.price,
+        addons: Array.isArray(items[index].selectedAddons)
+          ? items[index].selectedAddons.map((addon) => ({
+              id: addon.id || null,
+              name: addon.name.trim(),
+              price: Number(addon.price),
+            }))
+          : null,
         ...costs[index],
       }))
     )

@@ -23,6 +23,9 @@ export function mapOrderItem(row) {
     name: row.name,
     qty: row.qty,
     price: toNumber(row.price),
+    addons: typeof row.addons_snapshot === 'string'
+      ? JSON.parse(row.addons_snapshot)
+      : row.addons_snapshot ?? null,
   }
 }
 

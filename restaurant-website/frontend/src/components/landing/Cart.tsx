@@ -22,8 +22,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { formatAmount } from "@/lib/formatters";
 import { useCartStore, type CartItem } from "@/store/CartStore";
 import { useMenuStore } from "@/store/MenuStore";
-import { isMenuItemAvailable, resolveMediaUrl, fetchCheckoutQuote, fetchPublicShippingMethods, fetchPublicBranches, fetchPublicOffers, type PublicBranch } from "@/lib/api";
-import { getStoredBranchId } from "@/lib/branchSelection";
+import { isMenuItemAvailable, resolveMediaUrl, fetchCheckoutQuote, expandCartItemsForApi, fetchPublicBranches, fetchPublicOffers, type PublicBranch } from "@/lib/api";
+import { getStoredBranchId, getStoredDeliveryLocation } from "@/lib/branchSelection";
 
 type CartProps = {
   isOpen: boolean;
@@ -172,12 +172,15 @@ function getEstimatedDeliveryInfo() {
 }
 
 const POPULAR_ITEMS_LIMIT = 8;
-const FALLBACK_ITEM_IMAGE =
-  "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=300&auto=format&fit=crop&q=80";
+const LEGACY_PLACEHOLDER_IMAGE_ID = "photo-1541658016709-82535e94bc69";
 // Categories that pair well with almost any order (drinks, sides, desserts)
 const COMPLEMENT_CATEGORY_PATTERN = /drink|beverage|shake|juice|side|fries|dessert|sweet/;
 
 type PopularItem = { id: string; name: string; price: number; src: string };
+
+function hasItemImage(src?: string | null) {
+  return typeof src === "string" && src.length > 0 && !src.includes(LEGACY_PLACEHOLDER_IMAGE_ID);
+}
 
 export function Cart({
   isOpen,
@@ -197,8 +200,9 @@ export function Cart({
   const [freeDeliveryMin, setFreeDeliveryMin] = useState(0);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [expandedAddons, setExpandedAddons] = useState<Record<string, boolean>>({});
-  const [deliveryFee, setDeliveryFee] = useState<number>(0);
-  const [defaultShippingFee, setDefaultShippingFee] = useState<number>(160);
+  const [location, setLocation] = useState(getStoredDeliveryLocation);
+  const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
+  const [quoteError, setQuoteError] = useState("");
   const carouselRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -206,6 +210,8 @@ export function Cart({
     fetchPublicBranches().then(setBranches).catch(() => {});
   }, [isOpen]);
   const branchId = selectedBranchId || getStoredBranchId();
+  const deliveryType = location?.type === "pickup" ? "pickup" : "delivery";
+  const deliveryAreaId = deliveryType === "delivery" ? location?.areaId || null : null;
   const branch = branches.find((b) => b.id === branchId) || branches.find((b) => b.isPrimary) || branches[0];
   const shiftClosed = branch?.isOpen === false;
   useEffect(() => {
@@ -232,63 +238,48 @@ export function Cart({
     }, 0);
   }, [displayRows]);
 
-  // Load configured shipping methods from admin to get standard delivery fee
   useEffect(() => {
-    let isMounted = true;
-    fetchPublicShippingMethods()
-      .then((methods) => {
-        if (!isMounted || !methods.length) return;
-        const def = methods.find((m) => m.isDefault) || methods[0];
-        if (def?.price != null) {
-          setDefaultShippingFee(Number(def.price));
-        }
-      })
-      .catch(() => {});
+    const syncLocation = () => setLocation(getStoredDeliveryLocation());
+    if (isOpen) syncLocation();
+    window.addEventListener("branch-selected", syncLocation);
+    window.addEventListener("storage", syncLocation);
     return () => {
-      isMounted = false;
+      window.removeEventListener("branch-selected", syncLocation);
+      window.removeEventListener("storage", syncLocation);
     };
-  }, []);
+  }, [isOpen]);
 
-  // Dynamically calculate delivery fee via admin checkout quote engine
   useEffect(() => {
-    if (items.length === 0) {
-      setDeliveryFee(0);
+    if (!isOpen || items.length === 0) {
+      setDeliveryFee(null);
+      setQuoteError("");
       return;
     }
 
     let isMounted = true;
-    const branchId = selectedBranchId || getStoredBranchId();
-    const quoteItems = items.map((it) => ({
-      productId: it.productId,
-      name: it.name,
-      qty: it.quantity,
-      price: it.price,
-      selectedAddons: it.addons?.map((a) => ({ id: a, name: a, price: 0 })),
-    }));
-
-    fetchCheckoutQuote(quoteItems, null, {
-      deliveryType: "delivery",
+    setDeliveryFee(null);
+    setQuoteError("");
+    fetchCheckoutQuote(expandCartItemsForApi(items), null, {
+      deliveryType,
       branchId: branchId || null,
+      deliveryAreaId,
     })
       .then((quote) => {
         if (!isMounted) return;
-        if (quote.freeDeliveryApplied) {
-          setDeliveryFee(0);
-        } else {
-          setDeliveryFee(Number(quote.shippingFee ?? defaultShippingFee));
-        }
+        setDeliveryFee(quote.shippingFee);
       })
-      .catch(() => {
+      .catch((error) => {
         if (!isMounted) return;
-        setDeliveryFee(defaultShippingFee);
+        console.error("Unable to calculate cart delivery fee", error);
+        setQuoteError("Unable to calculate delivery. Please check your total at checkout.");
       });
 
     return () => {
       isMounted = false;
     };
-  }, [items, selectedBranchId, defaultShippingFee]);
+  }, [isOpen, items, branchId, deliveryType, deliveryAreaId]);
 
-  const grandTotal = subtotal + deliveryFee;
+  const grandTotal = deliveryFee === null ? null : subtotal + deliveryFee;
   const deliveryEstimate = useMemo(() => getEstimatedDeliveryInfo(), [isOpen]);
 
   // "Popular with your order": suggestions driven by what is currently in the cart
@@ -318,7 +309,7 @@ export function Cart({
         id: p.id,
         name: variation ? `${p.name} (${variation.name})` : p.name,
         price: variation ? variation.discountedPrice ?? variation.price : p.discountedPrice ?? p.price,
-        src: resolveMediaUrl(p.image) || FALLBACK_ITEM_IMAGE,
+        src: resolveMediaUrl(p.image) || "",
         score,
         rating: p.rating ?? 0,
       });
@@ -330,7 +321,7 @@ export function Cart({
         id: d.id,
         name: d.name,
         price: d.price,
-        src: resolveMediaUrl(d.image) || FALLBACK_ITEM_IMAGE,
+        src: resolveMediaUrl(d.image) || "",
         score: 2,
         rating: 0,
       });
@@ -449,7 +440,7 @@ export function Cart({
             ) : null}
 
             {/* Scrollable Content */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+            <div className="flex-1 overflow-y-auto px-4 py-7 space-y-3.5">
               {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <div className="h-20 w-20 rounded-full bg-card border border-border flex items-center justify-center mb-4 shadow-xs">
@@ -484,7 +475,7 @@ export function Cart({
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="w-16 h-16 rounded-xl bg-surface border border-border/70 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                                {row.src ? (
+                                {hasItemImage(row.src) ? (
                                   <img
                                     src={row.src}
                                     alt={row.title}
@@ -580,7 +571,7 @@ export function Cart({
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="w-16 h-16 rounded-xl bg-surface border border-border/70 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                              {item.src ? (
+                              {hasItemImage(item.src) ? (
                                 <img
                                   src={item.src}
                                   alt={item.name}
@@ -789,12 +780,16 @@ export function Cart({
                             data-card
                             className="relative w-[110px] h-[95px] bg-card rounded-2xl p-2 border border-border shadow-xs flex items-center justify-center overflow-hidden"
                           >
-                            <img
-                              src={item.src}
-                              alt={item.name}
-                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
-                              loading="lazy"
-                            />
+                            {hasItemImage(item.src) ? (
+                              <img
+                                src={item.src}
+                                alt={item.name}
+                                className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <ShoppingBag className="h-8 w-8 text-muted-foreground" />
+                            )}
                             <button
                               type="button"
                               onClick={() => handleAddPopular(item)}
@@ -819,7 +814,7 @@ export function Cart({
                   </div>
                   )}
 
-                  {freeDeliveryMin > 0 ? (
+                  {deliveryType === "delivery" && freeDeliveryMin > 0 ? (
                     <div className="bg-card rounded-2xl p-4 border border-border shadow-xs space-y-2 mt-2">
                       <p className="text-xs font-semibold text-foreground">
                         {subtotal >= freeDeliveryMin ? (
@@ -865,9 +860,11 @@ export function Cart({
                     <div className="flex items-center justify-between text-sm">
                       <div className="flex items-center gap-2.5 font-semibold text-muted-foreground">
                         <Truck className="w-4 h-4 text-muted-foreground" />
-                        <span>Delivery Fee</span>
+                        <span>{deliveryType === "pickup" ? "Pickup Fee" : "Delivery Fee"}</span>
                       </div>
-                      {deliveryFee === 0 ? (
+                      {deliveryFee === null ? (
+                        <span className="text-xs text-muted-foreground">{quoteError ? "Unavailable" : "Calculating…"}</span>
+                      ) : deliveryFee === 0 ? (
                         <span className="font-bold text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                           FREE
                         </span>
@@ -877,13 +874,14 @@ export function Cart({
                         </span>
                       )}
                     </div>
+                    {quoteError ? <p className="text-xs text-destructive" role="alert">{quoteError}</p> : null}
 
                     <div className="pt-2 border-t border-border flex items-center justify-between">
                       <span className="font-extrabold text-base text-foreground">
                         Grand Total
                       </span>
                       <span className="font-extrabold text-base text-primary">
-                        {currency}{formatAmount(grandTotal)}
+                        {grandTotal === null ? "—" : `${currency}${formatAmount(grandTotal)}`}
                       </span>
                     </div>
                   </div>
@@ -902,20 +900,22 @@ export function Cart({
                     </button>
 
                     {/* Delivery Estimate Box */}
-                    <div className="pt-1 text-center sm:text-left">
-                      <p className="text-xs text-muted-foreground font-normal leading-relaxed">
-                        Your order will be delivered approximately in 45 minutes on
-                      </p>
-                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-xs text-foreground">
-                          {deliveryEstimate.datePart}
-                        </span>
-                        <span className="text-xs text-muted-foreground">at</span>
-                        <span className="inline-block bg-surface border border-border text-foreground font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
-                          {deliveryEstimate.timePart}
-                        </span>
+                    {deliveryType === "delivery" ? (
+                      <div className="pt-1 text-center sm:text-left">
+                        <p className="text-xs text-muted-foreground font-normal leading-relaxed">
+                          Your order will be delivered approximately in 45 minutes on
+                        </p>
+                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-xs text-foreground">
+                            {deliveryEstimate.datePart}
+                          </span>
+                          <span className="text-xs text-muted-foreground">at</span>
+                          <span className="inline-block bg-surface border border-border text-foreground font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
+                            {deliveryEstimate.timePart}
+                          </span>
+                        </div>
                       </div>
-                    </div>
+                    ) : null}
                   </div>
                 </>
               )}
