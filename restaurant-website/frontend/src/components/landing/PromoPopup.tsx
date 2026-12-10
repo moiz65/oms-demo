@@ -92,7 +92,7 @@ export function PromoPopup() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 20 }}
             transition={{ type: "spring", damping: 22, stiffness: 280 }}
-            className="relative z-10 flex w-full max-w-[26rem] flex-col overflow-hidden rounded-[1.75rem] border border-white/10 shadow-2xl"
+            className="relative z-10 flex w-full max-w-[26rem] flex-col overflow-hidden"
           >
             {/* Close button */}
             <button

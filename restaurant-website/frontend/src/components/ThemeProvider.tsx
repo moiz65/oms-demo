@@ -18,6 +18,7 @@ import {
   type WebsiteTheme,
 } from "@/lib/theme";
 import fallbackLogo from "@/assets/bunmates.jpg?url";
+import BurgerPreloader from "./BurgerPreloader";
 
 const PREVIEW_MESSAGE = "restaurant-theme-preview";
 const PREVIEW_READY_MESSAGE = "restaurant-theme-preview-ready";
@@ -126,6 +127,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setTheme(currentTheme);
       setLoading(false);
     };
+    loadTheme();
 
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void loadTheme();
@@ -201,15 +203,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={value}>
-      {loading && (
-        <div
-          className="flex min-h-screen items-center justify-center bg-[#101010] text-white"
-          role="status"
-        >
-          Loading...
-        </div>
-      )}
-      <div hidden={loading}>{children}</div>
-    </ThemeContext.Provider>
+  {loading && <BurgerPreloader brand="Loading" />}
+  <div hidden={loading}>{children}</div>
+</ThemeContext.Provider>
   );
 }
