@@ -301,7 +301,7 @@ export function Footer() {
               Digious Solutions
             </a>
           </p>
-          <button
+          {/* <button
             type="button"
             onClick={scrollTop}
             aria-label="Back to top"
@@ -309,7 +309,7 @@ export function Footer() {
             className="grid h-8 w-8 place-items-center rounded-full border border-border transition-colors hover:border-primary/40 hover:text-primary"
           >
             <ArrowUp className="h-3.5 w-3.5" />
-          </button>
+          </button> */}
         </div>
       </div>
     </div>

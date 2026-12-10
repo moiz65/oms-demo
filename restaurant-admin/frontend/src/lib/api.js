@@ -92,6 +92,15 @@ export async function createOrder(token, payload) {
   return data.order
 }
 
+export async function reserveOrderToken(token, branchId) {
+  const data = await apiRequest('/orders/token-reservations', {
+    method: 'POST',
+    token,
+    body: { branchId },
+  })
+  return data.reservation
+}
+
 export async function updateOrderStatusRequest(token, id, status, rejectionReason) {
   const body = { status }
   if (rejectionReason) body.rejectionReason = rejectionReason

@@ -184,3 +184,19 @@ export function getItemExtras(parsed, itemName) {
     addonList: addonEntry?.addons || (addonEntry?.value ? parseAddonsString(addonEntry.value) : []),
   }
 }
+
+export function getItemAddons(item, parsed) {
+  // An empty snapshot is authoritative; notes are only for older orders without one.
+  const addons = Array.isArray(item?.addons)
+    ? item.addons
+    : getItemExtras(parsed, item?.name).addonList
+
+  return addons
+    .map((addon) => {
+      const name = String(addon?.name ?? addon?.title ?? '').trim()
+      const rawPrice = addon?.price ?? addon?.amount
+      const price = rawPrice == null || rawPrice === '' ? null : Number(rawPrice)
+      return { name, price: Number.isFinite(price) ? price : null }
+    })
+    .filter((addon) => addon.name)
+}

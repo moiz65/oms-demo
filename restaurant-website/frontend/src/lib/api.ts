@@ -375,7 +375,7 @@ export type PublicOrder = {
   statusLabel: string;
   statusMessage: string;
   eta: string | null;
-  items: Array<{ productId?: string | null; name: string; qty: number; price: number }>;
+  items: Array<{ productId?: string | null; name: string; qty: number; price: number; addons?: string[] }>;
   total: number;
   shippingFee?: number;
   createdAt: string;

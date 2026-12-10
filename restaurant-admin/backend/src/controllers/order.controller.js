@@ -1,6 +1,16 @@
 import * as orderService from '../services/order.service.js'
 import { userHasPermission } from '../services/rbac.service.js'
 import { ApiError, sendSuccess } from '../utils/response.js'
+import { reserveOrderToken } from '../services/orderToken.service.js'
+
+export async function reserveToken(req, res, next) {
+  try {
+    const reservation = await reserveOrderToken(req.body.branchId)
+    sendSuccess(res, { reservation }, 201)
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function list(req, res, next) {
   try {

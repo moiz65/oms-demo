@@ -256,6 +256,9 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                     <span className="min-w-0 flex-1">
                       <span className="break-words">{item.name}</span>{" "}
                       <span className="text-muted-foreground whitespace-nowrap">× {item.qty}</span>
+                      {item.addons?.length ? (
+                        <span className="block text-muted-foreground break-words">+ {item.addons.join(", ")}</span>
+                      ) : null}
                     </span>
                     <span className="font-medium tabular-nums shrink-0">
                       {formatCurrency(item.price * item.qty)}

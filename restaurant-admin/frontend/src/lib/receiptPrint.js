@@ -1,5 +1,5 @@
-import { formatCurrency, formatDateTime } from './formatters'
-import { getItemExtras, parseOrderNotes } from './orderNotes'
+import { formatCurrency, formatDateTime } from './formatters.js'
+import { formatAddonToken, getItemAddons, getItemExtras, parseOrderNotes } from './orderNotes.js'
 
 export const SLIP_CSS = `
 .slip{width:72mm;max-width:100%;margin:0 auto;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;font-weight:700;color:#000;line-height:1.3}
@@ -56,7 +56,7 @@ const isCardOfferItem = (item) =>
 
 const isShippingItem = (item) => String(item?.name || '').trim().toLowerCase() === 'shipping'
 
-export function buildSlipData(order, { branding = null, branch = null, payment, tendered, change } = {}) {
+export function buildSlipData(order, { branding = null, branch = null, payment, tendered, change, includeAllItems = false } = {}) {
   const parsed = parseOrderNotes(order?.notes)
   const lines = String(order?.notes || '')
     .split('\n')
@@ -67,7 +67,7 @@ export function buildSlipData(order, { branding = null, branch = null, payment, 
   const cardItem = rawItems.find(isCardOfferItem)
 
   const items = rawItems
-    .filter((it) => !isCardOfferItem(it) && !isShippingItem(it))
+    .filter((it) => includeAllItems || (!isCardOfferItem(it) && !isShippingItem(it)))
     .map((it) => {
       const extras = getItemExtras(parsed, it.name)
       const qty = num(it.qty)
@@ -77,7 +77,7 @@ export function buildSlipData(order, { branding = null, branch = null, payment, 
         qty,
         price,
         lineTotal: round2(qty * price),
-        addons: extras.addons,
+        addons: getItemAddons(it, parsed).map(formatAddonToken).join(', '),
         note: extras.note,
       }
     })
@@ -270,7 +270,7 @@ export function buildKotHtml(s) {
 }
 
 export function printHtmlInIframe(bodyHtml) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const iframe = document.createElement('iframe')
     iframe.setAttribute('aria-hidden', 'true')
     iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
@@ -297,12 +297,15 @@ export function printHtmlInIframe(bodyHtml) {
       try {
         win.focus()
         win.print()
-      } finally {
-        setTimeout(() => {
-          iframe.remove()
-          resolve()
-        }, 1000)
+      } catch (error) {
+        iframe.remove()
+        reject(error)
+        return
       }
+      setTimeout(() => {
+        iframe.remove()
+        resolve()
+      }, 1000)
     })
   })
 }

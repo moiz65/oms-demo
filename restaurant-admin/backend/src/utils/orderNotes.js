@@ -10,7 +10,21 @@ const KNOWN_PREFIXES = [
 ]
 
 function isItemExtraLine(line) {
-  return / addons: /.test(line) || / note: /.test(line)
+  return / (addons|extras): /.test(line) || / note: /.test(line)
+}
+
+export function getOrderItemAddonNames(item, notes) {
+  if (Array.isArray(item.addons)) {
+    return item.addons.map((addon) => String(addon?.name || '').trim()).filter(Boolean)
+  }
+  const prefixes = [`${item.name} addons: `, `${item.name} extras: `]
+  const line = String(notes || '').split('\n').map((value) => value.trim())
+    .find((value) => prefixes.some((prefix) => value.startsWith(prefix)))
+  if (!line) return []
+  const prefix = prefixes.find((value) => line.startsWith(value))
+  return line.slice(prefix.length).split(',')
+    .map((value) => value.trim().replace(/\s*(?:\(\s*(?:rs\.?|pkr|₨)?\s*[\d.]+\s*\)|:\s*[\d.]+)$/i, '').trim())
+    .filter(Boolean)
 }
 
 function isKnownLine(line) {

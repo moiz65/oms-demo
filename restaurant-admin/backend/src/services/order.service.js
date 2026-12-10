@@ -23,7 +23,7 @@ import {
 } from '../models/customer.model.js'
 import * as catalog from '../models/catalog.model.js'
 import { quoteCart } from './pricing.service.js'
-import { getBusinessDateForOrder, getShiftWindowForDate } from '../utils/branchHours.js'
+import { allocateTokenNumber, claimOrderToken } from './orderToken.service.js'
 import { captureOrderCosts } from './profit.service.js'
 import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
@@ -80,21 +80,6 @@ async function allocateOrderId(preferred) {
     if (!existing) return id
   }
   return newOrderTrackId(8)
-}
-
-// Token branch + business day (shift window) ke andar 1 se start hota hai; naya business day = reset.
-async function allocateTokenNumber(connection, { branchId, createdAt }) {
-  const branch = branchId ? await catalog.findBranchById(branchId) : null
-  const orderTime = createdAt ? new Date(createdAt) : new Date()
-  const businessDate = getBusinessDateForOrder(orderTime, branch?.opensAt, branch?.closesAt)
-  const { start, end } = getShiftWindowForDate(branch?.opensAt, branch?.closesAt, businessDate)
-  const [rows] = await connection.query(
-    `SELECT COALESCE(MAX(CAST(token_number AS UNSIGNED)), 0) + 1 AS next
-       FROM orders
-      WHERE created_at >= :start AND created_at < :end AND branch_id <=> :branchId`,
-    { start, end, branchId: branchId || null }
-  )
-  return String(rows[0].next)
 }
 
 export async function listOrders(query = {}) {
@@ -272,6 +257,9 @@ export async function createOrder(payload) {
   }
 
   const source = payload.source || 'admin'
+  if (payload.tokenReservationId != null && source !== 'admin') {
+    throw new ApiError(400, 'Token reservations are only available for POS orders')
+  }
   if (source === 'admin' && normalizeChannel(payload.channel) === 'on-call') {
     if (!/^Address:\s*\S/m.test(payload.notes || '')) {
       throw new ApiError(400, 'Address is required for On call orders')
@@ -328,16 +316,20 @@ export async function createOrder(payload) {
     shippingFeeOverride,
   })
 
+  const tokenBranch = payload.branchId ? await catalog.findBranchById(payload.branchId) : null
   const connection = await pool.getConnection()
   try {
     await connection.beginTransaction()
 
     const customer = await resolveCustomer(connection, payload)
     const orderId = await allocateOrderId(payload.id)
-    const orderToken = await allocateTokenNumber(connection, {
-      branchId: payload.branchId || null,
-      createdAt: payload.createdAt,
-    })
+    const orderToken = payload.tokenReservationId != null
+      ? await claimOrderToken(connection, payload.tokenReservationId, payload.branchId, orderId)
+      : await allocateTokenNumber(connection, {
+          branchId: payload.branchId || null,
+          branch: tokenBranch,
+          createdAt: payload.createdAt,
+        })
     
     const costs = await captureOrderCosts(connection, items, quote.lines, payload.notes, payload.importMode)
     const normalizedItems = buildOrderItems(

@@ -17,6 +17,7 @@ import {
   ArrowLeft,
   LogOut,
   ChevronDown,
+  Printer,
 } from 'lucide-react'
 import { CustomerSearchSelect } from '@/components/shared/CustomerSearchSelect'
 import { Button } from '@/components/ui/button'
@@ -56,9 +57,10 @@ import { applyChannelDiscounts } from '@/lib/discounts'
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { addOrder } from '@/store/slices/ordersSlice'
 import { setCustomers } from '@/store/slices/customersSlice'
-import { ApiError, createOrder, fetchCustomers, resolveMediaUrl } from '@/lib/api'
+import { ApiError, createOrder, fetchCustomers, reserveOrderToken, resolveMediaUrl } from '@/lib/api'
 import { newClientOrderId, queueOrder } from '@/lib/offlineQueue'
 import { formatCurrency, formatOrderId } from '@/lib/formatters'
+import { buildKotHtml, buildSlipData, printHtmlInIframe } from '@/lib/receiptPrint'
 import { usePermission } from '@/hooks/usePermission'
 import { PosOnlineOrders } from './PosOnlineOrders'
 import { getPosExitPath } from '@/lib/permissions'
@@ -188,6 +190,9 @@ export default function PosPage() {
   const [instructions, setInstructions] = useState('')
   const [payment, setPayment] = useState('Cash')
   const [punching, setPunching] = useState(false)
+  const [printingKot, setPrintingKot] = useState(false)
+  const [kotReservation, setKotReservation] = useState(null)
+  const cartSession = useRef(0)
   const [holdsOpen, setHoldsOpen] = useState(false)
   const [holds, setHolds] = useState(() => loadHolds())
   const [saveCustomer, setSaveCustomer] = useState(false)
@@ -224,9 +229,15 @@ export default function PosPage() {
 
   const canSwitchBranch = branches.length > 1
 
+  const clearKotReservation = () => {
+    cartSession.current += 1
+    setKotReservation(null)
+  }
+
   // When location changes, show that branch menu cleanly (reset filters + cart)
   useEffect(() => {
     if (allLocations || !writeBranchId) return
+    clearKotReservation()
     setSearch('')
     setCategoryId('all')
     setBrandId('all')
@@ -341,6 +352,7 @@ export default function PosPage() {
 
   const setQty = (key, qty) => {
     const n = Math.max(0, Math.floor(Number(qty) || 0))
+    if (n <= 0 && cart.length === 1 && cartLineKey(cart[0]) === key) clearKotReservation()
     setCart((prev) => {
       if (n <= 0) return prev.filter((l) => cartLineKey(l) !== key)
       return prev.map((l) => (cartLineKey(l) === key ? { ...l, qty: n } : l))
@@ -348,11 +360,13 @@ export default function PosPage() {
   }
 
   const removeLine = (key) => {
+    if (cart.length === 1 && cartLineKey(cart[0]) === key) clearKotReservation()
     setCart((prev) => prev.filter((l) => cartLineKey(l) !== key))
   }
 
   const resetCart = () => {
     if (!canPunch) return
+    clearKotReservation()
     setCart([])
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
@@ -362,6 +376,38 @@ export default function PosPage() {
     setInstructions('')
     setPayment('Cash')
     toast.success('Cart cleared')
+  }
+
+  const printCartKot = async () => {
+    if (!canPunch || !cart.length || printingKot) return
+    setPrintingKot(true)
+    try {
+      const session = cartSession.current
+      const reservation = kotReservation || await reserveOrderToken(token, writeBranchId)
+      if (!reservation?.id || !reservation.tokenNumber || reservation.branchId !== writeBranchId) {
+        throw new Error('Invalid KOT token reservation')
+      }
+      if (session !== cartSession.current) {
+        throw new Error('Cart changed while reserving the token; print the current cart again')
+      }
+      if (!kotReservation) setKotReservation(reservation)
+      const slip = buildSlipData({
+        items: cart,
+        tokenNumber: reservation.tokenNumber,
+        customerId: customer.customerId || null,
+        customerName: customer.customerName?.trim() || 'Walk-in Customer',
+        createdAt: new Date().toISOString(),
+        notes: [
+          `Channel: ${channelLabelOf(customer.channel)}`,
+          instructions.trim() ? `Instructions: ${instructions.trim()}` : null,
+        ].filter(Boolean).join('\n'),
+      }, { includeAllItems: true })
+      await printHtmlInIframe(buildKotHtml(slip))
+    } catch (err) {
+      toast.error(err.message || 'KOT print failed')
+    } finally {
+      setPrintingKot(false)
+    }
   }
 
   const cartIds = useMemo(() => new Set(cart.map((l) => l.productId)), [cart])
@@ -386,8 +432,10 @@ export default function PosPage() {
       payment,
       saveCustomer,
       branchId: writeBranchId,
+      kotReservation,
     })
     setHolds(loadHolds())
+    clearKotReservation()
     setCart([])
     setCustomer({ ...WALK_IN })
     setSaveCustomer(false)
@@ -414,6 +462,12 @@ export default function PosPage() {
       toast.error('Clear or hold the current cart before resuming another')
       return
     }
+    if (hold.kotReservation && hold.kotReservation.branchId !== writeBranchId) {
+      toast.error('Switch to the original branch before resuming this held order')
+      return
+    }
+    clearKotReservation()
+    setKotReservation(hold.kotReservation || null)
     setCart(hold.cart || [])
     setCustomer(hold.customer || { ...WALK_IN })
     setDiscount(hold.discount ?? '')
@@ -526,6 +580,7 @@ export default function PosPage() {
 
     const draftOrder = {
       id: 'DRAFT',
+      tokenNumber: kotReservation?.tokenNumber || null,
       customerId: walkIn ? null : customer.customerId || null,
       customerName: walkIn
         ? 'Walk-in Customer'
@@ -676,6 +731,7 @@ export default function PosPage() {
         status: 'received',
         source: 'admin',
         branchId: writeBranchId || undefined,
+        tokenReservationId: kotReservation?.id || undefined,
         deliveryType: 'pickup',
         shippingFee: shippingAmt,
         notes: noteParts.join('\n'),
@@ -705,6 +761,7 @@ export default function PosPage() {
       }
 
       toast.success(`Order punched · ${formatOrderId(order.id)}`)
+      clearKotReservation()
       setCart([])
       setCustomer({ ...WALK_IN })
       setSaveCustomer(false)
@@ -1201,34 +1258,46 @@ export default function PosPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1.2fr)] gap-2">
               <Button
                 type="button"
                 variant="secondary"
-                className="h-10"
+                className="h-10 min-w-0 px-1 text-xs"
                 onClick={handleHold}
                 disabled={!canPunch || !cart.length}
               >
-                <Hand className="mr-1 h-4 w-4" />
+                <Hand className="h-4 w-4" />
                 Hold
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="h-10"
+                className="h-10 min-w-0 px-1 text-xs"
                 onClick={resetCart}
                 disabled={!canPunch}
               >
-                <RotateCcw className="mr-1 h-4 w-4" />
+                <RotateCcw className="h-4 w-4" />
                 Reset
               </Button>
               <Button
                 type="button"
-                className="h-10"
-                onClick={openCheckout}
-                disabled={!canPunch || punching || !cart.length}
+                variant="outline"
+                size="icon"
+                className="h-10 w-10"
+                onClick={printCartKot}
+                disabled={!canPunch || !cart.length || printingKot || punching}
+                aria-label="Print cart KOT"
+                title="Print cart KOT"
               >
-                <Banknote className="mr-1 h-4 w-4" />
+                <Printer className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                className="h-10 min-w-0 px-1 text-xs"
+                onClick={openCheckout}
+                disabled={!canPunch || punching || printingKot || !cart.length}
+              >
+                <Banknote className="h-4 w-4" />
                 Pay Now
               </Button>
             </div>

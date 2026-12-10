@@ -80,7 +80,7 @@ import {
 } from '@/lib/api'
 import { assignRiderRequest, fetchRiders } from '@/lib/api'
 import { buildKotHtml, buildReceiptHtml, buildSlipData, printHtmlInIframe } from '@/lib/receiptPrint'
-import { getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
+import { getItemAddons, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
 import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
 import { OrderImportDialog } from '@/features/orders/OrderImportDialog'
@@ -242,20 +242,6 @@ function buildAddonCatalog(branchAddons) {
     if (a?.id) map.set(String(a.id).toLowerCase(), Number.isFinite(price) ? price : 0)
   }
   return map
-}
-
-/**
- * STRICT normalize — drops anything without a real name.
- */
-function normalizeAddons(list) {
-  if (!Array.isArray(list)) return []
-  return list
-    .map((a) => {
-      const name = String(a?.name ?? a?.title ?? '').trim()
-      const price = Number(a?.price ?? a?.amount ?? 0)
-      return { name, price: Number.isFinite(price) ? price : 0 }
-    })
-    .filter((a) => a.name.length > 0)
 }
 
 /**
@@ -1387,6 +1373,14 @@ export default function OrdersPage() {
           </SheetHeader>
           {selected && parsedNotes && (
             <div className="space-y-3 p-4">
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => handlePrintSlip(selected, 'receipt')}>
+                  <Receipt className="mr-2 h-4 w-4" /> Print Customer Receipt
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handlePrintSlip(selected, 'kot')}>
+                  <Package className="mr-2 h-4 w-4" /> Print KOT
+                </Button>
+              </div>
               <DetailSection title="Order info">
                 <div className="grid grid-cols-2 gap-3">
                   <DetailRow label="Created" value={formatDateTime(selected.createdAt)} />
@@ -1441,21 +1435,16 @@ export default function OrdersPage() {
                   {selected.items.map((item, i) => {
                     const extras = getItemExtras(parsedNotes, item.name)
 
-                    const apiAddons = normalizeAddons(item.addons)
-                    const noteAddons = normalizeAddons(extras.addonList || [])
-                    const sourceAddons = apiAddons.length ? apiAddons : noteAddons
-
-                    const resolvedAddons = sourceAddons
+                    const resolvedAddons = getItemAddons(item, parsedNotes)
                       .map((a) => {
                         const catalogPrice = addonCatalog.get(a.name.toLowerCase())
-                        const price = a.price > 0
+                        const price = a.price != null
                           ? a.price
                           : Number.isFinite(catalogPrice)
                             ? catalogPrice
                             : 0
                         return { name: a.name, price }
                       })
-                      .filter((a) => a.name.length > 0)
 
                     const hasAddons = resolvedAddons.length > 0
                     const addonsTotal = hasAddons

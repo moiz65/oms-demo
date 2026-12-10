@@ -82,6 +82,12 @@ type OrderData = {
 
 const DETAILS_KEY = "checkout-details";
 
+function cartAddonNames(item: CartItem) {
+  return item.selectedAddons?.length
+    ? item.selectedAddons.map((addon) => addon.name)
+    : item.addons || [];
+}
+
 function phoneInput(value: string) {
   return value.replace(/[^0-9+() -]/g, "");
 }
@@ -948,9 +954,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                                 Includes: {item.includedItems.join(", ")}
                               </p>
                             )}
-                            {item.addons && item.addons.length > 0 && (
-                              <p className="text-xs text-muted-foreground truncate">
-                                {item.includedItems?.length ? "Extras" : "+"} {item.addons.join(", ")}
+                            {cartAddonNames(item).length > 0 && (
+                              <p className="text-xs text-muted-foreground break-words">
+                                {item.includedItems?.length ? "Extras:" : "+"} {cartAddonNames(item).join(", ")}
                               </p>
                             )}
                             {item.specialInstructions ? (
@@ -1070,6 +1076,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     {item.includedItems?.length ? (
                       <p className="text-[11px] text-muted-foreground truncate pl-3">
                         Includes: {item.includedItems.join(", ")}
+                      </p>
+                    ) : null}
+                    {cartAddonNames(item).length ? (
+                      <p className="text-[11px] text-muted-foreground break-words pl-3">
+                        + {cartAddonNames(item).join(", ")}
                       </p>
                     ) : null}
                   </div>
