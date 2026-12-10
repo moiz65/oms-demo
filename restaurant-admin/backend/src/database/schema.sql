@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   name       VARCHAR(255)  NOT NULL,
   qty        INT           NOT NULL DEFAULT 1,
   price      DECIMAL(12,2) NOT NULL DEFAULT 0,
+  addons_snapshot JSON     NULL,
   cost_price DECIMAL(12,2) NULL,
   cost_captured TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -19,6 +19,7 @@ import { useWebsiteTheme } from "@/components/ThemeProvider";
 export function DeliveryPopup() {
   const { isPreview } = useWebsiteTheme();
   const [isOpen, setIsOpen] = useState(false);
+  const [allowBackdropClose, setAllowBackdropClose] = useState(false);
   const [activeTab, setActiveTab] = useState<"delivery" | "pickup">("delivery");
   const [branches, setBranches] = useState<PublicBranch[]>([]);
   const [areas, setAreas] = useState<PublicDeliveryArea[]>([]);
@@ -99,6 +100,7 @@ export function DeliveryPopup() {
     }
     if (!hasSelected) {
       const timer = setTimeout(() => {
+        setAllowBackdropClose(false);
         setIsOpen(true);
         document.body.style.overflow = "hidden";
       }, 600);
@@ -115,6 +117,7 @@ export function DeliveryPopup() {
       if (stored?.type) setActiveTab(stored.type === "pickup" ? "pickup" : "delivery");
       if (stored?.areaId) setSelectedAreaId(stored.areaId);
       setIsAreaListOpen(!stored?.areaId);
+      setAllowBackdropClose(true);
       setIsOpen(true);
     };
     window.addEventListener("open-branch-picker", openPicker);
@@ -204,6 +207,12 @@ export function DeliveryPopup() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md"
+          onClick={() => {
+            if (allowBackdropClose) {
+              setIsOpen(false);
+              setIsDropdownOpen(false);
+            }
+          }}
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0, y: 20 }}

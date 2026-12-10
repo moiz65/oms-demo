@@ -7,11 +7,13 @@ import {
   ExternalLink,
   LayoutGrid,
   Loader2,
+  Monitor,
   PanelBottom,
   Palette,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Type,
   Upload,
@@ -70,6 +72,8 @@ const emptyTokens = {
   logoHeight: '3.75rem',
   heroMaxWidth: '',
   heroHeight: '',
+  heroMobileMaxWidth: '',
+  heroMobileHeight: '',
   footerLogoWidth: '',
   footerLogoHeight: '',
   footerBrand: '',
@@ -97,7 +101,7 @@ const emptyLayout = {
   footerSocial: 'show',
   sectionOrder: ['hero', 'categories', 'menuSearch', 'hotDeals', 'offers', 'featuredProducts', 'reviews'],
   heroStyle: 'inset',
-  navStyle: 'tall',
+  navStyle: 'split',
   density: 'comfortable',
   fontScale: 'md',
   buttonStyle: 'pill',
@@ -157,10 +161,6 @@ const HERO_STYLE_LABELS = {
   compact: 'Compact banner',
 }
 const NAV_STYLE_LABELS = {
-  tall: 'Two-tier editorial',
-  comfortable: 'Classic navigation',
-  compact: 'Floating action bar',
-  minimal: 'Logo-first minimal',
   split: 'Diagonal split header',
   centered: 'Magazine centered',
   sidebar: 'Vertical side rail',
@@ -223,61 +223,61 @@ const DEFAULT_PRESETS = [
   {
     id: 'midnight_ember', name: 'Midnight Ember', vibe: 'Dark, bold, high-contrast red and charcoal.',
     tokens: { background: '#0a0a0a', backgroundGlow: '#331111', primary: '#e11d48', primaryGlow: '#f43f5e', surface: '#171717', card: '#262626', foreground: '#fafafa', mutedForeground: '#a3a3a3', radius: '0.75rem', logoUrl: '' },
-    layout: { heroStyle: 'inset', navStyle: 'tall', density: 'comfortable', fontScale: 'md', buttonStyle: 'pill', cardStyle: 'elevated', headingWeight: 'bold' },
+    layout: { heroStyle: 'inset', navStyle: 'split', density: 'comfortable', fontScale: 'md', buttonStyle: 'pill', cardStyle: 'elevated', headingWeight: 'bold' },
     swatches: { background: '#0a0a0a', backgroundGlow: '#331111', primary: '#e11d48', surface: '#171717' },
   },
   {
     id: 'coastal_breeze', name: 'Coastal Breeze', vibe: 'Airy, light, and clean with soft blues.',
     tokens: { background: '#f8fafc', backgroundGlow: '#e0f2fe', primary: '#0284c7', primaryGlow: '#38bdf8', surface: '#ffffff', card: '#ffffff', foreground: '#0f172a', mutedForeground: '#64748b', radius: '1rem', logoUrl: '' },
-    layout: { heroStyle: 'fullBleed', navStyle: 'minimal', density: 'airy', fontScale: 'lg', buttonStyle: 'rounded', cardStyle: 'soft', headingWeight: 'medium' },
+    layout: { heroStyle: 'fullBleed', navStyle: 'split', density: 'airy', fontScale: 'lg', buttonStyle: 'rounded', cardStyle: 'soft', headingWeight: 'medium' },
     swatches: { background: '#f8fafc', backgroundGlow: '#e0f2fe', primary: '#0284c7', surface: '#ffffff' },
   },
   {
     id: 'warm_bistro', name: 'Warm Bistro', vibe: 'Cozy, inviting, with warm wood and amber tones.',
     tokens: { background: '#fffbeb', backgroundGlow: '#fef3c7', primary: '#d97706', primaryGlow: '#fbbf24', surface: '#fef3c7', card: '#ffffff', foreground: '#451a03', mutedForeground: '#78716c', radius: '0.5rem', logoUrl: '' },
-    layout: { heroStyle: 'framed', navStyle: 'comfortable', density: 'spacious', fontScale: 'md', buttonStyle: 'sharp', cardStyle: 'outline', headingWeight: 'semibold' },
+    layout: { heroStyle: 'framed', navStyle: 'split', density: 'spacious', fontScale: 'md', buttonStyle: 'sharp', cardStyle: 'outline', headingWeight: 'semibold' },
     swatches: { background: '#fffbeb', backgroundGlow: '#fef3c7', primary: '#d97706', surface: '#fef3c7' },
   },
   {
     id: 'mint_modern', name: 'Mint Modern', vibe: 'Fresh, modern, and bright with neon accents.',
     tokens: { background: '#ffffff', backgroundGlow: '#ccfbf1', primary: '#0d9488', primaryGlow: '#2dd4bf', surface: '#f3f4f6', card: '#ffffff', foreground: '#111827', mutedForeground: '#6b7280', radius: '1.5rem', logoUrl: '' },
-    layout: { heroStyle: 'cinematic', navStyle: 'compact', density: 'dense', fontScale: 'sm', buttonStyle: 'soft', cardStyle: 'glass', headingWeight: 'regular' },
+    layout: { heroStyle: 'cinematic', navStyle: 'split', density: 'dense', fontScale: 'sm', buttonStyle: 'soft', cardStyle: 'glass', headingWeight: 'regular' },
     swatches: { background: '#ffffff', backgroundGlow: '#ccfbf1', primary: '#0d9488', surface: '#f3f4f6' },
   },
   {
     id: 'royal_night', name: 'Royal Night', vibe: 'Deep, luxurious purples with a premium feel.',
     tokens: { background: '#171717', backgroundGlow: '#2e1065', primary: '#8b5cf6', primaryGlow: '#a78bfa', surface: '#262626', card: '#171717', foreground: '#f5f3ff', mutedForeground: '#a1a1aa', radius: '0.35rem', logoUrl: '' },
-    layout: { heroStyle: 'compact', navStyle: 'minimal', density: 'comfortable', fontScale: 'lg', buttonStyle: 'square', cardStyle: 'flat', headingWeight: 'black' },
+    layout: { heroStyle: 'compact', navStyle: 'split', density: 'comfortable', fontScale: 'lg', buttonStyle: 'square', cardStyle: 'flat', headingWeight: 'black' },
     swatches: { background: '#171717', backgroundGlow: '#2e1065', primary: '#8b5cf6', surface: '#262626' },
   },
   {
     id: 'matcha_zen', name: 'Matcha Zen', vibe: 'Calm, organic matcha greens with earthy tones.',
     tokens: { background: '#f2f7f2', backgroundGlow: '#d1e8d1', primary: '#2e7d32', primaryGlow: '#4caf50', surface: '#ffffff', card: '#ffffff', foreground: '#1b5e20', mutedForeground: '#558b2f', radius: '0.55rem', logoUrl: '' },
-    layout: { heroStyle: 'framed', navStyle: 'comfortable', density: 'airy', fontScale: 'md', buttonStyle: 'rounded', cardStyle: 'soft', headingWeight: 'semibold' },
+    layout: { heroStyle: 'framed', navStyle: 'split', density: 'airy', fontScale: 'md', buttonStyle: 'rounded', cardStyle: 'soft', headingWeight: 'semibold' },
     swatches: { background: '#f2f7f2', backgroundGlow: '#d1e8d1', primary: '#2e7d32', surface: '#ffffff' },
   },
   {
     id: 'sunset_peach', name: 'Sunset Peach', vibe: 'Warm, vibrant peach and coral gradients.',
     tokens: { background: '#fff5f5', backgroundGlow: '#fed7d7', primary: '#e53e3e', primaryGlow: '#fc8181', surface: '#ffffff', card: '#ffffff', foreground: '#2d3748', mutedForeground: '#718096', radius: '1.35rem', logoUrl: '' },
-    layout: { heroStyle: 'fullBleed', navStyle: 'tall', density: 'comfortable', fontScale: 'lg', buttonStyle: 'pill', cardStyle: 'elevated', headingWeight: 'bold' },
+    layout: { heroStyle: 'fullBleed', navStyle: 'split', density: 'comfortable', fontScale: 'lg', buttonStyle: 'pill', cardStyle: 'elevated', headingWeight: 'bold' },
     swatches: { background: '#fff5f5', backgroundGlow: '#fed7d7', primary: '#e53e3e', surface: '#ffffff' },
   },
   {
     id: 'monochrome', name: 'Minimal Mono', vibe: 'Stark, brutalist, and ultra-minimal black & white.',
     tokens: { background: '#ffffff', backgroundGlow: '#f5f5f5', primary: '#000000', primaryGlow: '#333333', surface: '#fafafa', card: '#ffffff', foreground: '#000000', mutedForeground: '#737373', radius: '0.2rem', logoUrl: '' },
-    layout: { heroStyle: 'compact', navStyle: 'minimal', density: 'dense', fontScale: 'sm', buttonStyle: 'sharp', cardStyle: 'outline', headingWeight: 'black' },
+    layout: { heroStyle: 'compact', navStyle: 'split', density: 'dense', fontScale: 'sm', buttonStyle: 'sharp', cardStyle: 'outline', headingWeight: 'black' },
     swatches: { background: '#ffffff', backgroundGlow: '#f5f5f5', primary: '#000000', surface: '#fafafa' },
   },
   {
     id: 'ocean_depth', name: 'Ocean Depth', vibe: 'Immersive deep sea blues and vibrant cyan.',
     tokens: { background: '#041a2f', backgroundGlow: '#082f49', primary: '#06b6d4', primaryGlow: '#22d3ee', surface: '#0c4a6e', card: '#0a3a56', foreground: '#f0f9ff', mutedForeground: '#7dd3fc', radius: '0.7rem', logoUrl: '' },
-    layout: { heroStyle: 'cinematic', navStyle: 'compact', density: 'spacious', fontScale: 'xl', buttonStyle: 'rounded', cardStyle: 'glass', headingWeight: 'bold' },
+    layout: { heroStyle: 'cinematic', navStyle: 'split', density: 'spacious', fontScale: 'xl', buttonStyle: 'rounded', cardStyle: 'glass', headingWeight: 'bold' },
     swatches: { background: '#041a2f', backgroundGlow: '#082f49', primary: '#06b6d4', surface: '#0c4a6e' },
   },
   {
     id: 'lavender_dream', name: 'Lavender Dream', vibe: 'Soft, dreamy pastels with a gentle purple hue.',
     tokens: { background: '#faf5ff', backgroundGlow: '#f3e8ff', primary: '#9333ea', primaryGlow: '#c084fc', surface: '#ffffff', card: '#ffffff', foreground: '#3b0764', mutedForeground: '#7e22ce', radius: '1.75rem', logoUrl: '' },
-    layout: { heroStyle: 'inset', navStyle: 'tall', density: 'airy', fontScale: 'lg', buttonStyle: 'soft', cardStyle: 'elevated', headingWeight: 'medium' },
+    layout: { heroStyle: 'inset', navStyle: 'split', density: 'airy', fontScale: 'lg', buttonStyle: 'soft', cardStyle: 'elevated', headingWeight: 'medium' },
     swatches: { background: '#faf5ff', backgroundGlow: '#f3e8ff', primary: '#9333ea', surface: '#ffffff' },
   },
 ]
@@ -324,6 +324,7 @@ function preserveChanges(saved, before, current) {
 function mergeLayout(layout) {
   const merged = { ...emptyLayout, ...(layout || {}) }
   if (merged.cardLayout === 'glass' || merged.cardLayout === 'overlay') merged.cardLayout = 'classic'
+  if (!Object.prototype.hasOwnProperty.call(NAV_STYLE_LABELS, merged.navStyle)) merged.navStyle = 'split'
   return { ...merged, sectionOrder: normalizeSectionOrder(merged.sectionOrder) }
 }
 
@@ -348,6 +349,14 @@ function resolveTokens(tokens, preset) {
     }
   })
   return next
+}
+
+function verifyMobileHeroDimensions(settings, submittedTokens) {
+  for (const key of ['heroMobileMaxWidth', 'heroMobileHeight']) {
+    if ((settings.tokens?.[key] || '') !== (submittedTokens[key] || '')) {
+      throw new Error('Mobile hero dimensions were not saved. Update or restart the backend, then save again. Other theme changes may have been saved.')
+    }
+  }
 }
 
 function themeRadiusLabel(radius) {
@@ -453,7 +462,7 @@ function ThemeOverview({ tokens, layout, presetName }) {
           background: tokens.navbarBackground || tokens.surface || '#151515',
           color: tokens.navbarForeground || tokens.foreground || '#fff',
           borderColor: 'rgba(255,255,255,0.08)',
-          minHeight: layout.navStyle === 'compact' ? 48 : 58,
+          minHeight: 58,
         }}
       >
         <div>
@@ -1130,6 +1139,7 @@ function LogoDimensionField({ label, value, disabled, onChange }) {
 }
 
 const PREVIEW_DESKTOP_WIDTH = 1280
+const PREVIEW_MOBILE_WIDTH = 390
 
 const isLocalHost = (host) => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host)
 // Built with a localhost preview URL but served from a real domain
@@ -1141,7 +1151,7 @@ const PREVIEW_URL_IS_LOCALHOST_ON_SERVER = (() => {
   }
 })()
 
-function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, onLoad, onReload }) {
+function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, onLoad, onReload, device }) {
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
 
@@ -1157,8 +1167,9 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
     return () => ro.disconnect()
   }, [])
 
-  const scale = box.w > 0 ? box.w / PREVIEW_DESKTOP_WIDTH : 1
-  const safeScale = Math.min(1, Math.max(scale, 0.35))
+  const previewWidth = device === 'mobile' ? PREVIEW_MOBILE_WIDTH : PREVIEW_DESKTOP_WIDTH
+  const scale = box.w > 0 ? box.w / previewWidth : 1
+  const safeScale = device === 'mobile' ? Math.min(1, scale) : Math.min(1, Math.max(scale, 0.35))
   const iframeHeight = box.h > 0 ? Math.max(box.h / safeScale, 900) : 900
 
   return (
@@ -1190,7 +1201,8 @@ function LiveSitePreview({ iframeRef, iframeKey, src, loaded, ready, timedOut, o
         onLoad={onLoad}
         className="absolute left-0 top-0 origin-top-left border-0 bg-background"
         style={{
-          width: PREVIEW_DESKTOP_WIDTH,
+          left: Math.max(0, (box.w - previewWidth * safeScale) / 2),
+          width: previewWidth,
           height: iframeHeight,
           transform: `scale(${safeScale})`,
           transformOrigin: 'top left',
@@ -1222,6 +1234,7 @@ export default function ThemePage() {
   const [iframeReady, setIframeReady] = useState(false)
   const [iframeLoaded, setIframeLoaded] = useState(false)
   const [previewTimedOut, setPreviewTimedOut] = useState(false)
+  const [previewDevice, setPreviewDevice] = useState('desktop')
   const [presetId, setPresetId] = useState('midnight_ember')
   const [tokens, setTokens] = useState(() => resolveTokens(DEFAULT_PRESETS[0].tokens, DEFAULT_PRESETS[0]))
   const [layout, setLayout] = useState(() => mergeLayout(DEFAULT_PRESETS[0].layout))
@@ -1264,7 +1277,9 @@ export default function ThemePage() {
     setOptions(Object.fromEntries(
       Object.entries(DEFAULT_OPTIONS).map(([key, fallback]) => [
         key, Array.isArray(settings.options?.[key])
-          ? key === 'cardLayouts'
+        ? key === 'navStyles'
+          ? fallback
+          : key === 'cardLayouts'
             ? settings.options[key].filter((value) => value !== 'glass' && value !== 'overlay')
             : settings.options[key]
           : fallback,
@@ -1357,11 +1372,13 @@ export default function ThemePage() {
     const before = { tokens, layout }
     setApplyingPreset(true)
     try {
+      const submittedTokens = resolveTokens(tokens, activePreset)
       const settings = await updateThemeSettings(token, {
         presetId: toServerPresetId(presetId),
-        tokens: resolveTokens(tokens, activePreset),
+        tokens: submittedTokens,
         layout: { ...mergeLayout(layout), ...preset.layout },
       })
+      verifyMobileHeroDimensions(settings, submittedTokens)
       applyPayload(settings, before)
       toast.success(`${preset.name} layout applied to the website`)
     } catch (err) {
@@ -1432,11 +1449,13 @@ export default function ThemePage() {
     setSaving(true)
     try {
       if (themeDirty) {
+        const submittedTokens = resolveTokens(tokens, activePreset)
         const settings = await updateThemeSettings(token, {
           presetId: toServerPresetId(presetId),
-          tokens: resolveTokens(tokens, activePreset),
+          tokens: submittedTokens,
           layout: mergeLayout(layout),
         })
+        verifyMobileHeroDimensions(settings, submittedTokens)
         applyPayload(settings, before)
         savedAny = true
       }
@@ -1986,7 +2005,7 @@ export default function ThemePage() {
                     </div>
                     <div className="grid gap-2">
                       <div className="flex items-center justify-between gap-2">
-                        <Label htmlFor="hero-max-width">Hero maximum width</Label>
+                        <Label htmlFor="hero-max-width">Hero maximum width (desktop)</Label>
                         <span className="text-xs text-muted-foreground">{tokens.heroMaxWidth || 'Layout default'}</span>
                       </div>
                       <input
@@ -2012,7 +2031,7 @@ export default function ThemePage() {
                     </div>
                     <div className="grid gap-2">
                       <div className="flex items-center justify-between gap-2">
-                        <Label htmlFor="hero-height">Hero height</Label>
+                        <Label htmlFor="hero-height">Hero height (desktop)</Label>
                         <span className="text-xs text-muted-foreground">{tokens.heroHeight || 'Layout default'}</span>
                       </div>
                       <input
@@ -2034,6 +2053,70 @@ export default function ThemePage() {
                         onClick={() => setTokens((prev) => ({ ...prev, heroHeight: prev.heroHeight ? '' : '400px' }))}
                       >
                         {tokens.heroHeight ? 'Use layout default' : 'Set custom height'}
+                      </button>
+                    </div>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="hero-mobile-max-width">Hero maximum width (mobile)</Label>
+                        <span className="text-xs text-muted-foreground">{tokens.heroMobileMaxWidth || 'Desktop / layout default'}</span>
+                      </div>
+                      <input
+                        id="hero-mobile-max-width"
+                        type="range"
+                        min="320"
+                        max="640"
+                        step="10"
+                        value={tokens.heroMobileMaxWidth ? Number.parseInt(tokens.heroMobileMaxWidth, 10) : 320}
+                        disabled={!canEdit}
+                        onChange={(event) => {
+                          setPreviewDevice('mobile')
+                          setTokens((prev) => ({ ...prev, heroMobileMaxWidth: `${event.target.value}px` }))
+                        }}
+                        className="w-full accent-primary"
+                      />
+                      <p className="text-xs text-muted-foreground">320–640px, applied below 640px. Widths larger than the screen fill the available space.</p>
+                      <button
+                        type="button"
+                        className="justify-self-end text-xs text-muted-foreground underline"
+                        disabled={!canEdit}
+                        onClick={() => {
+                          setPreviewDevice('mobile')
+                          setTokens((prev) => ({ ...prev, heroMobileMaxWidth: prev.heroMobileMaxWidth ? '' : '320px' }))
+                        }}
+                      >
+                        {tokens.heroMobileMaxWidth ? 'Use desktop / layout default' : 'Set custom mobile width'}
+                      </button>
+                    </div>
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="hero-mobile-height">Hero height (mobile)</Label>
+                        <span className="text-xs text-muted-foreground">{tokens.heroMobileHeight || 'Desktop / layout default'}</span>
+                      </div>
+                      <input
+                        id="hero-mobile-height"
+                        type="range"
+                        min="120"
+                        max="1000"
+                        step="10"
+                        value={tokens.heroMobileHeight ? Number.parseInt(tokens.heroMobileHeight, 10) : 240}
+                        disabled={!canEdit}
+                        onChange={(event) => {
+                          setPreviewDevice('mobile')
+                          setTokens((prev) => ({ ...prev, heroMobileHeight: `${event.target.value}px` }))
+                        }}
+                        className="w-full accent-primary"
+                      />
+                      <p className="text-xs text-muted-foreground">120–1000px, applied below 640px and limited to 80% of screen height.</p>
+                      <button
+                        type="button"
+                        className="justify-self-end text-xs text-muted-foreground underline"
+                        disabled={!canEdit}
+                        onClick={() => {
+                          setPreviewDevice('mobile')
+                          setTokens((prev) => ({ ...prev, heroMobileHeight: prev.heroMobileHeight ? '' : '240px' }))
+                        }}
+                      >
+                        {tokens.heroMobileHeight ? 'Use desktop / layout default' : 'Set custom mobile height'}
                       </button>
                     </div>
                     <div className="grid gap-2">
@@ -2180,11 +2263,17 @@ export default function ThemePage() {
             <div>
               <CardTitle className="text-base">Live storefront</CardTitle>
               <CardDescription>
-                Desktop-scaled preview — theme drafts appear here; the public website updates after saving.
+                {previewDevice === 'mobile' ? 'Mobile' : 'Desktop'} preview — theme drafts appear here; the public website updates after saving.
                 {!apiBranchParams(selectedBranchId).branchId && ' Select a branch in the admin or preview to see its categories and menu.'}
               </CardDescription>
             </div>
             <div className="flex gap-1.5 shrink-0">
+              <Button type="button" variant={previewDevice === 'desktop' ? 'secondary' : 'outline'} size="icon" onClick={() => setPreviewDevice('desktop')} title="Desktop preview" aria-label="Desktop preview" aria-pressed={previewDevice === 'desktop'}>
+                <Monitor className="h-4 w-4" />
+              </Button>
+              <Button type="button" variant={previewDevice === 'mobile' ? 'secondary' : 'outline'} size="icon" onClick={() => setPreviewDevice('mobile')} title="Mobile preview" aria-label="Mobile preview" aria-pressed={previewDevice === 'mobile'}>
+                <Smartphone className="h-4 w-4" />
+              </Button>
               <Button type="button" variant="outline" size="icon" onClick={reloadPreview} title="Reload preview">
                 <RefreshCw className="h-4 w-4" />
               </Button>
@@ -2204,6 +2293,7 @@ export default function ThemePage() {
                 timedOut={previewTimedOut}
                 onLoad={handlePreviewLoad}
                 onReload={reloadPreview}
+                device={previewDevice}
               />
             </div>
             <p className="shrink-0 border-t px-4 py-2 text-[11px] text-muted-foreground">Preview URL: {WEBSITE_URL}</p>

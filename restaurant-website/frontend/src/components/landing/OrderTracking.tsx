@@ -15,7 +15,7 @@ import {
 import { formatPrice } from "@/lib/formatters";
 import { fetchPublicOrder, formatOrderId, type PublicOrder } from "@/lib/api";
 import { OrderReviewForm } from "@/components/landing/OrderReviewForm";
-import logo from "@/assets/main_logo.png";
+import { useWebsiteTheme } from "@/components/ThemeProvider";
 
 type OrderTrackingProps = {
   orderId: string;
@@ -113,6 +113,7 @@ function StatusStepper({ order }: { order: PublicOrder }) {
 }
 
 export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
+  const { logoUrl } = useWebsiteTheme();
   const {
     data: order,
     isLoading,
@@ -170,7 +171,7 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
           <div className="bg-gradient-primary/10 border-b border-border px-4 sm:px-6 py-4 sm:py-5">
             <div className="flex items-start sm:items-center gap-3 sm:gap-4">
               <img
-                src={restaurant.logoUrl || logo}
+                src={logoUrl}
                 alt={restaurant.name}
                 className="h-11 w-11 sm:h-14 sm:w-14 rounded-full object-cover border border-border bg-background shrink-0"
               />
@@ -261,6 +262,13 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                     </span>
                   </div>
                 ))}
+                {order.shippingFee != null &&
+                  (order.deliveryType?.toLowerCase() === "delivery" || order.shippingFee > 0) && (
+                    <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm">
+                      <span>Delivery charges</span>
+                      <span className="font-medium tabular-nums">{formatCurrency(order.shippingFee)}</span>
+                    </div>
+                  )}
                 <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3 font-semibold text-sm sm:text-base">
                   <span>Total</span>
                   <span className="text-primary tabular-nums">{formatCurrency(order.total)}</span>

@@ -23,7 +23,6 @@ import {
 } from "@/lib/api";
 import { formatAmount } from "@/lib/formatters";
 import { META_CURRENCY, trackViewContent } from "@/lib/metaPixel";
-import fallbackProductImage from "@/assets/pr1.jpg";
 import { cn } from "@/lib/utils";
 
 /* ================================================================== */
@@ -321,29 +320,28 @@ export function ProductSection({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
             onClick={closePopup}
           >
             <motion.div
               role="dialog"
               aria-modal="true"
               aria-label={`${selectedProduct.name} options`}
-              initial={{ scale: 0.95, opacity: 0, y: 40 }}
+              initial={{ scale: 0.95, opacity: 0, y: 16 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 40 }}
+              exit={{ scale: 0.95, opacity: 0, y: 16 }}
               transition={{ type: "spring", damping: 28, stiffness: 320 }}
               onClick={(event) => event.stopPropagation()}
               className={cn(
                 "relative flex w-full flex-col overflow-hidden border border-border bg-card shadow-2xl",
-                "max-h-[92dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
-                "sm:max-h-[88dvh] sm:max-w-2xl sm:rounded-3xl",
+                "max-h-[88dvh] rounded-3xl pb-[env(safe-area-inset-bottom)]",
+                "sm:max-w-2xl",
                 "md:block md:max-h-[90dvh] md:max-w-4xl md:overflow-y-auto md:overscroll-contain md:pb-0",
               )}
             >
               {/* ── Header ── */}
               <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4 md:hidden">
-                <div className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/30 sm:hidden" />
-                <div className="min-w-0 flex-1 pt-2 sm:pt-0">
+                <div className="min-w-0 flex-1">
                   <h2 className="truncate text-base font-bold sm:text-xl lg:text-2xl">
                     {selectedProduct.name}
                   </h2>
@@ -893,17 +891,19 @@ function ImageBox({
 }
 
 /* ================================================================== */
-/* ProductImage — lazy + spinner + fallback                            */
+/* ProductImage — lazy loading with missing-image state                 */
 /* ================================================================== */
 
 function ProductImage({ p, unavailable }: { p: DisplayProduct; unavailable: boolean }) {
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setLoaded(false);
+    setFailed(false);
   }, [p.src]);
 
-  if (!p.src) {
+  if (!p.src || failed) {
     return (
       <div className="absolute inset-0 z-10 grid place-items-center bg-muted/30">
         <Utensils className="h-10 w-10 text-muted-foreground/40" />
@@ -928,13 +928,7 @@ function ProductImage({ p, unavailable }: { p: DisplayProduct; unavailable: bool
         decoding="async"
         style={{ objectFit: "cover", objectPosition: "center" }}
         onLoad={() => setLoaded(true)}
-        onError={(event) => {
-          if (!event.currentTarget.dataset.fallbackApplied) {
-            event.currentTarget.dataset.fallbackApplied = "true";
-            event.currentTarget.src = fallbackProductImage;
-            setLoaded(true);
-          }
-        }}
+        onError={() => setFailed(true)}
         className={`absolute inset-0 z-10 h-full w-full object-cover transition-transform duration-500 ${
           unavailable ? "opacity-55 grayscale" : "group-hover:scale-105"
         }`}

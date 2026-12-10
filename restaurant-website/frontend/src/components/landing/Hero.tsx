@@ -1,19 +1,10 @@
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronLeft, ChevronRight, ShieldCheck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import bannerSteak from "@/assets/Banner2.png";
-import bannerHandi from "@/assets/Banner4.png";
-import bannerSizzler from "@/assets/banner3.png";
+import { useEffect, useState, type CSSProperties } from "react";
 import { fetchWebsiteSections, resolveMediaUrl, type WebsiteSection } from "@/lib/api";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
 import { useMenuStore } from "@/store/MenuStore";
 import { cn } from "@/lib/utils";
-
-const FALLBACK_SLIDES = [
-  { id: "fallback-1", image: bannerSteak, title: "7Tea's Special Chicken Steak", ctaUrl: "" },
-  { id: "fallback-2", image: bannerHandi, title: "7Tea's Special Makhni Handi", ctaUrl: "" },
-  { id: "fallback-3", image: bannerSizzler, title: "7Tea's Special Chicken Sizzler", ctaUrl: "" },
-];
 
 type Slide = {
   id: string;
@@ -46,6 +37,8 @@ export function Hero() {
   const framedCinematic = framed;
   const heroMaxWidth = theme.tokens.heroMaxWidth;
   const heroHeight = theme.tokens.heroHeight;
+  const heroMobileMaxWidth = theme.tokens.heroMobileMaxWidth;
+  const heroMobileHeight = theme.tokens.heroMobileHeight;
   const [remoteSlides, setRemoteSlides] = useState<Slide[] | null>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -70,10 +63,7 @@ export function Hero() {
     };
   }, [selectedBranchId]);
 
-  const slides = useMemo(() => {
-    if (remoteSlides && remoteSlides.length > 0) return remoteSlides;
-    return FALLBACK_SLIDES;
-  }, [remoteSlides]);
+  const slides = remoteSlides || [];
 
   useEffect(() => {
     if (slides.length <= 1 || paused) return;
@@ -180,26 +170,36 @@ export function Hero() {
       <div
         className={cn(
           "relative",
-          heroMaxWidth ? "mx-auto w-full" : fullBleed ? "mx-0 max-w-none" : framed ? "mx-auto max-w-6xl" : "mx-auto max-w-7xl",
+          heroMaxWidth || heroMobileMaxWidth ? "mx-auto w-full" : fullBleed ? "mx-0 max-w-none" : framed ? "mx-auto max-w-6xl" : "mx-auto max-w-7xl",
+          heroMobileMaxWidth && "[--hero-width:var(--hero-mobile-width)] sm:[--hero-width:var(--hero-desktop-width)]",
           fullBleed ? "px-0" : framed ? "px-5 sm:px-8 lg:px-10" : "px-4 sm:px-6 lg:px-8",
         )}
-        style={heroMaxWidth ? { maxWidth: `min(100%, ${heroMaxWidth})` } : undefined}
+        style={heroMobileMaxWidth ? {
+          "--hero-mobile-width": heroMobileMaxWidth,
+          "--hero-desktop-width": heroMaxWidth || (fullBleed ? "100%" : framed ? "72rem" : "80rem"),
+          maxWidth: "min(100%, var(--hero-width))",
+        } as CSSProperties : heroMaxWidth ? { maxWidth: `min(100%, ${heroMaxWidth})` } : undefined}
       >
         <div
           className={cn(
             "relative w-full overflow-hidden bg-transparent",
-            !heroHeight && (cinematic
+            (!heroHeight || heroMobileHeight) && (cinematic
               ? "aspect-[21/9] sm:aspect-[2.4/1]"
               : compactHero
                 ? "aspect-[2/1] sm:aspect-[2.6/1]"
                 : "aspect-[16/9] sm:aspect-[2/1]"),
+            heroMobileHeight && "[--hero-height:var(--hero-mobile-height)] sm:[--hero-height:var(--hero-desktop-height)]",
             fullBleed
               ? "rounded-none border-y border-border/40 shadow-none"
               : framed
                 ? "rounded-xl sm:rounded-2xl border-2 border-border/80 shadow-2xl"
                 : "rounded-2xl sm:rounded-3xl border border-border/60 shadow-xl",
           )}
-          style={heroHeight ? { height: `min(${heroHeight}, 80vh)` } : undefined}
+          style={heroMobileHeight ? {
+            "--hero-mobile-height": `min(${heroMobileHeight}, 80vh)`,
+            "--hero-desktop-height": heroHeight ? `min(${heroHeight}, 80vh)` : "auto",
+            height: "var(--hero-height)",
+          } as CSSProperties : heroHeight ? { height: `min(${heroHeight}, 80vh)` } : undefined}
         >
           <div
             className={cn(

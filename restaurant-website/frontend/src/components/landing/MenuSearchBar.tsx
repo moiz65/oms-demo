@@ -34,7 +34,7 @@ export function MenuSearchBar() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") focusMenu();
               }}
-              placeholder="Search for your favorite dish or tea..."
+              placeholder="Search your craving..."
               className="w-full px-3 py-2 bg-transparent text-sm text-foreground focus:outline-none placeholder:text-muted-foreground/70"
             />
             {searchQuery ? (

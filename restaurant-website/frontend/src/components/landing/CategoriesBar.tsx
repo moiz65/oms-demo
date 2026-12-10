@@ -15,6 +15,8 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   const loaded = useMenuStore((s) => s.loaded);
   const error = useMenuStore((s) => s.error);
   const products = useMenuStore((s) => s.products);
+  const searchQuery = useMenuStore((s) => s.searchQuery);
+  const onlySale = useMenuStore((s) => s.onlySale);
   const activeCategorySlug = useMenuStore((s) => s.activeCategorySlug);
   const setActiveCategorySlug = useMenuStore((s) => s.setActiveCategorySlug);
   const clearCategoryFilter = useMenuStore((s) => s.clearCategoryFilter);
@@ -38,6 +40,59 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   useEffect(() => {
     loadMenu();
   }, [loadMenu]);
+
+  useEffect(() => {
+    if (!sticky) return;
+    let frame = 0;
+    const updateActiveCategory = () => {
+      frame = 0;
+      const menu = document.getElementById("menu-products");
+      const bar = barRef.current;
+      let active: string | null = null;
+      if (menu && bar) {
+        const line = Math.max(0, bar.getBoundingClientRect().bottom) + 10;
+        const menuBounds = menu.getBoundingClientRect();
+        if (menuBounds.top <= line && menuBounds.bottom > line) {
+          for (const section of menu.querySelectorAll<HTMLElement>('[id^="category-"]')) {
+            if (section.getBoundingClientRect().top <= line) {
+              const category = categories.find((item) => section.id === `category-${item.slug || item.id}`);
+              active = category?.slug || null;
+            }
+          }
+        }
+      }
+      if (useMenuStore.getState().activeCategorySlug !== active) {
+        setActiveCategorySlug(active);
+      }
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = requestAnimationFrame(updateActiveCategory);
+    };
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("load", scheduleUpdate, true);
+    return () => {
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("load", scheduleUpdate, true);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [sticky, categories, products, loading, searchQuery, onlySale, setActiveCategorySlug]);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    const active = container?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!container || !active) return;
+    const containerBounds = container.getBoundingClientRect();
+    const activeBounds = active.getBoundingClientRect();
+    const inset = parseFloat(window.getComputedStyle(container).paddingLeft) || 0;
+    if (activeBounds.left < containerBounds.left + inset) {
+      container.scrollBy({ left: activeBounds.left - containerBounds.left - inset, behavior: "smooth" });
+    } else if (activeBounds.right > containerBounds.right - inset) {
+      container.scrollBy({ left: activeBounds.right - containerBounds.right + inset, behavior: "smooth" });
+    }
+  }, [activeCategorySlug, categories]);
 
   const chips = [
     { id: "all", name: "All Menu", slug: null as string | null, count: products.length, target: "menu-products" },
@@ -69,7 +124,13 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   };
 
   useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
     handleScroll();
+    const observer = new ResizeObserver(handleScroll);
+    observer.observe(container);
+    if (container.firstElementChild) observer.observe(container.firstElementChild);
+    return () => observer.disconnect();
   }, [chips.length]);
 
   // Highlight only — do not filter other categories out of the menu.
@@ -85,12 +146,15 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
       )}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative py-2.5 flex items-center">
+      <div className="mx-auto max-w-7xl sm:px-6 lg:px-8 relative py-1.5 sm:py-2.5 flex min-w-0 items-center">
+        {showLeft && (
+          <div className="pointer-events-none absolute left-0 z-10 h-full w-4 bg-gradient-to-r from-background to-transparent sm:hidden" />
+        )}
         {showLeft && (
           <button
             onClick={() => scroll("left")}
             aria-label="Scroll Left"
-            className="absolute left-2 z-10 h-8 w-8 rounded-full border border-border bg-card text-foreground shadow-md flex items-center justify-center hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
+            className="absolute left-2 z-10 h-8 w-8 rounded-full border border-border bg-card text-foreground shadow-md hidden sm:flex items-center justify-center hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -99,9 +163,10 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="flex justify-center items-center gap-2 overflow-x-auto scrollbar-hide w-full py-0.5 px-8"
+          className="min-w-0 w-full overflow-x-auto overscroll-x-contain scrollbar-hide py-0.5 px-3 sm:px-8"
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
+          <div className="flex w-max min-w-full justify-center items-center gap-2">
           {chips.map((category) => {
             const isActive =
               category.slug === "__deals__"
@@ -112,6 +177,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
             return (
               <motion.button
                 key={category.id}
+                aria-pressed={isActive}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => {
@@ -143,7 +209,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
                   }, 60);
                 }}
                 className={cn(
-                  "shrink-0 px-4 py-2 rounded-full text-[11px] sm:text-xs font-semibold uppercase tracking-wide transition-all duration-200 whitespace-nowrap cursor-pointer border",
+                  "shrink-0 min-h-10 px-3 sm:px-4 py-2 rounded-full text-[11px] sm:text-xs font-semibold uppercase tracking-wide transition-all duration-200 whitespace-nowrap cursor-pointer border",
                   isActive
                     ? "bg-gradient-primary text-primary-foreground border-transparent shadow-glow"
                     : "bg-card/80 text-muted-foreground border-border hover:text-foreground hover:border-primary/35 hover:bg-primary/5",
@@ -172,13 +238,17 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
           ) : loaded && !loading && categories.length === 0 ? (
             <span className="shrink-0 px-2 text-xs text-muted-foreground">No categories available for this branch</span>
           ) : null}
+          </div>
         </div>
 
+        {showRight && (
+          <div className="pointer-events-none absolute right-0 z-10 h-full w-4 bg-gradient-to-l from-background to-transparent sm:hidden" />
+        )}
         {showRight && (
           <button
             onClick={() => scroll("right")}
             aria-label="Scroll Right"
-            className="absolute right-2 z-10 h-8 w-8 rounded-full border border-border bg-card text-foreground shadow-md flex items-center justify-center hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
+            className="absolute right-2 z-10 h-8 w-8 rounded-full border border-border bg-card text-foreground shadow-md hidden sm:flex items-center justify-center hover:border-primary/40 hover:text-primary transition-all cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

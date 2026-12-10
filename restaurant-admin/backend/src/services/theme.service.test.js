@@ -84,6 +84,23 @@ test('persists, clears, and validates hero dimensions', async (t) => {
   for (const value of ['119px', '1001px', '80%', 'calc(100% - 1px)']) {
     await assert.rejects(updateThemeSettings({ tokens: { heroHeight: value } }), /heroHeight must be/)
   }
+  const mobile = await updateThemeSettings({ tokens: { heroMobileMaxWidth: '360px', heroMobileHeight: '240px' } })
+  assert.equal(mobile.tokens.heroMobileMaxWidth, '360px')
+  assert.equal(mobile.tokens.heroMobileHeight, '240px')
+  const publicTheme = await getPublicTheme()
+  assert.equal(publicTheme.tokens.heroMobileMaxWidth, '360px')
+  assert.equal(publicTheme.tokens.heroMobileHeight, '240px')
+  for (const value of ['319px', '641px', '80%', 'calc(100% - 1px)']) {
+    await assert.rejects(updateThemeSettings({ tokens: { heroMobileMaxWidth: value } }), /heroMobileMaxWidth must be/)
+  }
+  for (const value of ['119px', '1001px', '80%', 'calc(100% - 1px)']) {
+    await assert.rejects(updateThemeSettings({ tokens: { heroMobileHeight: value } }), /heroMobileHeight must be/)
+  }
+  const mobileCleared = await updateThemeSettings({ tokens: { heroMobileMaxWidth: '', heroMobileHeight: '' } })
+  assert.equal(mobileCleared.tokens.heroMobileMaxWidth, '')
+  assert.equal(mobileCleared.tokens.heroMobileHeight, '')
+  assert.equal((await getPublicTheme()).tokens.heroMobileMaxWidth, '')
+  assert.equal((await getPublicTheme()).tokens.heroMobileHeight, '')
 })
 
 test('exposes and saves all supported navbar styles while rejecting invalid styles', async (t) => {
@@ -133,11 +150,15 @@ test('exposes and saves all supported navbar styles while rejecting invalid styl
     await assert.rejects(updateThemeSettings({ layout: { cardLayout: 'overlay' } }), /cardLayout must be one of/)
   })
 
-  const styles = ['tall', 'comfortable', 'compact', 'minimal', 'split', 'centered', 'sidebar', 'pill']
+  const styles = ['split', 'centered', 'sidebar', 'pill']
   assert.deepEqual((await getThemeSettings()).options.navStyles, styles)
   for (const navStyle of styles) {
     const saved = await updateThemeSettings({ layout: { navStyle } })
     assert.equal(saved.layout.navStyle, navStyle)
+  }
+  for (const navStyle of ['tall', 'comfortable', 'compact', 'minimal']) {
+    const migrated = await updateThemeSettings({ layout: { navStyle } })
+    assert.equal(migrated.layout.navStyle, 'split')
   }
   await assert.rejects(
     updateThemeSettings({ layout: { navStyle: 'invalid' } }),

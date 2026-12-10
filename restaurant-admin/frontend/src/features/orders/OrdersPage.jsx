@@ -111,7 +111,6 @@ const businessDateFormatter = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 })
 
-// shortcut: fixed minutes per status, move to tracking settings if owners want to tune them.
 const LATE_AFTER_MIN = { pending: 10, received: 20, confirmed: 20, preparing: 30, on_the_way: 45 }
 
 function formatLate(min) {
@@ -120,7 +119,6 @@ function formatLate(min) {
   return [d && `${d}d`, h && `${h}h`, `${min % 60}m`].filter(Boolean).join(' ')
 }
 
-/** Minutes past the allowed time for an open order, or 0 if on time. */
 function minutesLate(order, now) {
   const limit = LATE_AFTER_MIN[order.status]
   const age = (now - new Date(order.createdAt).getTime()) / 60000
@@ -230,6 +228,45 @@ function DetailSection({ title, children }) {
   )
 }
 
+function buildAddonCatalog(branchAddons) {
+  const list = Array.isArray(branchAddons)
+    ? branchAddons
+    : Array.isArray(branchAddons?.addons)
+      ? branchAddons.addons
+      : []
+  const map = new Map()
+  for (const a of list) {
+    const name = String(a?.name ?? a?.title ?? '').trim().toLowerCase()
+    const price = Number(a?.price ?? a?.amount ?? 0)
+    if (name) map.set(name, Number.isFinite(price) ? price : 0)
+    if (a?.id) map.set(String(a.id).toLowerCase(), Number.isFinite(price) ? price : 0)
+  }
+  return map
+}
+
+/**
+ * STRICT normalize — drops anything without a real name.
+ */
+function normalizeAddons(list) {
+  if (!Array.isArray(list)) return []
+  return list
+    .map((a) => {
+      const name = String(a?.name ?? a?.title ?? '').trim()
+      const price = Number(a?.price ?? a?.amount ?? 0)
+      return { name, price: Number.isFinite(price) ? price : 0 }
+    })
+    .filter((a) => a.name.length > 0)
+}
+
+/**
+ * Decide whether the Rider UI should be hidden for a status.
+ * Rider is hidden once the order is "on_the_way" and beyond.
+ */
+const RIDER_HIDDEN_STATUSES = new Set(['on_the_way', 'delivered', 'rejected', 'cancelled'])
+function riderHidden(status) {
+  return RIDER_HIDDEN_STATUSES.has(status)
+}
+
 export default function OrdersPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
@@ -238,10 +275,10 @@ export default function OrdersPage() {
   const branchNames = useAppSelector(selectBranchNameById)
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const businessDayBranches = useAppSelector(selectAccessibleBranches)
+  const branchAddons = useAppSelector(selectBranchAddons)
   const { token } = useAppSelector(selectAuth)
   const { canManage, permissions } = usePermission()
   const canEdit = canManage('orders')
-  // Exact key only — orders.manage must NOT imply sales delete
   const canDeleteDelivered = permissions.includes('sales.delete')
   const allMode = useAppSelector(selectIsAllBranches)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
@@ -261,8 +298,10 @@ export default function OrdersPage() {
   const [dateTo, setDateTo] = useState('')
   const [minTotal, setMinTotal] = useState('')
   const [maxTotal, setMaxTotal] = useState('')
-  const [deliveredView, setDeliveredView] = useState('orders') // orders | items | payments
+  const [deliveredView, setDeliveredView] = useState('orders')
   const salesMetrics = useAppSelector(selectSalesMetrics)
+
+  const addonCatalog = useMemo(() => buildAddonCatalog(branchAddons), [branchAddons])
 
   const tabParam = searchParams.get('tab')
   const activeTab = ORDER_TABS.some((t) => t.id === tabParam) ? tabParam : 'all'
@@ -631,7 +670,6 @@ export default function OrdersPage() {
     }
   }
 
-
   const confirmReject = async () => {
     if (!rejectTarget) return
     if (!rejectReason.trim()) {
@@ -766,10 +804,11 @@ export default function OrdersPage() {
           <div className="flex flex-col items-start gap-1">
             {canEdit && canInlineStatus(r.status) ? (
               <OrderStatusSelect
-                key={`${r.id}-${r.status}`}
                 value={r.status}
                 options={getUpcomingStatusOptions(r.status)}
-                onChange={(status) => handleStatusChange(r, status)}
+                onChange={(status) => {
+                  window.setTimeout(() => handleStatusChange(r, status), 0)
+                }}
               />
             ) : (
               <StatusBadge status={r.status} />
@@ -785,8 +824,12 @@ export default function OrdersPage() {
     },
     {
       header: 'Rider',
-      render: (r) =>
-        canEdit && canInlineStatus(r.status) ? (
+      render: (r) => {
+        // Hide rider UI once order is on_the_way / delivered / closed
+        if (riderHidden(r.status)) {
+          return <span className="text-sm text-muted-foreground">{r.riderName || '—'}</span>
+        }
+        return canEdit && canInlineStatus(r.status) ? (
           <Select value={r.riderId || 'none'} onValueChange={(v) => assignRider(r, v)}>
             <SelectTrigger className="h-8 w-[140px]"><SelectValue placeholder="Assign rider" /></SelectTrigger>
             <SelectContent>
@@ -798,7 +841,8 @@ export default function OrdersPage() {
           </Select>
         ) : (
           <span className="text-sm text-muted-foreground">{r.riderName || '—'}</span>
-        ),
+        )
+      },
     },
     ...(activeTab === 'rejected' || activeTab === 'all'
       ? [
@@ -1359,7 +1403,8 @@ export default function OrdersPage() {
                 </div>
               </DetailSection>
 
-              {canEdit && ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(selected.status) ? (
+              {/* Rider section hidden once order is on_the_way or later */}
+              {canEdit && !riderHidden(selected.status) && ['pending', 'received', 'confirmed', 'preparing'].includes(selected.status) ? (
                 <DetailSection title="Rider">
                   <Select
                     value={selected.riderId || 'none'}
@@ -1395,6 +1440,32 @@ export default function OrdersPage() {
                 <div className="space-y-2">
                   {selected.items.map((item, i) => {
                     const extras = getItemExtras(parsedNotes, item.name)
+
+                    const apiAddons = normalizeAddons(item.addons)
+                    const noteAddons = normalizeAddons(extras.addonList || [])
+                    const sourceAddons = apiAddons.length ? apiAddons : noteAddons
+
+                    const resolvedAddons = sourceAddons
+                      .map((a) => {
+                        const catalogPrice = addonCatalog.get(a.name.toLowerCase())
+                        const price = a.price > 0
+                          ? a.price
+                          : Number.isFinite(catalogPrice)
+                            ? catalogPrice
+                            : 0
+                        return { name: a.name, price }
+                      })
+                      .filter((a) => a.name.length > 0)
+
+                    const hasAddons = resolvedAddons.length > 0
+                    const addonsTotal = hasAddons
+                      ? resolvedAddons.reduce((sum, a) => sum + a.price, 0)
+                      : 0
+                    const hasPricedAddons = hasAddons && addonsTotal > 0
+                    const basePrice = hasPricedAddons
+                      ? Math.max(0, Math.round((Number(item.price) - addonsTotal) * 100) / 100)
+                      : Number(item.price)
+
                     return (
                       <div
                         key={item.id || i}
@@ -1406,55 +1477,69 @@ export default function OrdersPage() {
                               <span className="text-muted-foreground">{item.qty}×</span> {item.name}
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              {formatCurrency(item.price)} each
+                              {formatCurrency(basePrice)} each
+                              {!hasPricedAddons && hasAddons ? ' (includes add-ons)' : ''}
                             </p>
-                            {extras.addons && (
-                              <p className="mt-1 text-xs text-muted-foreground">+ {extras.addons}</p>
-                            )}
                             {extras.note && (
                               <p className="mt-0.5 text-xs italic text-muted-foreground">{extras.note}</p>
                             )}
                           </div>
                           <span className="shrink-0 text-sm font-semibold tabular-nums">
-                            {formatCurrency(item.qty * item.price)}
+                            {formatCurrency(item.qty * basePrice)}
                           </span>
                         </div>
+
+                        {/* Add-on rows ONLY when hasAddons is true */}
+                        {hasAddons && (
+                          <div className="mt-2 space-y-1 border-t pt-2 text-xs text-muted-foreground">
+                            {resolvedAddons.map((addon, index) => (
+                              <div key={`${addon.name}-${index}`} className="flex justify-between gap-3">
+                                <span>+ {addon.name} × {item.qty}</span>
+                                <span className="shrink-0 tabular-nums">
+                                  {addon.price > 0 ? formatCurrency(addon.price * item.qty) : '—'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
                 </div>
+
+                <div className="mt-2 space-y-1 border-t pt-3 text-xs text-muted-foreground">
+                  <div className="flex justify-between">
+                    <span>Subtotal</span>
+                    <span className="tabular-nums">{formatCurrency(selected.subtotal ?? 0)}</span>
+                  </div>
+                  {Number(selected.offerDiscount) > 0 && (
+                    <div className="flex justify-between">
+                      <span>Offer</span>
+                      <span className="tabular-nums">−{formatCurrency(selected.offerDiscount)}</span>
+                    </div>
+                  )}
+                  {Number(selected.couponDiscount) > 0 && (
+                    <div className="flex justify-between">
+                      <span>Coupon {selected.couponCode ? `(${selected.couponCode})` : ''}</span>
+                      <span className="tabular-nums">−{formatCurrency(selected.couponDiscount)}</span>
+                    </div>
+                  )}
+                  {Number(selected.taxAmount) > 0 && (
+                    <div className="flex justify-between">
+                      <span>Tax</span>
+                      <span className="tabular-nums">{formatCurrency(selected.taxAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span>Delivery charges</span>
+                    <span className="tabular-nums">{formatCurrency(selected.shippingFee ?? 0)}</span>
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between border-t pt-3">
                   <span className="text-sm font-medium text-muted-foreground">Total</span>
                   <span className="text-base font-bold tabular-nums">{formatCurrency(selected.total)}</span>
                 </div>
-                {(selected.subtotal != null || selected.couponCode || Number(selected.taxAmount) > 0) && (
-                  <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-                    {selected.subtotal != null && (
-                      <div className="flex justify-between">
-                        <span>Subtotal</span>
-                        <span>{formatCurrency(selected.subtotal)}</span>
-                      </div>
-                    )}
-                    {Number(selected.offerDiscount) > 0 && (
-                      <div className="flex justify-between">
-                        <span>Offer</span>
-                        <span>−{formatCurrency(selected.offerDiscount)}</span>
-                      </div>
-                    )}
-                    {Number(selected.couponDiscount) > 0 && (
-                      <div className="flex justify-between">
-                        <span>Coupon {selected.couponCode ? `(${selected.couponCode})` : ''}</span>
-                        <span>−{formatCurrency(selected.couponDiscount)}</span>
-                      </div>
-                    )}
-                    {Number(selected.taxAmount) > 0 && (
-                      <div className="flex justify-between">
-                        <span>Tax</span>
-                        <span>{formatCurrency(selected.taxAmount)}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
               </DetailSection>
 
               {parsedNotes.other && (

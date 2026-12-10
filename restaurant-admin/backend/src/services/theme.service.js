@@ -105,6 +105,8 @@ const TOKEN_KEYS = [
   'logoHeight',
   'heroMaxWidth',
   'heroHeight',
+  'heroMobileMaxWidth',
+  'heroMobileHeight',
   'footerLogoWidth',
   'footerLogoHeight',
   'accent',
@@ -134,12 +136,13 @@ function pickTokens(source = {}, fallback = {}) {
       if (source[key] != null) out[key] = String(source[key]).trim()
       continue
     }
-    if (key === 'heroMaxWidth' || key === 'heroHeight') {
+    if (['heroMaxWidth', 'heroHeight', 'heroMobileMaxWidth', 'heroMobileHeight'].includes(key)) {
       if (source[key] != null) {
         const value = String(source[key]).trim()
         const match = /^(\d+)px$/.exec(value)
-        const min = key === 'heroMaxWidth' ? 320 : 120
-        const max = key === 'heroMaxWidth' ? 2560 : 1000
+        const isWidth = key === 'heroMaxWidth' || key === 'heroMobileMaxWidth'
+        const min = isWidth ? 320 : 120
+        const max = key === 'heroMobileMaxWidth' ? 640 : isWidth ? 2560 : 1000
         if (value && (!match || Number(match[1]) < min || Number(match[1]) > max)) {
           throw new ApiError(400, `${key} must be between ${min}px and ${max}px`)
         }
@@ -203,7 +206,10 @@ function pickSectionOrder(value, fallback = SECTION_ORDER) {
 function pickLayout(source = {}, fallback = {}) {
   const layout = { ...fallback }
   pickEnum(source, 'heroStyle', HERO_STYLES, layout)
-  pickEnum(source, 'navStyle', NAV_STYLES, layout)
+  const navStyle = ['tall', 'comfortable', 'compact', 'minimal'].includes(source.navStyle)
+    ? 'split'
+    : source.navStyle
+  pickEnum({ navStyle }, 'navStyle', NAV_STYLES, layout)
   pickEnum(source, 'density', DENSITIES, layout)
   pickEnum(source, 'fontScale', FONT_SCALES, layout)
   pickEnum(source, 'buttonStyle', BUTTON_STYLES, layout)

@@ -42,7 +42,7 @@ import {
 
 const navItems = [
   { title: 'Dashboard', icon: LayoutDashboard, href: '/' },
-  { title: 'POS', icon: Monitor, href: '/pos' },
+  { title: 'POS', icon: Monitor, href: '/pos', target: '_blank' },
   { title: 'Orders', icon: ShoppingCart, href: '/orders' },
   { title: 'Rides', icon: Bike, href: '/rides' },
   { title: 'Customers', icon: Users, href: '/customers' },
@@ -171,7 +171,12 @@ function NavItem({ item, pendingCount = 0 }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-        <Link to={item.href} className="flex w-full items-center gap-2">
+        <Link
+          to={item.href}
+          target={item.target}
+          rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}
+          className="flex w-full items-center gap-2"
+        >
           <item.icon />
           <span>{item.title}</span>
           {isOrders ? <PendingBadge count={pendingCount} /> : null}

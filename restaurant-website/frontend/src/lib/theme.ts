@@ -1,6 +1,12 @@
 export const VALID_NAV_STYLES = [
-  "tall", "comfortable", "compact", "minimal", "split", "centered", "sidebar", "pill",
+  "split", "centered", "sidebar", "pill",
 ] as const;
+
+const LEGACY_NAV_STYLES = ["tall", "comfortable", "compact", "minimal"];
+
+function isLegacyNavStyle(value: unknown): boolean {
+  return typeof value === "string" && LEGACY_NAV_STYLES.includes(value);
+}
 
 export type NavStyle = (typeof VALID_NAV_STYLES)[number];
 
@@ -116,7 +122,7 @@ export const DEFAULT_THEME: WebsiteTheme = {
   layout: {
     sectionOrder: DEFAULT_SECTION_ORDER,
     heroStyle: "inset",
-    navStyle: "tall",
+    navStyle: "split",
     density: "comfortable",
     fontScale: "md",
     buttonStyle: "pill",
@@ -325,8 +331,17 @@ export function normalizeTheme(raw: Partial<WebsiteTheme> | null | undefined): W
   ];
 
   const requestedNavStyle = raw?.layout?.navStyle;
-  if (requestedNavStyle != null && !isNavStyle(requestedNavStyle)) {
-    console.warn("Unsupported navbar style; using tall", requestedNavStyle);
+  const navStyle = isLegacyNavStyle(requestedNavStyle)
+    ? "split"
+    : isNavStyle(requestedNavStyle)
+      ? requestedNavStyle
+      : DEFAULT_THEME.layout.navStyle;
+  if (
+    requestedNavStyle != null &&
+    !isNavStyle(requestedNavStyle) &&
+    !isLegacyNavStyle(requestedNavStyle)
+  ) {
+    console.warn("Unsupported navbar style; using split", requestedNavStyle);
   }
 
   return {
@@ -339,7 +354,7 @@ export function normalizeTheme(raw: Partial<WebsiteTheme> | null | undefined): W
         raw?.layout?.cardLayout === "glass" || raw?.layout?.cardLayout === "overlay"
           ? "classic"
           : raw?.layout?.cardLayout || DEFAULT_THEME.layout.cardLayout,
-      navStyle: isNavStyle(requestedNavStyle) ? requestedNavStyle : DEFAULT_THEME.layout.navStyle,
+      navStyle,
       sectionOrder,
     },
   };

@@ -78,6 +78,7 @@ export async function getPublicOrder(id, phoneQuery) {
       price: item.price,
     })),
     total: order.total,
+    shippingFee: order.shippingFee,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     deliveryType: parsed.deliveryType,

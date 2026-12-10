@@ -38,7 +38,7 @@ VALUES (
   ),
   JSON_OBJECT(
     'heroStyle', 'inset',
-    'navStyle', 'tall',
+    'navStyle', 'split',
     'density', 'comfortable',
     'fontScale', 'md'
   )

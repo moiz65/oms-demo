@@ -30,6 +30,7 @@ import { createOrder, fetchOrders, validateCouponRequest } from '@/lib/api'
 import { apiBranchParams } from '@/lib/branches'
 import {
   calcAddonsTotal,
+  getAddonById,
   getAddonNames,
   menuItemsForPicker,
   resolveOrderAddons,
@@ -227,6 +228,8 @@ export default function ManualOrderPage() {
         qty: parseInt(item.qty, 10) || 1,
         price: parseFloat(item.price) || 0,
         addonNames: getAddonNames(catalogAddons, item.addons),
+        selectedAddons: item.addons.map((id) => getAddonById(catalogAddons, id)).filter(Boolean)
+          .map(({ id, name, price }) => ({ id, name, price })),
         itemNote: item.itemNote,
       }))
 
@@ -256,11 +259,12 @@ export default function ManualOrderPage() {
         couponCode: form.couponCode.trim() || undefined,
         source: 'admin',
         branchId: writeBranchId,
-        items: prepared.map(({ productId, name, qty, price }) => ({
+        items: prepared.map(({ productId, name, qty, price, selectedAddons }) => ({
           productId,
           name,
           qty,
           price,
+          selectedAddons,
         })),
       }
 
