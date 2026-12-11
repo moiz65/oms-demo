@@ -1,4 +1,4 @@
-import { formatCurrency, formatDateTime } from './formatters.js'
+import { formatCurrency, formatDateTime, formatOrderId } from './formatters.js'
 import { formatAddonToken, getItemAddons, getItemExtras, parseOrderNotes } from './orderNotes.js'
 
 export const SLIP_CSS = `
@@ -109,6 +109,7 @@ export function buildSlipData(order, { branding = null, branch = null, payment, 
 
   return {
     createdAt: order?.createdAt,
+    trackId: formatOrderId(order?.id),
     tokenNumber: order?.tokenNumber ? String(order.tokenNumber).padStart(4, '0') : '—',
     customerType: noteLine(lines, 'Channel:') || (isWalkIn ? 'Walk-in' : 'Delivery'),
     customerLabel: order?.customerName || (isWalkIn ? 'Walk-in' : 'Customer'),
@@ -206,6 +207,7 @@ export function buildReceiptHtml(s) {
     <div class="rule"></div>
     ${tokenHtml(s)}
     ${detailsHtml([
+      ['Order No', s.trackId !== '—' ? s.trackId : ''],
       ['Type', s.customerType],
       ['Date & Time', formatDateTime(s.createdAt)],
       ['Customer', s.customerLabel],
