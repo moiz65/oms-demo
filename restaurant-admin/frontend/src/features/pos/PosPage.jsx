@@ -378,19 +378,26 @@ export default function PosPage() {
     toast.success('Cart cleared')
   }
 
+  /** Returns the cart's token reservation, reserving one first if the cart has none. */
+  const ensureKotReservation = async () => {
+    if (kotReservation) return kotReservation
+    const session = cartSession.current
+    const reservation = await reserveOrderToken(token, writeBranchId)
+    if (!reservation?.id || !reservation.tokenNumber || reservation.branchId !== writeBranchId) {
+      throw new Error('Invalid KOT token reservation')
+    }
+    if (session !== cartSession.current) {
+      throw new Error('Cart changed while reserving the token; try again')
+    }
+    setKotReservation(reservation)
+    return reservation
+  }
+
   const printCartKot = async () => {
     if (!canPunch || !cart.length || printingKot) return
     setPrintingKot(true)
     try {
-      const session = cartSession.current
-      const reservation = kotReservation || await reserveOrderToken(token, writeBranchId)
-      if (!reservation?.id || !reservation.tokenNumber || reservation.branchId !== writeBranchId) {
-        throw new Error('Invalid KOT token reservation')
-      }
-      if (session !== cartSession.current) {
-        throw new Error('Cart changed while reserving the token; print the current cart again')
-      }
-      if (!kotReservation) setKotReservation(reservation)
+      const reservation = await ensureKotReservation()
       const slip = buildSlipData({
         items: cart,
         tokenNumber: reservation.tokenNumber,
@@ -412,8 +419,8 @@ export default function PosPage() {
 
   const cartIds = useMemo(() => new Set(cart.map((l) => l.productId)), [cart])
 
-  const handleHold = () => {
-    if (!canPunch) return
+  const handleHold = async () => {
+    if (!canPunch || printingKot) return
     if (allLocations) {
       toast.error('Select a branch location before holding an order')
       return
@@ -421,6 +428,16 @@ export default function PosPage() {
     if (!cart.length) {
       toast.error('Cart is empty — add products before holding')
       return
+    }
+    setPrintingKot(true)
+    let reservation
+    try {
+      reservation = await ensureKotReservation()
+    } catch (err) {
+      toast.error(err.message || 'Could not reserve a token for this hold')
+      return
+    } finally {
+      setPrintingKot(false)
     }
     const entry = addHold({
       cart,
@@ -432,7 +449,7 @@ export default function PosPage() {
       payment,
       saveCustomer,
       branchId: writeBranchId,
-      kotReservation,
+      kotReservation: reservation,
     })
     setHolds(loadHolds())
     clearKotReservation()
@@ -1671,7 +1688,7 @@ export default function PosPage() {
                       className="min-w-0 flex-1 text-left hover:opacity-90"
                       onClick={() => resumeHold(hold)}
                     >
-                      <p className="truncate text-sm font-medium">Token # {hold.kotReservation.tokenNumber}</p>
+                      <p className="truncate text-sm font-medium">Token # {hold.kotReservation?.tokenNumber || '—'}</p>
                       <p className="truncate text-sm font-medium">Type: {name}</p>
                       <p className="text-xs text-muted-foreground">
                         {qty} items · {formatCurrency(holdTotal)} ·{' '}
