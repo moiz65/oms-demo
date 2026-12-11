@@ -120,7 +120,7 @@ export function AppHeader() {
             size="sm"
             variant={onPos ? 'default' : 'outline'}
             className="h-8 gap-1.5"
-            onClick={() => window.open('/pos', '_blank')}
+            onClick={() => navigate('/pos')}
           >
             <Monitor className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">POS</span>
