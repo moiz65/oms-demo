@@ -163,6 +163,7 @@ export default function PosPage() {
   const exitPath = getPosExitPath(permissions)
 
   const baseProducts = useAppSelector(selectBranchProducts)
+  const menuLoaded = useAppSelector((s) => s.products.loaded)
   const categories = useAppSelector(selectBranchCategories)
   const discountRules = useAppSelector(selectBranchDiscounts)
   const brands = useAppSelector(selectBranchBrands)
@@ -1377,11 +1378,17 @@ export default function PosPage() {
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             {visibleProducts.length === 0 ? (
               <div className="flex h-48 flex-col items-center justify-center gap-1 px-4 text-center text-sm text-muted-foreground">
-                <p>No menu items for this branch</p>
-                <p className="text-xs">
-                  Check products are assigned to {currentBranch?.name || 'this location'}, or clear
-                  filters.
-                </p>
+                {!menuLoaded ? (
+                  <p>Loading menu…</p>
+                ) : (
+                  <>
+                    <p>No menu items for this branch</p>
+                    <p className="text-xs">
+                      Check products are assigned to {currentBranch?.name || 'this location'}, or clear
+                      filters.
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-5 gap-2">
