@@ -1412,7 +1412,7 @@ export default function PosPage() {
                           </div>
                         )}
                         {compare != null ? (
-                          <span className="absolute bottom-2 left-2 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-destructive-foreground shadow">
+                          <span className="absolute bottom-2 left-2 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
                             {Math.round(((compare - price) / compare) * 100)}% OFF
                           </span>
                         ) : null}
