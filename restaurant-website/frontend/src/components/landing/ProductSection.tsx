@@ -336,67 +336,65 @@ export function ProductSection({
                 "relative flex w-full flex-col overflow-hidden border border-border bg-card shadow-2xl",
                 "max-h-[88dvh] rounded-3xl pb-[env(safe-area-inset-bottom)]",
                 "sm:max-w-2xl",
-                "md:block md:max-h-[90dvh] md:max-w-4xl md:overflow-y-auto md:overscroll-contain md:pb-0",
+                "md:h-[500px] md:max-h-[90dvh] md:max-w-4xl md:pb-0",
               )}
             >
-              {/* ── Header ── */}
-              <div className="relative flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4 md:hidden">
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-base font-bold sm:text-xl lg:text-2xl">
-                    {selectedProduct.name}
-                  </h2>
-                  <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground sm:text-sm">
-                    {selectedProduct.desc}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close product options"
-                  onClick={closePopup}
-                  className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-background transition-colors hover:bg-primary hover:text-primary-foreground sm:h-10 sm:w-10"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
+              {/* ── Close button (desktop) ── */}
               <button
                 type="button"
                 aria-label="Close product options"
                 onClick={closePopup}
-                className="absolute right-4 top-4 z-10 hidden h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-background/80 backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground md:grid"
+                className="absolute right-4 top-4 z-20 hidden h-10 w-10 cursor-pointer place-items-center rounded-full border border-border bg-background/80 backdrop-blur transition-colors hover:bg-primary hover:text-primary-foreground md:grid"
               >
                 <X className="h-4 w-4" />
               </button>
 
               {/* ── Scrollable body ── */}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:overflow-visible">
-                <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 md:grid-cols-2">
-                  {/* Image */}
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-muted/20 sm:aspect-square md:bg-transparent">
-                    {selectedProduct.src ? (
-                      <img
-                        src={selectedProduct.src}
-                        alt={selectedProduct.name}
-                        className={`h-full w-full object-cover ${
-                          selectedProduct.outOfStock ? "opacity-60 grayscale" : ""
-                        }`}
-                      />
-                    ) : null}
-                    {selectedProduct.outOfStock ? (
-                      <span className="absolute left-3 top-3 rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground shadow-glow">
-                        Out of stock
-                      </span>
-                    ) : null}
-                  </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain md:overflow-hidden">
+                <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 md:h-full md:grid-cols-2 md:grid-rows-1 md:gap-0 md:p-0">
+                  {/* ── LEFT COLUMN: Image + Title overlay + Description below (mobile) ── */}
+                  <div className="flex flex-col gap-3 md:min-h-0">
+                    <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-muted/20 md:aspect-auto md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:border-r">
+                      {selectedProduct.src ? (
+                        <img
+                          src={selectedProduct.src}
+                          alt={selectedProduct.name}
+                          className={`absolute inset-0 h-full w-full object-cover ${
+                            selectedProduct.outOfStock ? "opacity-60 grayscale" : ""
+                          }`}
+                        />
+                      ) : null}
 
-                  {/* Options */}
-                  <div className="flex min-w-0 flex-col gap-4">
-                    <div className="hidden md:block">
-                      <h2 className="break-words text-2xl font-bold">{selectedProduct.name}</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">{selectedProduct.desc}</p>
+                      {/* Mobile: close button top-right on image */}
+                      <button
+                        type="button"
+                        aria-label="Close product options"
+                        onClick={closePopup}
+                        className="absolute right-3 top-3 z-20 grid h-9 w-9 place-items-center rounded-full bg-background/90 text-foreground shadow-md backdrop-blur md:hidden"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+
+                      {selectedProduct.outOfStock ? (
+                        <span className="absolute left-3 top-3 z-20 rounded-full bg-primary px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-foreground shadow-glow">
+                          Out of stock
+                        </span>
+                      ) : null}
                     </div>
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:items-center">
-                      <span className="text-xl font-bold text-primary sm:text-2xl">
+
+                    {/* Mobile: name below image */}
+                    <h2 className="break-words text-xl font-bold leading-tight md:hidden">
+                      {selectedProduct.name}
+                    </h2>
+
+                    {/* Mobile: full description below image — ONLY place desc shows */}
+                    <p className="text-sm leading-relaxed text-muted-foreground md:hidden">
+                      {selectedProduct.desc}
+                    </p>
+
+                    {/* Mobile: price below description */}
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:hidden">
+                      <span className="text-xl font-bold text-primary">
                         {selectedProduct.currency}
                         {formatAmount(pricing.unit * quantity)}
                       </span>
@@ -407,164 +405,189 @@ export function ProductSection({
                         </span>
                       ) : null}
                     </div>
+                  </div>
 
-                    {variations.length ? (
-                      <OptionGroup title="Choose size">
-                        <div className="grid gap-2">
-                          {variations.map((variation) => {
-                            const sale =
-                              variation.discountedPrice != null &&
-                              Number(variation.discountedPrice) >= 0 &&
-                              Number(variation.discountedPrice) < Number(variation.price)
-                                ? Number(variation.discountedPrice)
-                                : null;
-                            const checked =
-                              (selectedVariationId || variations[0]?.id) === variation.id;
-                            return (
-                              <label
-                                key={variation.id}
-                                className={cn(
-                                  "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
-                                  checked
-                                    ? "border-primary bg-primary/5"
-                                    : "border-border hover:border-primary/50",
-                                  "md:border-border md:bg-transparent md:hover:border-primary/50",
-                                )}
-                              >
-                                <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium md:gap-3">
-                                  <input
-                                    type="radio"
-                                    name="product-variation"
-                                    className="h-4 w-4 shrink-0 cursor-pointer accent-primary md:accent-auto"
-                                    checked={checked}
-                                    onChange={() => setSelectedVariationId(variation.id)}
-                                  />
-                                  <span className="truncate md:overflow-visible md:whitespace-normal">{variation.name}</span>
-                                </span>
-                                <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
-                                  {sale != null ? (
-                                    <>
-                                      <span className="mr-1.5 text-muted-foreground line-through">
+                  {/* ── RIGHT COLUMN: Desktop title + desc + price + options ── */}
+                  <div className="flex min-w-0 flex-col md:min-h-0">
+                    {/* Scrollable options */}
+                    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:p-6">
+                      {/* Desktop: title + description */}
+                      <div className="hidden md:block md:pr-12">
+                        <h2 className="break-words text-2xl font-bold">{selectedProduct.name}</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">{selectedProduct.desc}</p>
+                      </div>
+
+                      {/* Desktop: price */}
+                      <div className="hidden md:flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span className="text-2xl font-bold text-primary">
+                          {selectedProduct.currency}
+                          {formatAmount(pricing.unit * quantity)}
+                        </span>
+                        {pricing.unit < pricing.original ? (
+                          <span className="text-sm font-semibold text-primary line-through decoration-primary/80 decoration-2">
+                            {selectedProduct.currency}
+                            {formatAmount(pricing.original * quantity)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {variations.length ? (
+                        <OptionGroup title="Choose size">
+                          <div className="grid gap-2">
+                            {variations.map((variation) => {
+                              const sale =
+                                variation.discountedPrice != null &&
+                                Number(variation.discountedPrice) >= 0 &&
+                                Number(variation.discountedPrice) < Number(variation.price)
+                                  ? Number(variation.discountedPrice)
+                                  : null;
+                              const checked =
+                                (selectedVariationId || variations[0]?.id) === variation.id;
+                              return (
+                                <label
+                                  key={variation.id}
+                                  className={cn(
+                                    "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
+                                    checked
+                                      ? "border-primary bg-primary/5"
+                                      : "border-border hover:border-primary/50",
+                                  )}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium md:gap-3">
+                                    <input
+                                      type="radio"
+                                      name="product-variation"
+                                      className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                                      checked={checked}
+                                      onChange={() => setSelectedVariationId(variation.id)}
+                                    />
+                                    <span className="truncate">{variation.name}</span>
+                                  </span>
+                                  <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
+                                    {sale != null ? (
+                                      <>
+                                        <span className="mr-1.5 text-muted-foreground line-through">
+                                          {selectedProduct.currency}
+                                          {formatAmount(variation.price)}
+                                        </span>
+                                        {selectedProduct.currency}
+                                        {formatAmount(sale)}
+                                      </>
+                                    ) : (
+                                      <>
                                         {selectedProduct.currency}
                                         {formatAmount(variation.price)}
-                                      </span>
-                                      {selectedProduct.currency}
-                                      {formatAmount(sale)}
-                                    </>
-                                  ) : (
-                                    <>
-                                      {selectedProduct.currency}
-                                      {formatAmount(variation.price)}
-                                    </>
-                                  )}
-                                </span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </OptionGroup>
-                    ) : null}
-
-                    {drinkOptions.length ? (
-                      <OptionGroup title="Add a drink">
-                        <p className="text-xs text-muted-foreground">
-                          Optional — pick one to add with this item.
-                        </p>
-                        <select
-                          value={selectedDrinkId}
-                          onChange={(event) => setSelectedDrinkId(event.target.value)}
-                          className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
-                        >
-                          <option value="">No drink</option>
-                          {drinkOptions.map((drink) => (
-                            <option key={drink.id} value={drink.id}>
-                              {drink.name} — {selectedProduct.currency}
-                              {formatAmount(drink.price || 0)}
-                            </option>
-                          ))}
-                        </select>
-                        {selectedDrink?.image ? (
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <img
-                              src={resolveMediaUrl(selectedDrink.image)}
-                              alt=""
-                              className="h-8 w-8 rounded-lg object-cover"
-                            />
-                            {selectedDrink.name}
+                                      </>
+                                    )}
+                                  </span>
+                                </label>
+                              );
+                            })}
                           </div>
-                        ) : null}
-                      </OptionGroup>
-                    ) : null}
+                        </OptionGroup>
+                      ) : null}
 
-                    {addons.length ? (
-                      <OptionGroup title="Add-ons">
-                        <div className="grid gap-2">
-                          {addons.map((addon) => {
-                            const checked = selectedAddonIds.includes(addon.id);
-                            const hasSale =
-                              addon.originalPrice != null &&
-                              Number(addon.originalPrice) > Number(addon.price);
-                            return (
-                              <label
-                                key={addon.id}
-                                className={cn(
-                                  "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
-                                  checked
-                                    ? "border-primary bg-primary/5"
-                                    : "border-border hover:border-primary/50",
-                                  "md:border-border md:bg-transparent md:hover:border-primary/50",
-                                )}
-                              >
-                                <span className="flex min-w-0 items-center gap-2.5 text-sm md:gap-3">
-                                  <input
-                                    type="checkbox"
-                                    className="h-4 w-4 shrink-0 cursor-pointer rounded accent-primary md:accent-auto"
-                                    checked={checked}
-                                    onChange={() =>
-                                      setSelectedAddonIds((current) =>
-                                        current.includes(addon.id)
-                                          ? current.filter((id) => id !== addon.id)
-                                          : [...current, addon.id],
-                                      )
-                                    }
-                                  />
-                                  <span className="truncate md:overflow-visible md:whitespace-normal">{addon.name}</span>
-                                </span>
-                                <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
-                                  {hasSale ? (
-                                    <>
-                                      <span className="mr-1.5 text-muted-foreground line-through">
-                                        {selectedProduct.currency}
-                                        {formatAmount(addon.originalPrice)}
-                                      </span>
-                                      {selectedProduct.currency}
-                                      {formatAmount(addon.price)}
-                                    </>
-                                  ) : (
-                                    <>
-                                      {selectedProduct.currency}
-                                      {formatAmount(addon.price)}
-                                    </>
+                      {drinkOptions.length ? (
+                        <OptionGroup title="Add a drink">
+                          <p className="text-xs text-muted-foreground">
+                            Optional — pick one to add with this item.
+                          </p>
+                          <select
+                            value={selectedDrinkId}
+                            onChange={(event) => setSelectedDrinkId(event.target.value)}
+                            className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm focus:border-primary focus:outline-none"
+                          >
+                            <option value="">No drink</option>
+                            {drinkOptions.map((drink) => (
+                              <option key={drink.id} value={drink.id}>
+                                {drink.name} — {selectedProduct.currency}
+                                {formatAmount(drink.price || 0)}
+                              </option>
+                            ))}
+                          </select>
+                          {selectedDrink?.image ? (
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <img
+                                src={resolveMediaUrl(selectedDrink.image)}
+                                alt=""
+                                className="h-8 w-8 rounded-lg object-cover"
+                              />
+                              {selectedDrink.name}
+                            </div>
+                          ) : null}
+                        </OptionGroup>
+                      ) : null}
+
+                      {addons.length ? (
+                        <OptionGroup title="Add-ons">
+                          <div className="grid gap-2">
+                            {addons.map((addon) => {
+                              const checked = selectedAddonIds.includes(addon.id);
+                              const hasSale =
+                                addon.originalPrice != null &&
+                                Number(addon.originalPrice) > Number(addon.price);
+                              return (
+                                <label
+                                  key={addon.id}
+                                  className={cn(
+                                    "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
+                                    checked
+                                      ? "border-primary bg-primary/5"
+                                      : "border-border hover:border-primary/50",
                                   )}
-                                </span>
-                              </label>
-                            );
-                          })}
-                        </div>
+                                >
+                                  <span className="flex min-w-0 items-center gap-2.5 text-sm md:gap-3">
+                                    <input
+                                      type="checkbox"
+                                      className="h-4 w-4 shrink-0 cursor-pointer rounded accent-primary"
+                                      checked={checked}
+                                      onChange={() =>
+                                        setSelectedAddonIds((current) =>
+                                          current.includes(addon.id)
+                                            ? current.filter((id) => id !== addon.id)
+                                            : [...current, addon.id],
+                                        )
+                                      }
+                                    />
+                                    <span className="truncate">{addon.name}</span>
+                                  </span>
+                                  <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
+                                    {hasSale ? (
+                                      <>
+                                        <span className="mr-1.5 text-muted-foreground line-through">
+                                          {selectedProduct.currency}
+                                          {formatAmount(addon.originalPrice)}
+                                        </span>
+                                        {selectedProduct.currency}
+                                        {formatAmount(addon.price)}
+                                      </>
+                                    ) : (
+                                      <>
+                                        {selectedProduct.currency}
+                                        {formatAmount(addon.price)}
+                                      </>
+                                    )}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </OptionGroup>
+                      ) : null}
+
+                      <OptionGroup title="Special Instructions">
+                        <textarea
+                          value={instructions}
+                          onChange={(event) => setInstructions(event.target.value)}
+                          placeholder="Add any special requests..."
+                          rows={2}
+                          className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors focus:border-primary focus:outline-none"
+                        />
                       </OptionGroup>
-                    ) : null}
+                    </div>
 
-                    <OptionGroup title="Special Instructions">
-                      <textarea
-                        value={instructions}
-                        onChange={(event) => setInstructions(event.target.value)}
-                        placeholder="Add any special requests..."
-                        rows={2}
-                        className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-sm transition-colors focus:border-primary focus:outline-none"
-                      />
-                    </OptionGroup>
-
-                    <div className="mt-auto hidden border-t border-border pt-4 md:block">
+                    {/* Desktop: fixed footer */}
+                    <div className="hidden shrink-0 border-t border-border bg-card px-6 py-4 md:block">
                       {selectedProduct.outOfStock ? (
                         <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
                           This item is out of stock and cannot be added to the cart.
@@ -608,7 +631,7 @@ export function ProductSection({
                 </div>
               </div>
 
-              {/* ── Sticky footer ── */}
+              {/* ── Sticky footer (mobile) ── */}
               <div className="shrink-0 border-t border-border bg-card px-3 py-3 sm:px-6 sm:py-4 md:hidden">
                 {selectedProduct.outOfStock ? (
                   <p className="rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-center text-sm font-medium text-primary">
