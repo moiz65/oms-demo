@@ -111,6 +111,10 @@ function createTransportFromConfig(activeConfig) {
     host: activeConfig.smtp_host,
     port: Number(activeConfig.smtp_port) || 465,
     secure: activeConfig.smtp_secure === 1 || activeConfig.smtp_secure === true,
+    // Fail fast instead of hanging a request when the SMTP host is unreachable
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
     // Gmail has a valid certificate; custom domains may present a hosting-provider cert
     ...(activeConfig.type === 'gmail' ? {} : { tls: { rejectUnauthorized: false } }),
     auth: {

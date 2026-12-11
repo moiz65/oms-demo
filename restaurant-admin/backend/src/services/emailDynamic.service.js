@@ -57,6 +57,9 @@ class DynamicEmailService {
       host: emailConfig.smtp_host,
       port: emailConfig.smtp_port || 587,
       secure: Boolean(emailConfig.smtp_secure),
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000,
       // Gmail has a valid certificate; custom domains may present a hosting-provider cert
       ...(emailConfig.type === 'gmail' ? {} : { tls: { rejectUnauthorized: false } }),
       auth,
