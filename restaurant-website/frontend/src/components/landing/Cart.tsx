@@ -902,10 +902,10 @@ export function Cart({
                     {/* Delivery Estimate Box */}
                     {deliveryType === "delivery" ? (
                       <div className="pt-1 text-center sm:text-left">
-                        <p className="text-xs text-muted-foreground font-normal leading-relaxed">
+                        <p className="text-xs text-center text-muted-foreground font-normal leading-relaxed">
                           Your order will be delivered approximately in 45 minutes on
                         </p>
-                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                        <div className="mt-1 flex items-center gap-1.5 flex-wrap justify-center">
                           <span className="font-bold text-xs text-foreground">
                             {deliveryEstimate.datePart}
                           </span>

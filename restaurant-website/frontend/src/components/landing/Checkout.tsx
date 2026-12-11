@@ -82,12 +82,6 @@ type OrderData = {
 
 const DETAILS_KEY = "checkout-details";
 
-function cartAddonNames(item: CartItem) {
-  return item.selectedAddons?.length
-    ? item.selectedAddons.map((addon) => addon.name)
-    : item.addons || [];
-}
-
 function phoneInput(value: string) {
   return value.replace(/[^0-9+() -]/g, "");
 }
@@ -170,9 +164,6 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
       if (stored.branchId) setBranchId(stored.branchId);
       setDeliveryAreaId(stored.areaId || "");
       setDeliveryAreaName(stored.areaName || "");
-      if (stored.type === "delivery" && stored.areaName && !deliveryAddress.trim()) {
-        setDeliveryAddress(stored.areaName);
-      }
     };
     syncLocation();
     window.addEventListener("branch-selected", syncLocation);
@@ -603,7 +594,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
 
                 <div className="space-y-4">
                   {/* Title and Full Name */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="text-sm font-semibold block mb-2">Title</label>
                       <select
@@ -616,7 +607,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         <option value="Mrs.">Mrs.</option>
                       </select>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="col-span-2">
                       <label className="text-sm font-semibold block mb-2">Full Name *</label>
                       <div className="relative">
                         <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -954,9 +945,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                                 Includes: {item.includedItems.join(", ")}
                               </p>
                             )}
-                            {cartAddonNames(item).length > 0 && (
-                              <p className="text-xs text-muted-foreground break-words">
-                                {item.includedItems?.length ? "Extras:" : "+"} {cartAddonNames(item).join(", ")}
+                            {item.addons && item.addons.length > 0 && (
+                              <p className="text-xs text-muted-foreground truncate">
+                                {item.includedItems?.length ? "Extras" : "+"} {item.addons.join(", ")}
                               </p>
                             )}
                             {item.specialInstructions ? (
@@ -1078,9 +1069,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         Includes: {item.includedItems.join(", ")}
                       </p>
                     ) : null}
-                    {cartAddonNames(item).length ? (
+                    {(item.selectedAddons?.length || item.addons?.length) ? (
                       <p className="text-[11px] text-muted-foreground break-words pl-3">
-                        + {cartAddonNames(item).join(", ")}
+                        + {(item.selectedAddons?.length
+                          ? item.selectedAddons.map((addon) => addon.name)
+                          : item.addons || []).join(", ")}
                       </p>
                     ) : null}
                   </div>

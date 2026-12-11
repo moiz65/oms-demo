@@ -3,6 +3,8 @@ import { Search, Utensils, Sparkles, Flame, Coffee, Cake, ChevronUp } from "luci
 import { motion, AnimatePresence } from "motion/react";
 import { ProductSection } from "./ProductSection";
 import { useMenuStore } from "@/store/MenuStore";
+import { useCartStore } from "@/store/CartStore";
+import { useWebsiteTheme } from "@/components/ThemeProvider";
 import { useMenuLoading } from "@/hooks/useMenuProducts";
 import { resolveMediaUrl, toDisplayProduct, type DisplayProduct, type MenuCategory } from "@/lib/api";
 
@@ -34,6 +36,18 @@ export function FeaturedProducts() {
   const onlySale = useMenuStore((s) => s.onlySale);
   const setOnlySale = useMenuStore((s) => s.setOnlySale);
   const { isLoading } = useMenuLoading();
+  const hasCartItems = useCartStore((s) => s.items.length > 0);
+  const { layout } = useWebsiteTheme();
+  const rowBottom = layout.navStyle === "pill"
+    ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]"
+    : hasCartItems
+      ? "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
+      : "bottom-6";
+  const scrollTopBottom = hasCartItems
+    ? layout.navStyle === "pill"
+      ? "bottom-[calc(10rem+env(safe-area-inset-bottom))] sm:bottom-[calc(6rem+env(safe-area-inset-bottom))]"
+      : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
+    : rowBottom;
 
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -222,7 +236,7 @@ export function FeaturedProducts() {
         )}
       </div>
 
-      <div className="fixed bottom-6 left-6 z-40">
+      <div className={`fixed left-4 z-40 sm:left-6 ${layout.navStyle === "sidebar" ? "lg:left-[calc(16rem+1.5rem)]" : ""} ${rowBottom}`}>
         <button
           type="button"
           onClick={scrollToSearch}
@@ -239,7 +253,7 @@ export function FeaturedProducts() {
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8 }}
-            className="fixed bottom-6 right-6 z-40"
+            className={`fixed right-4 z-40 sm:right-6 ${scrollTopBottom}`}
           >
             <button
               type="button"

@@ -24,6 +24,7 @@ import {
   updateAbandonedCartEmailTemplate,
   fetchOrderUpdateEmailTemplate,
   updateOrderUpdateEmailTemplate,
+  fetchTrackingSettings,
   resolveMediaUrl,
   uploadCatalogImage,
 } from '@/lib/api'
@@ -60,7 +61,7 @@ const NEW_BLOCKS = [
   { type: 'appPromo', label: 'App promo', value: { text: 'Order faster in the app.', appStoreUrl: '', playStoreUrl: '' } },
   { type: 'button', label: 'Primary CTA', value: { text: 'Resume my order', url: '' } },
   { type: 'websiteButton', label: 'Visit website', value: { text: 'Visit our website', url: '', variant: 'secondary' } },
-  { type: 'footer', label: 'Footer', value: { text: 'Studio 7Teas · 123 Main St · Open 11am–11pm' } },
+  { type: 'footer', label: 'Footer', value: { text: 'Restaurant Name · 123 Main St · Open 11am–11pm' } },
 ]
 
 const DEFAULT_TEMPLATE_BLOCKS = [
@@ -75,7 +76,7 @@ const DEFAULT_TEMPLATE_BLOCKS = [
   { id: 'appPromo-1', type: 'appPromo', enabled: false, text: 'Order faster in the app.', appStoreUrl: '', playStoreUrl: '' },
   { id: 'button-1', type: 'button', enabled: true, text: 'Resume my order', url: '' },
   { id: 'websiteButton-1', type: 'websiteButton', enabled: false, text: 'Browse the full menu', url: '', variant: 'secondary' },
-  { id: 'footer-1', type: 'footer', enabled: true, text: 'Studio 7Teas · 123 Main St · Open 11am–11pm' },
+  { id: 'footer-1', type: 'footer', enabled: true, text: 'Restaurant Name · 123 Main St · Open 11am–11pm' },
 ]
 
 const DEFAULT_ORDER_UPDATE_BLOCKS = [
@@ -108,7 +109,7 @@ const SAMPLE_BRANCHES = [
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-function previewText(text) {
+function replacePreviewTokens(text, brandName) {
   return String(text || '')
     .replaceAll('{{firstName}}', 'Alex')
     .replaceAll('{{customerName}}', 'Alex Morgan')
@@ -116,8 +117,8 @@ function previewText(text) {
     .replaceAll('{{discountPercent}}', '20')
     .replaceAll('{{expiresAt}}', 'November 10, 2026')
     .replaceAll('{{cartExpiresAt}}', 'tonight at 11pm')
-    .replaceAll('{{restaurantName}}', 'Studio 7teas')
-    .replaceAll('{{brandName}}', 'Studio 7teas')
+    .replaceAll('{{restaurantName}}', brandName)
+    .replaceAll('{{brandName}}', brandName)
     .replaceAll('{{orderId}}', 'ORD-1042')
     .replaceAll('{{orderStatus}}', 'preparing')
     .replaceAll('{{orderTotal}}', 'PKR 2,450.00')
@@ -154,8 +155,9 @@ function uploadedImagePath(value) {
 /* Preview renderer                                                    */
 /* ------------------------------------------------------------------ */
 
-function EmailPreview({ subject, blocks, templateType }) {
+function EmailPreview({ subject, blocks, templateType, brandName }) {
   const isOrderUpdate = templateType === 'order-update'
+  const previewText = (text) => replacePreviewTokens(text, brandName)
   return (
     <div className="overflow-hidden rounded-xl border bg-white text-slate-800 shadow-sm">
       <div className="flex items-center justify-between border-b bg-slate-50 px-4 py-2.5 text-xs">
@@ -792,6 +794,19 @@ export default function AbandonedCartEmailTemplatePage({ templateType = 'abandon
   const [saving, setSaving] = useState(false)
   const [uploadingId, setUploadingId] = useState(null)
   const [draggedId, setDraggedId] = useState(null)
+  const [brandName, setBrandName] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    fetchTrackingSettings(token)
+      .then((settings) => {
+        if (!cancelled) setBrandName(settings?.restaurantName || '')
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [token])
 
   useEffect(() => {
     let cancelled = false
@@ -1060,7 +1075,7 @@ export default function AbandonedCartEmailTemplatePage({ templateType = 'abandon
             </span>
           </div>
 
-          <EmailPreview subject={subject} blocks={blocks} templateType={templateType} />
+          <EmailPreview subject={subject} blocks={blocks} templateType={templateType} brandName={brandName} />
         </div>
       </div>
     </div>

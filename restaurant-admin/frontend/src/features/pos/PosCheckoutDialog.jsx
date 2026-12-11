@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Banknote, CheckCircle2, CreditCard, Landmark, Percent } from 'lucide-react'
+import { Banknote, CheckCircle2, Globe, Landmark, Percent } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,23 +49,6 @@ function SegmentButton({ active, onClick, children, className }) {
   )
 }
 
-function SoftSegmentButton({ active, onClick, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex h-10 flex-1 items-center justify-center rounded-md border text-sm font-medium transition-colors',
-        active
-          ? 'border-primary/50 bg-primary/15 text-foreground'
-          : 'border-transparent bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
 export function PosCheckoutDialog({
   open,
   onOpenChange,
@@ -76,8 +59,7 @@ export function PosCheckoutDialog({
   cardOffers = [],
   branchId = null,
 }) {
-  const [method, setMethod] = useState(initialMethod === 'Cash' ? 'Cash' : 'Card')
-  const [cardType, setCardType] = useState('Debit Card')
+  const [method, setMethod] = useState(initialMethod === 'Cash' ? 'Cash' : 'Online')
   const [tendered, setTendered] = useState('')
   const [offerId, setOfferId] = useState('none')
   const [binPrefix, setBinPrefix] = useState('')
@@ -92,8 +74,7 @@ export function PosCheckoutDialog({
 
   useEffect(() => {
     if (!open) return
-    setMethod(initialMethod === 'Cash' ? 'Cash' : 'Card')
-    setCardType(initialMethod === 'Online' ? 'Credit Card' : 'Debit Card')
+    setMethod(initialMethod === 'Cash' ? 'Cash' : 'Online')
     setTendered(total > 0 ? String(Math.ceil(total)) : '')
     setOfferId('none')
     setBinPrefix('')
@@ -105,7 +86,7 @@ export function PosCheckoutDialog({
   const hasBinInput = cleanBin.length > 0
 
   const binMatches = useMemo(() => {
-    if (method !== 'Card' || cleanBin.length < 4) return []
+    if (method !== 'Online' || cleanBin.length < 4) return []
     return findOffersByBin(availableOffers, {
       bin: cleanBin,
       branchId,
@@ -117,7 +98,7 @@ export function PosCheckoutDialog({
 
   // Safe case: BIN hit → select that offer in the dropdown (don't leave "No offer").
   useEffect(() => {
-    if (method !== 'Card') return
+    if (method !== 'Online') return
     if (cleanBin.length < 4) return
     if (!binMatchedOffer) return
     if (!binDrivesOffer && offerId !== 'none' && offerId !== binMatchedOffer.id) return
@@ -127,7 +108,7 @@ export function PosCheckoutDialog({
   }, [method, cleanBin, binMatchedOffer, binDrivesOffer, offerId])
 
   const selectedOffer = useMemo(() => {
-    if (method !== 'Card' || !offerId || offerId === 'none') return null
+    if (method !== 'Online' || !offerId || offerId === 'none') return null
     return availableOffers.find((o) => o.id === offerId) || null
   }, [method, offerId, availableOffers])
 
@@ -157,7 +138,7 @@ export function PosCheckoutDialog({
 
   // An offer is ONLY active if it is either matched by BIN or satisfies all rules (including required BIN).
   const matchedOffer = useMemo(() => {
-    if (method !== 'Card') return null
+    if (method !== 'Online') return null
     if (selectedOffer) {
       if (offerRequiresBin) {
         return selectedMatchesBin ? selectedOffer : null
@@ -221,7 +202,7 @@ export function PosCheckoutDialog({
   )
 
   const canConfirm =
-    method === 'Card' || (method === 'Cash' && tenderedAmt + 1e-9 >= Number(amountDue || 0))
+    method === 'Online' || (method === 'Cash' && tenderedAmt + 1e-9 >= Number(amountDue || 0))
 
   const handleConfirm = () => {
     if (!canConfirm || confirming) return
@@ -234,7 +215,7 @@ export function PosCheckoutDialog({
       return
     }
     onConfirm?.({
-      method: method === 'Cash' ? 'Cash' : cardType,
+      method,
       tendered: method === 'Cash' ? tenderedAmt : Number(amountDue || 0),
       change: method === 'Cash' ? change : 0,
       cardOffer: matchedOffer || null,
@@ -251,7 +232,7 @@ export function PosCheckoutDialog({
         <DialogHeader className="space-y-1 border-b px-5 py-4">
           <DialogTitle className="text-lg">Collect payment</DialogTitle>
           <DialogDescription className="text-sm">
-            {method === 'Card'
+            {method === 'Online'
               ? 'Apply a bank offer if needed, charge that amount on Kino, then confirm.'
               : 'Enter cash received to calculate change.'}
           </DialogDescription>
@@ -292,9 +273,9 @@ export function PosCheckoutDialog({
                 <Banknote className="h-4 w-4" />
                 Cash
               </SegmentButton>
-              <SegmentButton active={method === 'Card'} onClick={() => setMethod('Card')}>
-                <CreditCard className="h-4 w-4" />
-                Card
+              <SegmentButton active={method === 'Online'} onClick={() => setMethod('Online')}>
+                <Globe className="h-4 w-4" />
+                Online
               </SegmentButton>
             </div>
           </div>
@@ -359,144 +340,128 @@ export function PosCheckoutDialog({
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Card type
-                </Label>
-                <div className="flex gap-2 rounded-lg bg-muted/30 p-1">
-                  {['Debit Card', 'Credit Card'].map((type) => (
-                    <SoftSegmentButton
-                      key={type}
-                      active={cardType === type}
-                      onClick={() => setCardType(type)}
-                    >
-                      {type.replace(' Card', '')}
-                    </SoftSegmentButton>
-                  ))}
-                </div>
-              </div>
+            <></>
+            // <div className="space-y-4">
+            //   <div className="space-y-3.5 rounded-xl border bg-card/40 p-4">
+            //     <div className="flex items-center gap-2">
+            //       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+            //         <Landmark className="h-4 w-4" />
+            //       </div>
+            //       <div>
+            //         <p className="text-sm font-semibold leading-none">Bank card offer</p>
+            //         <p className="mt-1 text-[11px] text-muted-foreground">
+            //           Optional · match by offer or BIN
+            //         </p>
+            //       </div>
+            //     </div>
 
-              <div className="space-y-3.5 rounded-xl border bg-card/40 p-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                    <Landmark className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold leading-none">Bank card offer</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      Optional · match by offer or BIN
-                    </p>
-                  </div>
-                </div>
+            //     <div className="space-y-1.5">
+            //       <Label htmlFor="pos-offer">Offer</Label>
+            //       <Select value={offerId} onValueChange={handleOfferChange}>
+            //         <SelectTrigger id="pos-offer" className="h-10">
+            //           <SelectValue placeholder="No offer" />
+            //         </SelectTrigger>
+            //         <SelectContent>
+            //           <SelectItem value="none">No offer</SelectItem>
+            //           {availableOffers.map((o) => (
+            //             <SelectItem key={o.id} value={o.id}>
+            //               {o.name} · {o.bankName} ·{' '}
+            //               {o.type === 'percentage' ? `${o.value}%` : formatCurrency(o.value)}
+            //             </SelectItem>
+            //           ))}
+            //         </SelectContent>
+            //       </Select>
+            //     </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-offer">Offer</Label>
-                  <Select value={offerId} onValueChange={handleOfferChange}>
-                    <SelectTrigger id="pos-offer" className="h-10">
-                      <SelectValue placeholder="No offer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No offer</SelectItem>
-                      {availableOffers.map((o) => (
-                        <SelectItem key={o.id} value={o.id}>
-                          {o.name} · {o.bankName} ·{' '}
-                          {o.type === 'percentage' ? `${o.value}%` : formatCurrency(o.value)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+            //     <div className="space-y-1.5">
+            //       <Label htmlFor="pos-bin">BIN prefix</Label>
+            //       <Input
+            //         id="pos-bin"
+            //         inputMode="numeric"
+            //         maxLength={8}
+            //         className="h-10 font-mono tracking-wider"
+            //         value={binPrefix}
+            //         onChange={(e) => handleBinChange(e.target.value)}
+            //         placeholder="First 6–8 digits"
+            //       />
+            //     </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-bin">BIN prefix</Label>
-                  <Input
-                    id="pos-bin"
-                    inputMode="numeric"
-                    maxLength={8}
-                    className="h-10 font-mono tracking-wider"
-                    value={binPrefix}
-                    onChange={(e) => handleBinChange(e.target.value)}
-                    placeholder="First 6–8 digits"
-                  />
-                </div>
+            //     {matchedOffer && cardDiscount > 0 ? (
+            //       <div className="flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-700 dark:text-emerald-400">
+            //         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            //         <span>
+            //           Matched <span className="font-semibold">{matchedOffer.name}</span>
+            //           {matchedOffer.bankName ? ` (${matchedOffer.bankName})` : ''} · save{' '}
+            //           <span className="font-semibold tabular-nums">
+            //             {formatCurrency(cardDiscount)}
+            //           </span>
+            //           {binMatches.length > 1 ? (
+            //             <span className="block mt-1 text-[11px] opacity-90">
+            //               {binMatches.length} offers match this BIN — applied the best discount.
+            //             </span>
+            //           ) : null}
+            //         </span>
+            //       </div>
+            //     ) : minOrderBlocked ? (
+            //       <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+            //         Offer selected, but min order is {formatCurrency(matchedOffer?.minOrder || selectedOffer?.minOrder)}. Add
+            //         more items to unlock it.
+            //       </div>
+            //     ) : selectedOffer && offerRequiresBin && !hasBinInput ? (
+            //       <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 px-3 py-2.5 text-xs text-blue-700 dark:text-blue-400">
+            //         Enter card BIN prefix (first 4–8 digits, e.g.{' '}
+            //         <span className="font-mono font-semibold">
+            //           {selectedOffer.binPrefixes.slice(0, 3).join(', ')}
+            //         </span>
+            //         ) to verify card and activate this offer.
+            //       </div>
+            //     ) : selectedOffer && offerRequiresBin && hasBinInput && cleanBin.length < 4 ? (
+            //       <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+            //         BIN prefix is incomplete. Enter at least 4 digits matching this offer (e.g.{' '}
+            //         <span className="font-mono font-semibold">
+            //           {selectedOffer.binPrefixes.slice(0, 3).join(', ')}
+            //         </span>
+            //         ). Offer is not active.
+            //       </div>
+            //     ) : binConflictsWithSelection ? (
+            //       <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+            //         BIN prefix (<span className="font-mono font-semibold">{cleanBin}</span>) does not match the
+            //         selected offer (<span className="font-semibold">{selectedOffer?.name}</span>). Offer is not active.
+            //       </div>
+            //     ) : hasBinInput && cleanBin.length < 4 && !selectedOffer ? (
+            //       <div className="rounded-lg border border-muted bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+            //         Enter at least 4 digits to match a bank card offer.
+            //       </div>
+            //     ) : hasBinInput && cleanBin.length >= 4 && !binMatchedOffer && !selectedOffer ? (
+            //       <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+            //         No active offer matches this BIN for this branch.
+            //       </div>
+            //     ) : null}
+            //   </div>
 
-                {matchedOffer && cardDiscount > 0 ? (
-                  <div className="flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      Matched <span className="font-semibold">{matchedOffer.name}</span>
-                      {matchedOffer.bankName ? ` (${matchedOffer.bankName})` : ''} · save{' '}
-                      <span className="font-semibold tabular-nums">
-                        {formatCurrency(cardDiscount)}
-                      </span>
-                      {binMatches.length > 1 ? (
-                        <span className="block mt-1 text-[11px] opacity-90">
-                          {binMatches.length} offers match this BIN — applied the best discount.
-                        </span>
-                      ) : null}
-                    </span>
-                  </div>
-                ) : minOrderBlocked ? (
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-                    Offer selected, but min order is {formatCurrency(matchedOffer?.minOrder || selectedOffer?.minOrder)}. Add
-                    more items to unlock it.
-                  </div>
-                ) : selectedOffer && offerRequiresBin && !hasBinInput ? (
-                  <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 px-3 py-2.5 text-xs text-blue-700 dark:text-blue-400">
-                    Enter card BIN prefix (first 4–8 digits, e.g.{' '}
-                    <span className="font-mono font-semibold">
-                      {selectedOffer.binPrefixes.slice(0, 3).join(', ')}
-                    </span>
-                    ) to verify card and activate this offer.
-                  </div>
-                ) : selectedOffer && offerRequiresBin && hasBinInput && cleanBin.length < 4 ? (
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-                    BIN prefix is incomplete. Enter at least 4 digits matching this offer (e.g.{' '}
-                    <span className="font-mono font-semibold">
-                      {selectedOffer.binPrefixes.slice(0, 3).join(', ')}
-                    </span>
-                    ). Offer is not active.
-                  </div>
-                ) : binConflictsWithSelection ? (
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-                    BIN prefix (<span className="font-mono font-semibold">{cleanBin}</span>) does not match the
-                    selected offer (<span className="font-semibold">{selectedOffer?.name}</span>). Offer is not active.
-                  </div>
-                ) : hasBinInput && cleanBin.length < 4 && !selectedOffer ? (
-                  <div className="rounded-lg border border-muted bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
-                    Enter at least 4 digits to match a bank card offer.
-                  </div>
-                ) : hasBinInput && cleanBin.length >= 4 && !binMatchedOffer && !selectedOffer ? (
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-                    No active offer matches this BIN for this branch.
-                  </div>
-                ) : null}
-              </div>
+            //   <div className="rounded-xl border border-dashed border-primary/30 bg-primary/5 px-4 py-3 text-center">
+            //     <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+            //       Charge on bank POS
+            //     </p>
+            //     <p className="mt-1 text-xl font-bold tabular-nums text-foreground">
+            //       {formatCurrency(amountDue)}
+            //     </p>
+            //   </div>
 
-              <div className="rounded-xl border border-dashed border-primary/30 bg-primary/5 px-4 py-3 text-center">
-                <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                  Charge on bank POS
-                </p>
-                <p className="mt-1 text-xl font-bold tabular-nums text-foreground">
-                  {formatCurrency(amountDue)}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="pos-rrn">
-                  Bank RRN / auth{' '}
-                  <span className="font-normal text-muted-foreground">(optional)</span>
-                </Label>
-                <Input
-                  id="pos-rrn"
-                  className="h-10 font-mono"
-                  value={bankRrn}
-                  onChange={(e) => setBankRrn(e.target.value)}
-                  placeholder="From Kino slip"
-                />
-              </div>
-            </div>
+            //   <div className="space-y-1.5">
+            //     <Label htmlFor="pos-rrn">
+            //       Bank RRN / auth{' '}
+            //       <span className="font-normal text-muted-foreground">(optional)</span>
+            //     </Label>
+            //     <Input
+            //       id="pos-rrn"
+            //       className="h-10 font-mono"
+            //       value={bankRrn}
+            //       onChange={(e) => setBankRrn(e.target.value)}
+            //       placeholder="From Kino slip"
+            //     />
+            //   </div>
+            // </div>
           )}
         </div>
 

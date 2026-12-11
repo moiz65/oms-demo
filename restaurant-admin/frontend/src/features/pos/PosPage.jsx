@@ -1665,12 +1665,14 @@ export default function PosPage() {
                     key={hold.id}
                     className="flex items-center gap-2 rounded-lg border px-3 py-2"
                   >
+
                     <button
                       type="button"
                       className="min-w-0 flex-1 text-left hover:opacity-90"
                       onClick={() => resumeHold(hold)}
                     >
-                      <p className="truncate text-sm font-medium">{name}</p>
+                      <p className="truncate text-sm font-medium">Token # {hold.kotReservation.tokenNumber}</p>
+                      <p className="truncate text-sm font-medium">Type: {name}</p>
                       <p className="text-xs text-muted-foreground">
                         {qty} items · {formatCurrency(holdTotal)} ·{' '}
                         {new Date(hold.createdAt).toLocaleString()}

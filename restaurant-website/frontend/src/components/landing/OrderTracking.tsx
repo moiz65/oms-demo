@@ -173,7 +173,7 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
               <img
                 src={logoUrl}
                 alt={restaurant.name}
-                className="h-11 w-11 sm:h-14 sm:w-14 rounded-full object-cover border border-border bg-background shrink-0"
+                className="w-30 object-cover shrink-0"
               />
               <div className="flex-1 min-w-0">
                 <h1 className="text-base sm:text-xl font-bold truncate">{restaurant.name}</h1>
@@ -182,8 +182,8 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-[10px] sm:text-xs text-muted-foreground">Order</p>
-                <p className="font-mono font-semibold text-xs sm:text-sm">
+                <p className="text-xs sm:text-sm text-muted-foreground">Order #</p>
+                <p className="font-mono font-bold text-base sm:text-xl">
                   {formatOrderId(order.id)}
                 </p>
               </div>

@@ -11,6 +11,7 @@ import { DeliveryPopup } from "./DeliveryPopup";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useCartStore } from "../../store/CartStore";
 import { getStoredDeliveryLocation } from "@/lib/branchSelection";
+import { formatAmount } from "@/lib/formatters";
 import { useMenuStore } from "@/store/MenuStore";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
 import { useTrackingSettings } from "@/hooks/useTrackingSettings";
@@ -174,6 +175,7 @@ export function Navbar() {
   const [logoSrc, setLogoSrc] = useState(logoUrl || FALLBACK_LOGO);
   useEffect(() => setLogoSrc(logoUrl || FALLBACK_LOGO), [logoUrl]);
   const totalItems = items.reduce((s, i) => s + i.quantity, 0);
+  const cartSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   // Active hash
   useEffect(() => {
@@ -756,6 +758,33 @@ export function Navbar() {
           {drawerContent}
         </SheetContent>
       </Sheet>
+
+      {totalItems > 0 && !isCartOpen && (
+        <div
+          className={cn(
+            "pointer-events-none fixed left-[4.5rem] right-4 z-[45] flex justify-center sm:left-4",
+            isPill
+              ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(1rem+env(safe-area-inset-bottom))]",
+            isSidebar && "lg:left-64",
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="pointer-events-auto flex h-16 w-full cursor-pointer border-2 border-white/20 max-w-[335px] items-center gap-1 rounded-full bg-gradient-primary px-2.5 text-primary-foreground shadow-glow transition hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:gap-3 sm:px-4"
+          >
+            <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-primary-foreground px-1 text-xs font-bold text-primary sm:h-9 sm:min-w-9 sm:text-sm">
+              {totalItems}
+            </span>
+            <span className="min-w-0 flex-1 whitespace-nowrap text-center text-xs font-bold sm:text-base">View Cart</span>
+            <span className="whitespace-nowrap text-xs font-bold tabular-nums sm:text-sm">
+              {items[0]?.currency || "Rs. "}{formatAmount(cartSubtotal)}
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <Cart
         isOpen={isCartOpen}

@@ -15,9 +15,10 @@ import {
 import { useMenuStore } from "@/store/MenuStore";
 import { useCartStore } from "@/store/CartStore";
 import { useWebsiteTheme } from "@/components/ThemeProvider";
+import defaultLogo from "@/assets/bunmates.jpg?url";
 
 export function DeliveryPopup() {
-  const { isPreview } = useWebsiteTheme();
+  const { isPreview, logoUrl } = useWebsiteTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [allowBackdropClose, setAllowBackdropClose] = useState(false);
   const [activeTab, setActiveTab] = useState<"delivery" | "pickup">("delivery");
@@ -223,8 +224,12 @@ export function DeliveryPopup() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6 border-b border-white/10 shrink-0 bg-card/95 backdrop-blur z-10">
-              <div className="flex items-center justify-center gap-2 mb-2">
-                <Store className="h-6 w-6 text-primary" />
+              <div className="flex flex-col items-center gap-3 mb-2">
+                <img
+                  src={logoUrl || defaultLogo}
+                  alt="Restaurant logo"
+                  className="h-16 w-auto max-w-[10rem] object-contain"
+                />
                 <h2 className="text-2xl font-bold text-center">
                   {activeTab === "delivery" ? "Select Your Location" : "Select Your Branch"}
                 </h2>

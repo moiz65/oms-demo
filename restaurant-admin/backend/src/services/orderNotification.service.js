@@ -12,6 +12,7 @@ import {
   findOrderUpdateEmailTemplate,
 } from '../models/abandonedCartEmail.model.js'
 import { findActiveBranches } from '../models/catalog.model.js'
+import { findTrackingSettings } from '../models/tracking.model.js'
 
 const STATUS_LABELS = {
   pending: 'Pending',
@@ -171,7 +172,7 @@ export async function sendOrderStatusEmail(order) {
   const statusLabel = STATUS_LABELS[order.status] || order.status
   const customerName = normalizeCustomerName(order.customerName)
   const firstName = firstNameOf(order.customerName)
-  const restaurantName = 'Studio 7Teas'
+  const restaurantName = (await findTrackingSettings()).restaurantName || 'Restaurant'
   const orderDate = order.createdAt ? new Date(order.createdAt) : new Date()
   const branches = order.branchId ? await findActiveBranches() : []
   const branch = branches.find((item) => item.id === order.branchId)
@@ -334,7 +335,7 @@ export async function sendAbandonedCartOfferEmail(cart, { couponCode, discountPe
   const customerName = String(cart.customerName || '').trim()
   const firstName = firstNameOf(customerName)
   const emailCustomerName = normalizeCustomerName(customerName)
-  const restaurantName = String(cart.details?.restaurantName || 'Studio 7Teas')
+  const restaurantName = String(cart.details?.restaurantName || 'Bunmates')
   const items = (Array.isArray(cart.items) ? cart.items : []).map((item) => ({
     name: String(item.name || 'Item'),
     qty: Number(item.qty) || 1,

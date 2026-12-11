@@ -679,20 +679,20 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                   </div>
 
                   <div className="shrink-0 border-t border-border p-4 sm:p-5 bg-card/95 backdrop-blur">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-2 bg-surface rounded-full border border-border p-1">
+                    <div className="flex items-center gap-1.5 sm:gap-3">
+                      <div className="flex shrink-0 items-center gap-1 sm:gap-2 bg-surface rounded-full border border-border p-1">
                         <button
                           type="button"
                           onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                          className="h-7 w-7 sm:h-8 sm:w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="w-8 text-center font-medium text-sm">{quantity}</span>
+                        <span className="w-6 sm:w-8 text-center font-medium text-sm">{quantity}</span>
                         <button
                           type="button"
                           onClick={() => setQuantity(quantity + 1)}
-                          className="h-8 w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
+                          className="h-7 w-7 sm:h-8 sm:w-8 rounded-full hover:bg-primary/10 flex items-center justify-center transition-colors cursor-pointer"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -701,10 +701,11 @@ export function HotDeals({ embedded = false }: { embedded?: boolean }) {
                       <button
                         type="button"
                         onClick={confirmAddDeal}
-                        className="flex-1 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gradient-primary text-primary-foreground font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                        className="min-w-0 flex-1 inline-flex items-center justify-center gap-1 sm:gap-2 h-12 px-2 sm:px-6 rounded-full bg-gradient-primary text-primary-foreground text-xs sm:text-base font-medium shadow-glow hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                       >
-                        <ShoppingBag className="h-4 w-4" />
-                        Add to Cart — Rs {formatAmount(dealTotalPrice())}
+                        <ShoppingBag className="h-4 w-4 shrink-0" />
+                        <span className="min-w-0 truncate">Add to Cart</span>
+                        <span className="shrink-0 whitespace-nowrap">— Rs {formatAmount(dealTotalPrice())}</span>
                       </button>
                     </div>
                   </div>

@@ -71,7 +71,7 @@ export const DEFAULT_ABANDONED_CART_EMAIL_TEMPLATE = {
       id: 'footer-1',
       type: 'footer',
       enabled: true,
-      text: 'Studio 7Teas · 123 Main St · Open 11am–11pm',
+      text: 'Restaurant Name · 123 Main St · Open 11am–11pm',
     },
   ],
 }
