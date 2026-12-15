@@ -65,6 +65,7 @@ test('website menu and checkout use the same category price, including variation
       }]]
     }
     if (sql.includes('FROM product_addons') || sql.includes('FROM addons') ||
+        sql.includes('FROM product_meals') ||
         sql.includes('FROM drinks') || sql.includes('FROM tax_codes') ||
         sql.includes('FROM offers') || sql.includes('FROM deals') ||
         sql.includes('FROM shipping_methods') || sql.includes('FROM delivery_charge_settings')) return [[]]

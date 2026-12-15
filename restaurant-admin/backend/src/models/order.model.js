@@ -109,8 +109,8 @@ export async function insertOrder(connection, order, items) {
 
   for (const item of items) {
     await connection.query(
-      `INSERT INTO order_items (id, order_id, product_id, name, qty, price, addons_snapshot, cost_price, cost_captured)
-       VALUES (:id, :orderId, :productId, :name, :qty, :price, :addonsSnapshot, :costPrice, :costCaptured)`,
+      `INSERT INTO order_items (id, order_id, product_id, name, qty, price, addons_snapshot, meal_snapshot, deal_snapshot, cost_price, cost_captured)
+       VALUES (:id, :orderId, :productId, :name, :qty, :price, :addonsSnapshot, :mealSnapshot, :dealSnapshot, :costPrice, :costCaptured)`,
       item
     )
   }
@@ -177,6 +177,8 @@ export function buildOrderItems(orderId, items) {
     qty: Number(item.qty) || 1,
     price: Number(item.price) || 0,
     addonsSnapshot: item.addons == null ? null : JSON.stringify(item.addons),
+    mealSnapshot: item.meals == null ? null : JSON.stringify(item.meals),
+    dealSnapshot: item.dealItems?.length ? JSON.stringify(item.dealItems) : null,
     costPrice: item.costPrice ?? null,
     costCaptured: item.costCaptured ? 1 : 0,
   }))

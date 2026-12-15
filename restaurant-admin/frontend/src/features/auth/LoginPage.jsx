@@ -111,10 +111,6 @@ export default function LoginPage() {
               className="relative h-20 w-20 rounded-2xl border border-border bg-card object-contain p-2 shadow-lg"
             />
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">{restaurantName} Admin</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Restaurant management portal
-          </p>
         </div>
 
         {/* ===== Form card wrapper with pulsing glow behind ===== */}
@@ -136,9 +132,9 @@ export default function LoginPage() {
           {/* Form card */}
           <div className="relative rounded-3xl border bg-card/80 p-6 shadow-2xl backdrop-blur-xl sm:p-8">
             <div className="mb-6">
-              <h2 className="text-xl font-semibold">Welcome back</h2>
+              <h2 className="text-xl font-semibold">Welcome Back 👋</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Sign in to continue to your dashboard
+                Enter your credentials to access your account
               </p>
             </div>
 
@@ -205,6 +201,10 @@ export default function LoginPage() {
             </form>
           </div>
         </div>
+
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          © All rights reserved | Powered by <a href="https://digioussolutions.com" target="_blank" rel="noopener noreferrer"><span className="font-semibold text-foreground">Digious Solutions</span></a>
+        </p>
       </div>
     </div>
   )

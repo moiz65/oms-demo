@@ -14,6 +14,7 @@ test('reserving a token commits the number and reservation together', async (t) 
     async query(sql, params) {
       if (sql.includes('INSERT INTO order_token_counters')) return [{}]
       if (sql.includes('SELECT last_number FROM order_token_counters')) return [[{ last_number: 4 }]]
+      if (sql.includes('UNION ALL')) return [[]]
       if (sql.includes('FROM orders')) return [[{ last_number: 3 }]]
       if (sql.includes('UPDATE order_token_counters')) return [{}]
       if (sql.includes('INSERT INTO order_token_reservations')) {
@@ -28,6 +29,8 @@ test('reserving a token commits the number and reservation together', async (t) 
   const result = await reserveOrderToken('a')
   assert.equal(result.tokenNumber, '5')
   assert.equal(inserted.id, result.id)
+  assert.equal(inserted.trackId, result.trackId)
+  assert.match(result.trackId, /^[A-Z2-9]{6}$/)
   assert.equal(inserted.branchId, 'a')
   assert.deepEqual(calls, ['begin', 'commit', 'release'])
 })

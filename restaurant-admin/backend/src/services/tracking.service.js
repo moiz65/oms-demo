@@ -4,7 +4,7 @@ import {
   updateTrackingSettingsRecord,
 } from '../models/tracking.model.js'
 import { DEFAULT_TRACKING_SETTINGS, TRACKING_STEPS } from '../constants/trackingDefaults.js'
-import { getOrderItemAddonNames, parseOrderNotes, normalizePhone } from '../utils/orderNotes.js'
+import { getOrderItemAddonNames, getOrderItemDealLabels, getOrderItemMealNames, parseOrderNotes, normalizePhone } from '../utils/orderNotes.js'
 import { ApiError } from '../utils/response.js'
 
 export async function getTrackingSettings() {
@@ -77,6 +77,8 @@ export async function getPublicOrder(id, phoneQuery) {
       qty: item.qty,
       price: item.price,
       addons: getOrderItemAddonNames(item, order.notes),
+      meals: getOrderItemMealNames(item),
+      includedItems: getOrderItemDealLabels(item),
     })),
     total: order.total,
     shippingFee: order.shippingFee,

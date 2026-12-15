@@ -12,6 +12,7 @@ export const selectProducts = (state) => state.products.items
 export const selectCategories = (state) => state.categories.items
 export const selectBrands = (state) => state.brands.items
 export const selectAddons = (state) => state.addons.items
+export const selectMeals = (state) => state.meals.items
 export const selectDrinks = (state) => state.drinks?.items || []
 export const selectCoupons = (state) => state.marketing.coupons || []
 export const selectDiscounts = (state) => state.marketing.discounts || []
@@ -238,6 +239,11 @@ export const selectBranchDrinks = createSelector(
 export const selectBranchAddons = createSelector(
   [selectAddons, selectSelectedBranchId],
   (addons, branchId) => filterByBranch(addons, branchId, branchCatalogOpts),
+)
+
+export const selectBranchMeals = createSelector(
+  [selectMeals, selectSelectedBranchId],
+  (meals, branchId) => filterByBranch(meals, branchId, branchCatalogOpts),
 )
 
 export const selectBranchCategories = createSelector(

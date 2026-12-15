@@ -15,6 +15,7 @@ export function costAtSale(item, product, notes) {
   if (isPosAdjustment(item, notes)) return 0
   if (!product || item.hasUncostedExtras ||
       (Array.isArray(item.selectedAddons) && item.selectedAddons.length) ||
+      (Array.isArray(item.selectedMeals) && item.selectedMeals.length) ||
       Number(item.addonTotal) > 0 ||
       String(item.name || '').startsWith(`${product.name} + `)) return null
   const options = variations(product.variations)

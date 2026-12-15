@@ -9,6 +9,7 @@ export type OrderItemPayload = {
   qty: number;
   price: number;
   selectedAddons?: Array<{ id: string; name: string; price: number }>;
+  selectedMeals?: Array<{ id: string; name: string; price: number }>;
 };
 
 export type CreateOrderPayload = {
@@ -58,6 +59,7 @@ type CartItem = {
   addons?: string[];
   includedItems?: string[];
   selectedAddons?: Array<{ id: string; name: string; price: number }>;
+  selectedMeals?: Array<{ id: string; name: string; price: number }>;
   specialInstructions?: string;
   offerBundle?: {
     offerId: string;
@@ -97,6 +99,7 @@ export function expandCartItemsForApi(items: CartItem[]): OrderItemPayload[] {
       qty: item.quantity,
       price: item.price,
       selectedAddons: item.selectedAddons || [],
+      selectedMeals: item.selectedMeals || [],
     });
   }
   return out;
@@ -149,6 +152,9 @@ export function buildOrderPayload(orderData: WebsiteOrderData): CreateOrderPaylo
       }
       if (item.addons?.length) {
         lines.push(`${item.name} extras: ${item.addons.join(", ")}`);
+      }
+      if (item.selectedMeals?.length) {
+        lines.push(`${item.name} Make it Meal: ${item.selectedMeals.map((m) => m.name).join(", ")}`);
       }
       if (item.specialInstructions) {
         lines.push(`${item.name} note: ${item.specialInstructions}`);
@@ -205,6 +211,7 @@ export async function fetchCheckoutQuote(
     qty: number;
     price: number;
     selectedAddons?: Array<{ id: string; name: string; price: number }>;
+    selectedMeals?: Array<{ id: string; name: string; price: number }>;
   }>,
   couponCode?: string | null,
   options?: {
@@ -375,7 +382,7 @@ export type PublicOrder = {
   statusLabel: string;
   statusMessage: string;
   eta: string | null;
-  items: Array<{ productId?: string | null; name: string; qty: number; price: number; addons?: string[] }>;
+  items: Array<{ productId?: string | null; name: string; qty: number; price: number; addons?: string[]; meals?: string[]; includedItems?: string[] }>;
   total: number;
   shippingFee?: number;
   createdAt: string;
@@ -503,6 +510,14 @@ export type ProductVariation = {
   discountedPrice?: number | null;
 };
 
+export type MenuMeal = {
+  id: string;
+  name: string;
+  price: number;
+  originalPrice?: number | null;
+  status?: string;
+};
+
 export type MenuProduct = {
   id: string;
   name: string;
@@ -519,6 +534,7 @@ export type MenuProduct = {
   stock?: number | null;
   status?: string;
   addons?: MenuAddon[];
+  meals?: MenuMeal[];
   variations?: ProductVariation[] | null;
 };
 
@@ -538,6 +554,7 @@ export type DisplayProduct = {
   status?: string;
   outOfStock?: boolean;
   addons: MenuAddon[];
+  meals: MenuMeal[];
   variations?: ProductVariation[] | null;
 };
 
@@ -601,6 +618,7 @@ export function toDisplayProduct(product: MenuProduct): DisplayProduct {
     status: product.status,
     outOfStock,
     addons: product.addons || [],
+    meals: product.meals || [],
     variations: product.variations || null,
   };
 }

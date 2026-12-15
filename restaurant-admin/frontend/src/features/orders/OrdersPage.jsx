@@ -81,6 +81,7 @@ import {
 import { assignRiderRequest, fetchRiders } from '@/lib/api'
 import { buildKotHtml, buildReceiptHtml, buildSlipData, printHtmlInIframe } from '@/lib/receiptPrint'
 import { getItemAddons, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
+import { getItemMeals } from '@/lib/orderAddons'
 import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
 import { OrderImportDialog } from '@/features/orders/OrderImportDialog'
@@ -1451,8 +1452,12 @@ export default function OrdersPage() {
                       ? resolvedAddons.reduce((sum, a) => sum + a.price, 0)
                       : 0
                     const hasPricedAddons = hasAddons && addonsTotal > 0
-                    const basePrice = hasPricedAddons
-                      ? Math.max(0, Math.round((Number(item.price) - addonsTotal) * 100) / 100)
+                    const resolvedMeals = getItemMeals(item)
+                    const hasMeals = resolvedMeals.length > 0
+                    const mealsTotal = resolvedMeals.reduce((sum, m) => sum + m.price, 0)
+                    const extrasTotal = addonsTotal + mealsTotal
+                    const basePrice = extrasTotal > 0
+                      ? Math.max(0, Math.round((Number(item.price) - extrasTotal) * 100) / 100)
                       : Number(item.price)
 
                     return (
@@ -1486,6 +1491,19 @@ export default function OrdersPage() {
                                 <span>+ {addon.name} × {item.qty}</span>
                                 <span className="shrink-0 tabular-nums">
                                   {addon.price > 0 ? formatCurrency(addon.price * item.qty) : '—'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {hasMeals && (
+                          <div className="mt-2 space-y-1 border-t pt-2 text-xs text-muted-foreground">
+                            <p className="font-medium text-foreground">Make it Meal</p>
+                            {resolvedMeals.map((meal, index) => (
+                              <div key={`${meal.name}-${index}`} className="flex justify-between gap-3">
+                                <span>+ {meal.name} × {item.qty}</span>
+                                <span className="shrink-0 tabular-nums">
+                                  {meal.price > 0 ? formatCurrency(meal.price * item.qty) : '—'}
                                 </span>
                               </div>
                             ))}

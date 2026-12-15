@@ -213,6 +213,51 @@ export async function removeAddon(id) {
   return { id }
 }
 
+// Make it Meal options
+export async function listMeals(query = {}) {
+  return catalog.findAllMeals({ branchId: parseBranchId(query) })
+}
+
+export async function createMeal(body) {
+  const originalPrice =
+    body.originalPrice === null || body.originalPrice === '' || body.originalPrice === undefined
+      ? null
+      : Number(body.originalPrice)
+  return catalog.insertMeal({
+    id: body.id || newId('meal'),
+    name: requireString(body.name, 'name'),
+    price: Number(body.price ?? 0),
+    originalPrice: Number.isFinite(originalPrice) ? originalPrice : null,
+    image: body.image ?? '',
+    status: body.status === 'inactive' ? 'inactive' : 'active',
+    branchId: resolveBranchId(body),
+  })
+}
+
+export async function updateMeal(id, body) {
+  const existing = await catalog.findMealById(id)
+  if (!existing) throw new ApiError(404, 'Meal not found')
+  let originalPrice = existing.originalPrice
+  if (body.originalPrice !== undefined) {
+    originalPrice =
+      body.originalPrice === null || body.originalPrice === '' ? null : Number(body.originalPrice)
+  }
+  return catalog.updateMealRecord(id, {
+    name: requireString(body.name ?? existing.name, 'name'),
+    price: Number(body.price ?? existing.price),
+    originalPrice:
+      originalPrice != null && Number.isFinite(Number(originalPrice)) ? Number(originalPrice) : null,
+    image: body.image !== undefined ? body.image : existing.image,
+    status: body.status ?? existing.status,
+    branchId: resolveBranchId(body, existing),
+  })
+}
+
+export async function removeMeal(id) {
+  if (!(await catalog.deleteMealRecord(id))) throw new ApiError(404, 'Meal not found')
+  return { id }
+}
+
 // Drinks
 export async function listDrinks(query = {}) {
   return catalog.findAllDrinks({ branchId: parseBranchId(query) })
@@ -278,6 +323,20 @@ function normalizeAddonIds(body) {
     return body.addons.map((a) => (typeof a === 'string' ? a : a?.id)).filter(Boolean)
   }
   return undefined
+}
+
+function normalizeMealIds(body) {
+  if (body.mealIds !== undefined) {
+    return Array.isArray(body.mealIds) ? body.mealIds : []
+  }
+  if (Array.isArray(body.meals)) {
+    return body.meals.map((m) => (typeof m === 'string' ? m : m?.id)).filter(Boolean)
+  }
+  return undefined
+}
+
+function normalizeMealMode(value, fallback = 'none') {
+  return ['none', 'all', 'selected'].includes(value) ? value : fallback
 }
 
 /** stock = -1 means unlimited (no stock tracking) */
@@ -384,9 +443,11 @@ export async function createProduct(body) {
     addonMode: ['none', 'all', 'selected'].includes(body.addonMode)
       ? body.addonMode
       : 'selected',
+    mealMode: normalizeMealMode(body.mealMode, 'none'),
     variations,
     branchId: resolveBranchId(body),
     addonIds: normalizeAddonIds(body) ?? [],
+    mealIds: normalizeMealIds(body) ?? [],
   })
 }
 
@@ -426,11 +487,14 @@ export async function updateProduct(id, body) {
           ? body.addonMode
           : existing.addonMode || 'selected'
         : existing.addonMode || 'selected',
+    mealMode: normalizeMealMode(body.mealMode, existing.mealMode || 'none'),
     variations: normalizeVariations(body.variations, existing.variations ?? null),
     branchId: resolveBranchId(body, existing),
   }
   const addonIds = normalizeAddonIds(body)
   if (addonIds !== undefined) payload.addonIds = addonIds
+  const mealIds = normalizeMealIds(body)
+  if (mealIds !== undefined) payload.mealIds = mealIds
   return catalog.updateProductRecord(id, payload)
 }
 

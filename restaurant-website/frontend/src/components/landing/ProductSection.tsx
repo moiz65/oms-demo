@@ -19,6 +19,7 @@ import {
   type DisplayProduct,
   type MenuAddon,
   type MenuDrink,
+  type MenuMeal,
   type ProductVariation,
 } from "@/lib/api";
 import { formatAmount } from "@/lib/formatters";
@@ -74,7 +75,7 @@ const SKELETON_COUNT: Record<ProductCardLayout, number> = {
 
 const LAYOUT_IDS = PRODUCT_CARD_LAYOUTS.map((l) => l.id) as string[];
 
-function cardLayoutForTheme(value: string): ProductCardLayout {
+export function cardLayoutForTheme(value: string): ProductCardLayout {
   if (LAYOUT_IDS.includes(value)) return value as ProductCardLayout;
   switch (value) {
     case "split":
@@ -140,6 +141,7 @@ export function ProductSection({
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
+  const [selectedMealIds, setSelectedMealIds] = useState<string[]>([]);
   const [selectedVariationId, setSelectedVariationId] = useState("");
   const [selectedDrinkId, setSelectedDrinkId] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
@@ -174,6 +176,9 @@ export function ProductSection({
   const selectedVariation =
     variations.find((variation) => variation.id === selectedVariationId) || variations[0] || null;
   const addons: MenuAddon[] = selectedProduct?.addons || [];
+  const meals: MenuMeal[] = (selectedProduct?.meals || []).filter(
+    (meal) => meal.status !== "inactive",
+  );
   const drinkOptions: MenuDrink[] = enableDrinks
     ? [...menuDrinks]
         .filter((drink) => drink.status !== "inactive")
@@ -190,6 +195,7 @@ export function ProductSection({
     setQuantity(1);
     setInstructions("");
     setSelectedAddonIds([]);
+    setSelectedMealIds([]);
     setSelectedVariationId(product.variations?.[0]?.id || "");
     setSelectedDrinkId("");
     setShowSuccess(false);
@@ -228,6 +234,7 @@ export function ProductSection({
   }, [selectedProduct]);
 
   const selectedAddons = addons.filter((addon) => selectedAddonIds.includes(addon.id));
+  const selectedMeals = meals.filter((meal) => selectedMealIds.includes(meal.id));
 
   const pricing = (() => {
     if (!selectedProduct) return { unit: 0, original: 0 };
@@ -241,6 +248,7 @@ export function ProductSection({
       rawSale != null && Number(rawSale) >= 0 && Number(rawSale) < base ? Number(rawSale) : base;
     const extras =
       selectedAddons.reduce((sum, addon) => sum + Number(addon.price || 0), 0) +
+      selectedMeals.reduce((sum, meal) => sum + Number(meal.price || 0), 0) +
       Number(selectedDrink?.price || 0);
     return { unit: unit + extras, original: base + extras };
   })();
@@ -261,7 +269,7 @@ export function ProductSection({
     addItem({
       productId: selectedProduct.id,
       variationId: selectedVariation?.id,
-      hasUncostedExtras: Boolean(selectedDrink),
+      hasUncostedExtras: Boolean(selectedDrink) || selectedMeals.length > 0,
       name: selectedDrink ? `${name} + ${selectedDrink.name}` : name,
       desc: selectedProduct.desc,
       price: pricing.unit,
@@ -269,6 +277,7 @@ export function ProductSection({
       src: selectedProduct.src,
       addons: selectedAddons.map((addon) => addon.name),
       selectedAddons,
+      selectedMeals,
       specialInstructions: notes || undefined,
       quantity,
     });
@@ -516,6 +525,73 @@ export function ProductSection({
                             </div>
                           ) : null}
                         </OptionGroup>
+                      ) : null}
+
+                      {meals.length ? (
+                        <details
+                          className="group rounded-xl border border-border open:border-primary/60"
+                          open
+                        >
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-2.5 text-sm font-semibold sm:p-3">
+                            <span className="flex items-center gap-2">
+                              <Utensils className="h-4 w-4 text-primary" />
+                              Make it Meal
+                              {selectedMeals.length ? (
+                                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                                  {selectedMeals.length} selected
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="text-xs text-muted-foreground transition-transform group-open:rotate-180">
+                              ▼
+                            </span>
+                          </summary>
+                          <div className="grid gap-2 border-t border-border p-2.5 sm:p-3">
+                            {meals.map((meal) => {
+                              const checked = selectedMealIds.includes(meal.id);
+                              const mealHasSale =
+                                meal.originalPrice != null &&
+                                Number(meal.originalPrice) > Number(meal.price);
+                              return (
+                                <label
+                                  key={meal.id}
+                                  className={cn(
+                                    "flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3",
+                                    checked
+                                      ? "border-primary bg-primary/5"
+                                      : "border-border hover:border-primary/50",
+                                  )}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2.5 text-sm md:gap-3">
+                                    <input
+                                      type="checkbox"
+                                      className="h-4 w-4 shrink-0 cursor-pointer rounded accent-primary"
+                                      checked={checked}
+                                      onChange={() =>
+                                        setSelectedMealIds((current) =>
+                                          current.includes(meal.id)
+                                            ? current.filter((id) => id !== meal.id)
+                                            : [...current, meal.id],
+                                        )
+                                      }
+                                    />
+                                    <span className="truncate">{meal.name}</span>
+                                  </span>
+                                  <span className="shrink-0 text-xs font-medium tabular-nums sm:text-sm">
+                                    {mealHasSale ? (
+                                      <span className="mr-1.5 text-muted-foreground line-through">
+                                        +{selectedProduct.currency}
+                                        {formatAmount(meal.originalPrice)}
+                                      </span>
+                                    ) : null}
+                                    +{selectedProduct.currency}
+                                    {formatAmount(meal.price)}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </details>
                       ) : null}
 
                       {addons.length ? (
@@ -993,6 +1069,8 @@ function RatingChip({
   rating: DisplayProduct["rating"];
   className?: string;
 }) {
+  // Deals have no rating, so the chip is hidden when there is none.
+  if (!rating) return null;
   return (
     <div
       className={`z-30 flex items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-xs font-medium backdrop-blur ${className}`}

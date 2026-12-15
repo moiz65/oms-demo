@@ -126,6 +126,7 @@ test('quotes the selected variation and rejects invalid variations without expos
       variations: '[{"id":"large","name":"Large","price":150,"costPrice":60}]',
     }]]
     if (sql.includes('FROM product_addons')) return [[]]
+    if (sql.includes('FROM product_meals')) return [[]]
     if (sql.includes('FROM discounts') || sql.includes('FROM categories c') ||
         sql.includes('FROM offers') || sql.includes('FROM deals') ||
         sql.includes('FROM shipping_methods') || sql.includes('FROM delivery_charge_settings')) return [[]]

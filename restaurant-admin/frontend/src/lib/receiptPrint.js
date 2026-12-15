@@ -1,5 +1,6 @@
 import { formatCurrency, formatDateTime, formatOrderId } from './formatters.js'
 import { formatAddonToken, getItemAddons, getItemExtras, parseOrderNotes } from './orderNotes.js'
+import { getItemMeals } from './orderAddons.js'
 
 export const SLIP_CSS = `
 .slip{width:72mm;max-width:100%;margin:0 auto;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;font-weight:700;color:#000;line-height:1.3}
@@ -78,6 +79,11 @@ export function buildSlipData(order, { branding = null, branch = null, payment, 
         price,
         lineTotal: round2(qty * price),
         addons: getItemAddons(it, parsed).map(formatAddonToken).join(', '),
+        meals: getItemMeals(it).map((m) => m.name).join(', '),
+        dealItems: (Array.isArray(it.dealItems) ? it.dealItems : []).map((d) => ({
+          name: String(d.name || ''),
+          qty: num(d.qty) || 1,
+        })),
         note: extras.note,
       }
     })
@@ -175,7 +181,10 @@ function instructionsHtml(s) {
 }
 
 function itemExtrasHtml(it) {
-  return `${it.addons ? `<div class="sub">+ ${esc(it.addons)}</div>` : ''}${it.note ? `<div class="sub">Note: ${esc(it.note)}</div>` : ''}`
+  const deal = it.dealItems?.length
+    ? `<div class="sub">Deal includes:</div>${it.dealItems.map((d) => `<div class="sub">&nbsp;&nbsp;${esc(d.qty)} x ${esc(d.name)}</div>`).join('')}`
+    : ''
+  return `${deal}${it.addons ? `<div class="sub">+ ${esc(it.addons)}</div>` : ''}${it.meals ? `<div class="sub">Make it Meal: ${esc(it.meals)}</div>` : ''}${it.note ? `<div class="sub">Note: ${esc(it.note)}</div>` : ''}`
 }
 
 export function buildReceiptHtml(s) {
@@ -256,6 +265,7 @@ export function buildKotHtml(s) {
     <div class="rule"></div>
     ${tokenHtml(s)}
     ${detailsHtml([
+      ['Order No', s.trackId !== '—' ? s.trackId : ''],
       ['Type', s.customerType],
       ['Date & Time', formatDateTime(s.createdAt)],
       ['Customer', s.customerLabel],

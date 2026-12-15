@@ -93,7 +93,7 @@ export function BranchScopeField({ value, onChange, disabled = false }) {
         </SelectContent>
       </Select>
       <p className="text-xs leading-relaxed text-foreground/65">
-        Choose a branch to scope this expense, or All branches to show it everywhere.
+        Choose a branch to scope this, or All branches to show it everywhere.
       </p>
     </div>
   )

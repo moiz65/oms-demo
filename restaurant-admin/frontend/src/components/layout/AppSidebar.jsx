@@ -62,6 +62,7 @@ const navItems = [
       { title: 'All Products', href: '/products' },
       { title: 'Categories', href: '/products/categories' },
       { title: 'Addons', href: '/products/addons' },
+      { title: 'Make it Meal', href: '/products/meals' },
       { title: 'Brands/Collections', href: '/products/brands' },
       { title: 'Order Reviews', href: '/products/reviews' },
     ],

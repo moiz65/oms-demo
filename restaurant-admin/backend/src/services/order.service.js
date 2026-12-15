@@ -23,7 +23,7 @@ import {
 } from '../models/customer.model.js'
 import * as catalog from '../models/catalog.model.js'
 import { quoteCart } from './pricing.service.js'
-import { allocateTokenNumber, claimOrderToken } from './orderToken.service.js'
+import { allocateTokenNumber, claimOrderToken, findReservedTrackId } from './orderToken.service.js'
 import { captureOrderCosts } from './profit.service.js'
 import { sendOrderStatusEmail } from './orderNotification.service.js'
 import { newOrderTrackId } from '../utils/ids.js'
@@ -254,6 +254,9 @@ export async function createOrder(payload) {
     )) {
       throw new ApiError(400, 'Add-ons must have a name and a valid price')
     }
+    if (item.selectedMeals != null && !Array.isArray(item.selectedMeals)) {
+      throw new ApiError(400, 'Meals must be a list')
+    }
   }
 
   const source = payload.source || 'admin'
@@ -322,7 +325,10 @@ export async function createOrder(payload) {
     await connection.beginTransaction()
 
     const customer = await resolveCustomer(connection, payload)
-    const orderId = await allocateOrderId(payload.id)
+    const reservedTrackId = payload.tokenReservationId != null
+      ? await findReservedTrackId(connection, payload.tokenReservationId, payload.branchId)
+      : null
+    const orderId = await allocateOrderId(reservedTrackId || payload.id)
     const orderToken = payload.tokenReservationId != null
       ? await claimOrderToken(connection, payload.tokenReservationId, payload.branchId, orderId)
       : await allocateTokenNumber(connection, {
@@ -345,6 +351,12 @@ export async function createOrder(payload) {
               name: addon.name.trim(),
               price: Number(addon.price),
             }))
+          : null,
+        meals: l.meals?.length ? l.meals : null,
+        dealItems: Array.isArray(items[index].dealItems)
+          ? items[index].dealItems
+              .filter((d) => d && typeof d.name === 'string' && d.name.trim())
+              .map((d) => ({ name: d.name.trim(), qty: Number(d.qty) || 1 }))
           : null,
         ...costs[index],
       }))

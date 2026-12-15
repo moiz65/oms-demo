@@ -16,7 +16,9 @@ test('product and variation costs are stored, preserved and hidden from POS-only
     }
     if (sql.includes('FROM products p')) return [row ? [row] : []]
     if (sql.includes('FROM product_addons')) return [[]]
+    if (sql.includes('FROM product_meals')) return [[]]
     if (sql.startsWith('DELETE FROM product_addons')) return [{ affectedRows: 0 }]
+    if (sql.startsWith('DELETE FROM product_meals')) return [{ affectedRows: 0 }]
     throw new Error(`Unexpected query: ${sql}`)
   })
 

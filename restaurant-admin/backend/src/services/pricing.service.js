@@ -297,6 +297,27 @@ function buildAppliedOfferSummary(offer, productMap) {
 }
 
 /**
+ * Make it Meal selections for a product line. Website orders are priced from the
+ * product's catalog meals; POS/admin orders fall back to the client's meal data.
+ */
+function resolveSelectedMeals(item, product, trustClientPrices) {
+  const selected = Array.isArray(item.selectedMeals) ? item.selectedMeals : []
+  if (!selected.length) return []
+  const catalogMeals = product?.meals || []
+  return selected.map((meal) => {
+    const catalogMeal = catalogMeals.find((m) => m.id === meal?.id)
+    if (!catalogMeal && !trustClientPrices) {
+      throw new ApiError(400, 'Selected meal is not available for this product')
+    }
+    return {
+      id: catalogMeal?.id ?? meal?.id ?? null,
+      name: String(catalogMeal?.name ?? meal?.name ?? '').trim(),
+      price: roundMoney(Number(catalogMeal ? catalogMeal.price : meal?.price) || 0),
+    }
+  })
+}
+
+/**
  * Build priced cart from client items.
  */
 export async function quoteCart({
@@ -394,19 +415,22 @@ export async function quoteCart({
         : product
           ? Number(variation?.discountedPrice ?? variation?.price ?? product.discountedPrice ?? product.price ?? 0)
           : Number(item.price) || 0
-    const addonExtra =
-      trustClientPrices && item.price != null && item.price !== ''
-        ? 0
-        : Array.isArray(item.selectedAddons)
-          ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
-          : Number(item.addonTotal) || 0
-    const unitPrice = roundMoney(basePrice + addonExtra)
+    const clientPriceSent = trustClientPrices && item.price != null && item.price !== ''
+    const addonExtra = clientPriceSent
+      ? 0
+      : Array.isArray(item.selectedAddons)
+        ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
+        : Number(item.addonTotal) || 0
+    const meals = resolveSelectedMeals(item, product, trustClientPrices)
+    const mealExtra = clientPriceSent ? 0 : meals.reduce((s, m) => s + m.price, 0)
+    const unitPrice = roundMoney(basePrice + addonExtra + mealExtra)
     const lineTotal = lineGross(qty, unitPrice)
     lines.push({
       kind: 'product',
       productId: productId || null,
       dealId: null,
       name: variation ? `${product.name} (${variation.name})` : product?.name || item.name || 'Item',
+      meals,
       qty,
       unitPrice,
       lineTotal,
@@ -468,6 +492,7 @@ export async function quoteCart({
       name: line.name,
       qty: line.qty,
       price: line.unitPrice,
+      meals: line.meals,
       lineTotal: line.lineTotal,
       tax,
       taxMode: line.taxMode,

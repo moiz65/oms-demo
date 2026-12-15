@@ -27,3 +27,12 @@ test('order creation rejects add-ons whose price cannot be recorded', async () =
     )
   }
 })
+
+test('deal components survive storage and mapping for order-module prints', () => {
+  const dealItems = [{ name: 'Zinger Burger', qty: 1 }, { name: 'Pepsi', qty: 2 }]
+  const [item] = buildOrderItems('order', [{ name: 'Family Deal', qty: 1, price: 999, dealItems }])
+  const [legacy] = buildOrderItems('order', [{ name: 'Burger', qty: 1, price: 100 }])
+
+  assert.deepEqual(mapOrderItem({ ...item, deal_snapshot: item.dealSnapshot }).dealItems, dealItems)
+  assert.equal(mapOrderItem({ ...legacy, deal_snapshot: legacy.dealSnapshot }).dealItems, null)
+})

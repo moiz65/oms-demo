@@ -259,6 +259,12 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                       {item.addons?.length ? (
                         <span className="block text-muted-foreground break-words">+ {item.addons.join(", ")}</span>
                       ) : null}
+                      {item.includedItems?.length ? (
+                        <span className="block text-muted-foreground break-words">Includes: {item.includedItems.join(", ")}</span>
+                      ) : null}
+                      {item.meals?.length ? (
+                        <span className="block text-muted-foreground break-words">Make it Meal: {item.meals.join(", ")}</span>
+                      ) : null}
                     </span>
                     <span className="font-medium tabular-nums shrink-0">
                       {formatCurrency(item.price * item.qty)}

@@ -19,6 +19,8 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   const onlySale = useMenuStore((s) => s.onlySale);
   const activeCategorySlug = useMenuStore((s) => s.activeCategorySlug);
   const setActiveCategorySlug = useMenuStore((s) => s.setActiveCategorySlug);
+  const dealsInView = useMenuStore((s) => s.dealsInView);
+  const setDealsInView = useMenuStore((s) => s.setDealsInView);
   const clearCategoryFilter = useMenuStore((s) => s.clearCategoryFilter);
   const loadMenu = useMenuStore((s) => s.loadMenu);
 
@@ -47,12 +49,18 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
     const updateActiveCategory = () => {
       frame = 0;
       const menu = document.getElementById("menu-products");
+      const deals = document.getElementById("deals");
       const bar = barRef.current;
       let active: string | null = null;
-      if (menu && bar) {
+      let dealsVisible = false;
+      if (bar) {
         const line = Math.max(0, bar.getBoundingClientRect().bottom) + 10;
-        const menuBounds = menu.getBoundingClientRect();
-        if (menuBounds.top <= line && menuBounds.bottom > line) {
+        if (deals) {
+          const dealsBounds = deals.getBoundingClientRect();
+          dealsVisible = dealsBounds.top <= line && dealsBounds.bottom > line;
+        }
+        const menuBounds = menu?.getBoundingClientRect();
+        if (!dealsVisible && menu && menuBounds && menuBounds.top <= line && menuBounds.bottom > line) {
           for (const section of menu.querySelectorAll<HTMLElement>('[id^="category-"]')) {
             if (section.getBoundingClientRect().top <= line) {
               const category = categories.find((item) => section.id === `category-${item.slug || item.id}`);
@@ -60,6 +68,9 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
             }
           }
         }
+      }
+      if (useMenuStore.getState().dealsInView !== dealsVisible) {
+        setDealsInView(dealsVisible);
       }
       if (useMenuStore.getState().activeCategorySlug !== active) {
         setActiveCategorySlug(active);
@@ -78,7 +89,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
       window.removeEventListener("load", scheduleUpdate, true);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [sticky, categories, products, loading, searchQuery, onlySale, setActiveCategorySlug]);
+  }, [sticky, categories, products, loading, searchQuery, onlySale, setActiveCategorySlug, setDealsInView]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -134,7 +145,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
   }, [chips.length]);
 
   // Highlight only — do not filter other categories out of the menu.
-  const isAllActive = !activeCategorySlug;
+  const isAllActive = !activeCategorySlug && !dealsInView;
 
   return (
     <div
@@ -170,7 +181,7 @@ export function Categories({ sticky = false }: { sticky?: boolean }) {
           {chips.map((category) => {
             const isActive =
               category.slug === "__deals__"
-                ? false
+                ? dealsInView
                 : category.slug == null
                   ? isAllActive
                   : activeCategorySlug === category.slug;

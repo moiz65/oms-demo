@@ -71,7 +71,20 @@ export function mapDrink(row) {
   }
 }
 
-export function mapProduct(row, addons = undefined) {
+export function mapMeal(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    name: row.name,
+    price: toNumber(row.price),
+    originalPrice: row.original_price != null ? toNumber(row.original_price) : null,
+    image: row.image ?? '',
+    status: row.status ?? 'active',
+    branchId: row.branch_id ?? null,
+  }
+}
+
+export function mapProduct(row, addons = undefined, meals = undefined) {
   if (!row) return null
   const product = {
     id: row.id,
@@ -96,11 +109,13 @@ export function mapProduct(row, addons = undefined) {
     taxName: row.tax_name ?? null,
     taxRate: row.tax_rate != null ? toNumber(row.tax_rate) : null,
     addonMode: ['none', 'all', 'selected'].includes(row.addon_mode) ? row.addon_mode : 'selected',
+    mealMode: ['none', 'all', 'selected'].includes(row.meal_mode) ? row.meal_mode : 'none',
     variations: normalizeMappedVariations(row.variations),
     categorySlug: row.category_slug ?? undefined,
     branchId: row.branch_id ?? null,
   }
   if (addons !== undefined) product.addons = addons
+  if (meals !== undefined) product.meals = meals
   return product
 }
 
@@ -635,6 +650,108 @@ export async function setProductAddons(productId, addonIds = []) {
   return findAddonsForProduct(productId)
 }
 
+// Make it Meal (meal options offered with a product, like addons)
+export async function findAllMeals({ branchId } = {}) {
+  const params = {}
+  let sql = 'SELECT * FROM meals'
+  if (branchId) {
+    const clause = catalogBranchClause('branch_id', branchId, { leading: 'WHERE' })
+    sql += clause.sql
+    Object.assign(params, clause.params)
+  }
+  sql += ' ORDER BY name ASC'
+  const [rows] = await pool.query(sql, params)
+  return rows.map(mapMeal)
+}
+
+export async function findMealById(id) {
+  const [rows] = await pool.query('SELECT * FROM meals WHERE id = :id LIMIT 1', { id })
+  return mapMeal(rows[0])
+}
+
+export async function insertMeal(data) {
+  await pool.query(
+    `INSERT INTO meals (id, name, price, original_price, image, status, branch_id)
+     VALUES (:id, :name, :price, :originalPrice, :image, :status, :branchId)`,
+    { ...data, originalPrice: data.originalPrice ?? null, branchId: data.branchId ?? null }
+  )
+  return findMealById(data.id)
+}
+
+export async function updateMealRecord(id, data) {
+  await pool.query(
+    `UPDATE meals
+     SET name = :name, price = :price, original_price = :originalPrice,
+         image = :image, status = :status, branch_id = :branchId
+     WHERE id = :id`,
+    { id, ...data, originalPrice: data.originalPrice ?? null, branchId: data.branchId ?? null }
+  )
+  return findMealById(id)
+}
+
+export async function deleteMealRecord(id) {
+  const [result] = await pool.query('DELETE FROM meals WHERE id = :id', { id })
+  return result.affectedRows > 0
+}
+
+export async function findMealsByProductIds(productIds) {
+  if (!productIds?.length) return new Map()
+  const [rows] = await pool.query(
+    `SELECT pm.product_id, m.*
+     FROM product_meals pm
+     INNER JOIN meals m ON m.id = pm.meal_id
+     WHERE pm.product_id IN (:productIds) AND m.status = 'active'
+     ORDER BY m.name ASC`,
+    { productIds }
+  )
+  const map = new Map()
+  for (const row of rows) {
+    const list = map.get(row.product_id) || []
+    list.push(mapMeal(row))
+    map.set(row.product_id, list)
+  }
+  return map
+}
+
+async function findActiveMealRecords() {
+  const [rows] = await pool.query("SELECT * FROM meals WHERE status = 'active' ORDER BY name ASC")
+  return rows.map(mapMeal)
+}
+
+// meal_mode: 'none' = no meals, 'all' = every active meal of the product's branch
+// (global meals when either side has no branch), 'selected' = product_meals links.
+async function findMealsForProductRows(rows) {
+  const selectedMap = await findMealsByProductIds(
+    rows.filter((r) => r.meal_mode === 'selected').map((r) => r.id)
+  )
+  const allMeals = rows.some((r) => r.meal_mode === 'all') ? await findActiveMealRecords() : []
+  const map = new Map()
+  for (const row of rows) {
+    if (row.meal_mode === 'selected') {
+      map.set(row.id, selectedMap.get(row.id) || [])
+    } else if (row.meal_mode === 'all') {
+      map.set(
+        row.id,
+        allMeals.filter((m) => !m.branchId || !row.branch_id || m.branchId === row.branch_id)
+      )
+    } else {
+      map.set(row.id, [])
+    }
+  }
+  return map
+}
+
+export async function setProductMeals(productId, mealIds = []) {
+  await pool.query('DELETE FROM product_meals WHERE product_id = :productId', { productId })
+  const unique = [...new Set((mealIds || []).filter(Boolean))]
+  for (const mealId of unique) {
+    await pool.query(
+      `INSERT INTO product_meals (product_id, meal_id) VALUES (:productId, :mealId)`,
+      { productId, mealId }
+    )
+  }
+}
+
 // Drinks
 export async function findAllDrinks({ branchId } = {}) {
   const params = {}
@@ -704,7 +821,8 @@ export async function findAllProducts({ branchId } = {}) {
   sql += ' ORDER BY p.sort_order ASC, p.name ASC'
   const [rows] = await pool.query(sql, params)
   const addonMap = await findAddonsByProductIds(rows.map((r) => r.id))
-  return rows.map((r) => mapProduct(r, addonMap.get(r.id) || []))
+  const mealMap = await findMealsForProductRows(rows)
+  return rows.map((r) => mapProduct(r, addonMap.get(r.id) || [], mealMap.get(r.id) || []))
 }
 
 export async function findActiveProductsForMenu({ branchId } = {}) {
@@ -719,42 +837,48 @@ export async function findActiveProductsForMenu({ branchId } = {}) {
   sql += ' ORDER BY p.sort_order ASC, p.name ASC'
   const [rows] = await pool.query(sql, params)
   const addonMap = await findAddonsByProductIds(rows.map((r) => r.id))
-  return rows.map((r) => mapProduct(r, addonMap.get(r.id) || []))
+  const mealMap = await findMealsForProductRows(rows)
+  return rows.map((r) => mapProduct(r, addonMap.get(r.id) || [], mealMap.get(r.id) || []))
 }
 
 export async function findProductById(id) {
   const [rows] = await pool.query(`${PRODUCT_SELECT} WHERE p.id = :id LIMIT 1`, { id })
   if (!rows[0]) return null
   const addons = await findAddonsForProduct(id)
-  return mapProduct(rows[0], addons)
+  const meals = (await findMealsForProductRows(rows)).get(rows[0].id) || []
+  return mapProduct(rows[0], addons, meals)
 }
 
 export async function insertProduct(data) {
-  const { addonIds, ...row } = data
+  const { addonIds, mealIds, ...row } = data
   await pool.query(
     `INSERT INTO products (
        id, name, category_id, brand_id, price, cost_price, discounted_price, stock, status,
        image, description, tag, rating, is_featured, sort_order, sales,
-       tax_code_id, tax_mode, addon_mode, variations, branch_id
+       tax_code_id, tax_mode, addon_mode, meal_mode, variations, branch_id
      ) VALUES (
        :id, :name, :categoryId, :brandId, :price, :costPrice, :discountedPrice, :stock, :status,
        :image, :description, :tag, :rating, :isFeatured, :sortOrder, :sales,
-       :taxCodeId, :taxMode, :addonMode, :variations, :branchId
+       :taxCodeId, :taxMode, :addonMode, :mealMode, :variations, :branchId
      )`,
     {
       ...row,
       addonMode: row.addonMode || 'selected',
+      mealMode: row.mealMode || 'none',
       variations: row.variations == null ? null : JSON.stringify(row.variations),
     }
   )
   if (addonIds !== undefined) {
     await setProductAddons(data.id, addonIds)
   }
+  if (mealIds !== undefined) {
+    await setProductMeals(data.id, mealIds)
+  }
   return findProductById(data.id)
 }
 
 export async function updateProductRecord(id, data) {
-  const { addonIds, ...row } = data
+  const { addonIds, mealIds, ...row } = data
   await pool.query(
     `UPDATE products
      SET name = :name, category_id = :categoryId, brand_id = :brandId,
@@ -762,18 +886,22 @@ export async function updateProductRecord(id, data) {
          status = :status, image = :image, description = :description, tag = :tag,
          rating = :rating, is_featured = :isFeatured, sort_order = :sortOrder, sales = :sales,
          tax_code_id = :taxCodeId, tax_mode = :taxMode, addon_mode = :addonMode,
-         variations = :variations, branch_id = :branchId
+         meal_mode = :mealMode, variations = :variations, branch_id = :branchId
      WHERE id = :id`,
     {
       id,
       ...row,
       addonMode: row.addonMode || 'selected',
+      mealMode: row.mealMode || 'none',
       branchId: row.branchId ?? null,
       variations: row.variations == null ? null : JSON.stringify(row.variations),
     }
   )
   if (addonIds !== undefined) {
     await setProductAddons(id, addonIds)
+  }
+  if (mealIds !== undefined) {
+    await setProductMeals(id, mealIds)
   }
   return findProductById(id)
 }

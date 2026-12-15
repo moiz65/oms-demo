@@ -699,6 +699,22 @@ export function Cart({
                                   </div>
                                 ) : null}
 
+                                {item.selectedMeals?.length ? (
+                                  <div className="space-y-0.5">
+                                    <p className="font-semibold text-foreground">
+                                      Make it Meal:
+                                    </p>
+                                    {item.selectedMeals.map((meal) => (
+                                      <p
+                                        key={meal.id}
+                                        className="text-muted-foreground pl-2 text-[11px]"
+                                      >
+                                        + {meal.name}
+                                      </p>
+                                    ))}
+                                  </div>
+                                ) : null}
+
                                 {item.specialInstructions ? (
                                   <div className="flex items-start gap-1 text-[11px] text-muted-foreground pt-0.5">
                                     <MessageSquare className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
@@ -709,6 +725,7 @@ export function Cart({
                                 ) : null}
 
                                 {!item.addons?.length &&
+                                !item.selectedMeals?.length &&
                                 !item.includedItems?.length &&
                                 !item.specialInstructions ? (
                                   <p className="text-muted-foreground/70 italic text-[11px] text-center py-0.5">

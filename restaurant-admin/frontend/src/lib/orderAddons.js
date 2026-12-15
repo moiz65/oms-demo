@@ -50,6 +50,17 @@ export function getAddonNames(addons, addonIds = []) {
     .filter(Boolean)
 }
 
+/** Make it Meal selections stored on an order item snapshot: [{ name, price }]. */
+export function getItemMeals(item) {
+  const meals = Array.isArray(item?.meals) ? item.meals : []
+  return meals
+    .map((meal) => ({
+      name: String(meal?.name ?? '').trim(),
+      price: Number(meal?.price) || 0,
+    }))
+    .filter((meal) => meal.name)
+}
+
 /** Merge products + drinks into one picker list (drinks tagged as kind: 'drink'). */
 export function menuItemsForPicker(products = [], drinks = []) {
   const productItems = (products || []).map((p) => ({

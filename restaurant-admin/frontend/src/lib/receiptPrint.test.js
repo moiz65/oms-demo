@@ -27,6 +27,42 @@ test('uses each item snapshot for details and both printed copies', () => {
   }
 })
 
+test('prints Make it Meal selections on customer and KOT copies', () => {
+  const order = {
+    items: [
+      {
+        name: 'Beef Burger', qty: 1, price: 250, addons: null,
+        meals: [{ name: 'Coke', price: 60 }, { name: 'Fries', price: 0 }],
+      },
+    ],
+    total: 250,
+  }
+  const slip = buildSlipData(order)
+  assert.equal(slip.items[0].meals, 'Coke, Fries')
+  for (const html of [buildReceiptHtml(slip), buildKotHtml(slip)]) {
+    assert.match(html, /Make it Meal: Coke, Fries/)
+  }
+})
+
+test('prints deal components on customer and KOT copies', () => {
+  const order = {
+    items: [
+      {
+        name: 'Family Deal', qty: 1, price: 999,
+        dealItems: [{ name: 'Zinger Burger', qty: 2 }, { name: 'Pepsi', qty: 1 }],
+      },
+    ],
+    total: 999,
+  }
+  const slip = buildSlipData(order)
+  assert.deepEqual(slip.items[0].dealItems, [{ name: 'Zinger Burger', qty: 2 }, { name: 'Pepsi', qty: 1 }])
+  for (const html of [buildReceiptHtml(slip), buildKotHtml(slip)]) {
+    assert.match(html, /Deal includes:/)
+    assert.match(html, /2 x Zinger Burger/)
+    assert.match(html, /1 x Pepsi/)
+  }
+})
+
 test('uses legacy notes when no snapshot exists and preserves free add-ons', () => {
   const notes = 'Pizza addons: Olives (Rs 25), Free sauce'
   const parsed = parseOrderNotes(notes)

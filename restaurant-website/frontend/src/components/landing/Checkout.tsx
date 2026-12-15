@@ -38,6 +38,7 @@ type CartItem = {
   addons?: string[];
   includedItems?: string[];
   selectedAddons?: Array<{ id: string; name: string; price: number }>;
+  selectedMeals?: Array<{ id: string; name: string; price: number }>;
   specialInstructions?: string;
   offerBundle?: {
     offerId: string;
@@ -333,8 +334,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
       customerName: name ? `${title} ${name}`.trim() : undefined,
       email,
       phone,
-      address: deliveryAddress.trim(),
-      landmark: nearestLandmark.trim(),
+      address: deliveryType === "pickup" ? "" : deliveryAddress.trim(),
+      landmark: deliveryType === "pickup" ? "" : nearestLandmark.trim(),
       deliveryType,
       branchId: resolvedBranchId,
       items: cartItems,
@@ -504,7 +505,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
     return fullName.trim() !== "" &&
            /\d/.test(mobileNumber) &&
            (!alternateMobile.trim() || /\d/.test(alternateMobile)) &&
-           deliveryAddress.trim() !== "" &&
+           (deliveryType === "pickup" || deliveryAddress.trim() !== "") &&
            emailAddress.trim() !== "" &&
            (deliveryType === "pickup" ? branchId !== "" : true);
   };
@@ -675,7 +676,8 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                     </div>
                   </div>
 
-                  {/* Delivery Address */}
+                  {/* Delivery Address (hidden for pickup) */}
+                  {deliveryType === "delivery" && (
                   <div>
                     <label className="text-sm font-semibold block mb-2">Delivery Address *</label>
                     <div className="relative">
@@ -689,8 +691,10 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       />
                     </div>
                   </div>
+                  )}
 
-                  {/* Nearest Landmark */}
+                  {/* Nearest Landmark (hidden for pickup) */}
+                  {deliveryType === "delivery" && (
                   <div>
                     <label className="text-sm font-semibold block mb-2">Nearest Landmark</label>
                     <div className="relative">
@@ -704,8 +708,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       />
                     </div>
                   </div>
-
-                  {/* Delivery Type */}
+                  )}
                   <div>
                     <label className="text-sm font-semibold block mb-2">Delivery Type *</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -887,11 +890,13 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       <Mail className="h-4 w-4 text-primary shrink-0" />
                       <span className="text-sm truncate">{emailAddress}</span>
                     </div>
-                    <div className="flex items-start gap-2">
-                      <Home className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                      <span className="text-sm">{deliveryAddress}</span>
-                    </div>
-                    {nearestLandmark && (
+                    {deliveryType === "delivery" && (
+                      <div className="flex items-start gap-2">
+                        <Home className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                        <span className="text-sm">{deliveryAddress}</span>
+                      </div>
+                    )}
+                    {deliveryType === "delivery" && nearestLandmark && (
                       <div className="flex items-start gap-2">
                         <Map className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                         <span className="text-sm">Near: {nearestLandmark}</span>
@@ -940,14 +945,19 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium truncate">{item.name}</p>
-                            {item.includedItems && item.includedItems.length > 0 && (
+                            {/* {item.includedItems && item.includedItems.length > 0 && (
                               <p className="text-xs text-muted-foreground truncate">
                                 Includes: {item.includedItems.join(", ")}
                               </p>
-                            )}
+                            )} */}
                             {item.addons && item.addons.length > 0 && (
                               <p className="text-xs text-muted-foreground truncate">
                                 {item.includedItems?.length ? "Extras" : "+"} {item.addons.join(", ")}
+                              </p>
+                            )}
+                            {item.selectedMeals && item.selectedMeals.length > 0 && (
+                              <p className="text-xs text-muted-foreground truncate">
+                                Make it Meal: {item.selectedMeals.map((meal) => meal.name).join(", ")}
                               </p>
                             )}
                             {item.specialInstructions ? (
@@ -1065,7 +1075,7 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                       </span>
                     </div>
                     {item.includedItems?.length ? (
-                      <p className="text-[11px] text-muted-foreground truncate pl-3">
+                      <p className="text-[11px] text-muted-foreground pl-3">
                         Includes: {item.includedItems.join(", ")}
                       </p>
                     ) : null}
@@ -1074,6 +1084,11 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         + {(item.selectedAddons?.length
                           ? item.selectedAddons.map((addon) => addon.name)
                           : item.addons || []).join(", ")}
+                      </p>
+                    ) : null}
+                    {item.selectedMeals?.length ? (
+                      <p className="text-[11px] text-muted-foreground break-words pl-3">
+                        Make it Meal: {item.selectedMeals.map((meal) => meal.name).join(", ")}
                       </p>
                     ) : null}
                   </div>

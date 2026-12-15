@@ -53,6 +53,18 @@ export const updateAddon = wrap(async (req, res) => {
 export const removeAddon = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeAddon(req.params.id))
 })
+export const listMeals = wrap(async (req, res) => {
+  sendSuccess(res, { meals: await catalogService.listMeals(req.query) })
+})
+export const createMeal = wrap(async (req, res) => {
+  sendSuccess(res, { meal: await catalogService.createMeal(req.body) }, 201)
+})
+export const updateMeal = wrap(async (req, res) => {
+  sendSuccess(res, { meal: await catalogService.updateMeal(req.params.id, req.body) })
+})
+export const removeMeal = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.removeMeal(req.params.id))
+})
 
 export const listDrinks = wrap(async (req, res) => {
   sendSuccess(res, { drinks: await catalogService.listDrinks(req.query) })

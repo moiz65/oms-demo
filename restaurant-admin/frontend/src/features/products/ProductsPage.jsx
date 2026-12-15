@@ -89,7 +89,8 @@ const emptyForm = {
   sortOrder: '0',
   addonIds: [],
   addonMode: 'all',
-  variations: [],
+  mealIds: [],
+  mealMode: 'all',  variations: [],
   taxCodeId: '',
   taxMode: 'inclusive',
   branchScope: 'all',
@@ -148,7 +149,7 @@ export default function ProductsPage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [filters, setFilters] = useState(defaultFilters)
-  const { addons: formAddons } = useCatalogForBranchScope(form.branchScope)
+  const { addons: formAddons, meals: formMeals } = useCatalogForBranchScope(form.branchScope)
 
   const categories = useMemo(
     () => filterByBranch(allCategories, selectedBranchId, { includeAllScoped: true }),
@@ -295,6 +296,8 @@ export default function ProductsPage() {
       sortOrder: String(product.sortOrder ?? 0),
       addonIds: (product.addons || []).map((a) => a.id),
       addonMode: product.addonMode || (product.addons?.length ? 'selected' : 'all'),
+      mealIds: (product.meals || []).map((m) => m.id),
+      mealMode: product.mealMode || (product.meals?.length ? 'selected' : 'none'),
       variations: Array.isArray(product.variations)
         ? product.variations.map((v) => ({
             id: v.id || `var_${Math.random().toString(36).slice(2, 9)}`,
@@ -381,6 +384,8 @@ export default function ProductsPage() {
     if (form.addonMode === 'selected') {
       payload.addonIds = form.addonIds || []
     }
+    payload.mealMode = form.mealMode || 'all'
+    payload.mealIds = form.mealMode === 'selected' ? form.mealIds || [] : []
     try {
       if (editing) {
         const product = await updateProductRequest(token, editing.id, payload)
@@ -1057,6 +1062,58 @@ export default function ProductsPage() {
             addonIds={form.addonIds || []}
             onChange={(patch) => setForm({ ...form, ...patch })}
           />
+        </FormSection>
+
+        <FormSection title="Make it Meal" description="Optional meal upgrades (drinks, fries, etc.) customers can add to this product.">
+          <div className="mb-3 flex flex-wrap gap-2">
+            {[
+              { value: 'none', label: 'No items' },
+              { value: 'all', label: 'All items' },
+              { value: 'selected', label: 'Selected items' },
+            ].map((opt) => (
+              <Button
+                key={opt.value}
+                type="button"
+                size="sm"
+                variant={(form.mealMode || 'all') === opt.value ? 'default' : 'outline'}
+                onClick={() => setForm({ ...form, mealMode: opt.value })}
+              >
+                {opt.label}
+              </Button>
+            ))}
+          </div>
+          {(form.mealMode || 'all') === 'none' ? (
+            <p className="text-sm text-muted-foreground">Make it Meal is off for this product.</p>
+          ) : (form.mealMode || 'all') === 'all' ? (
+            <p className="text-sm text-muted-foreground">All active meals for this branch will be offered.</p>
+          ) : formMeals.filter((m) => m.status === 'active' || !m.status).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No active meals in catalog yet. Add them under Products → Make it Meal.</p>
+          ) : (
+            <div className="max-h-40 overflow-y-auto rounded-lg border p-3 space-y-2">
+              {formMeals
+                .filter((m) => m.status === 'active' || !m.status)
+                .map((meal) => (
+                  <label key={meal.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox
+                      checked={(form.mealIds || []).includes(meal.id)}
+                      onCheckedChange={(checked) =>
+                        setForm((prev) => {
+                          const current = prev.mealIds || []
+                          const next = checked
+                            ? [...new Set([...current, meal.id])]
+                            : current.filter((id) => id !== meal.id)
+                          return { ...prev, mealIds: next }
+                        })
+                      }
+                    />
+                    <span className="flex-1 truncate">{meal.name}</span>
+                    <span className="text-muted-foreground tabular-nums shrink-0">
+                      {formatCurrency(meal.price)}
+                    </span>
+                  </label>
+                ))}
+            </div>
+          )}
         </FormSection>
       </FormDialog>
 

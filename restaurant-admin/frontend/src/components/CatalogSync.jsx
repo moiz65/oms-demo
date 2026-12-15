@@ -6,6 +6,7 @@ import { setProducts } from '@/store/slices/productsSlice'
 import { setCategories } from '@/store/slices/categoriesSlice'
 import { setBrands } from '@/store/slices/brandsSlice'
 import { setAddons } from '@/store/slices/addonsSlice'
+import { setMeals } from '@/store/slices/mealsSlice'
 import { setDrinks } from '@/store/slices/drinksSlice'
 import { setCarts } from '@/store/slices/cartsSlice'
 import { setMarketing } from '@/store/slices/marketingSlice'
@@ -16,6 +17,7 @@ import {
   fetchAdminUsers,
   fetchBranches,
   fetchCatalogAddons,
+  fetchCatalogMeals,
   fetchCatalogBrands,
   fetchCatalogCarts,
   fetchCatalogCategories,
@@ -106,6 +108,7 @@ export function CatalogSync() {
           apply(safe(fetchCatalogCategories(token, branchParams)), (v) => dispatch(setCategories(v))),
           apply(safe(fetchCatalogBrands(token, branchParams)), (v) => dispatch(setBrands(v))),
           apply(safe(fetchCatalogAddons(token, branchParams)), (v) => dispatch(setAddons(v))),
+          apply(safe(fetchCatalogMeals(token, branchParams)), (v) => dispatch(setMeals(v))),
           apply(safe(fetchCatalogDrinks(token, branchParams)), (v) => dispatch(setDrinks(v))),
           apply(safe(fetchCatalogCarts(token, branchParams)), (v) => dispatch(setCarts(v || []))),
           marketingTask,

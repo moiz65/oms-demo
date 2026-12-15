@@ -10,7 +10,24 @@ const KNOWN_PREFIXES = [
 ]
 
 function isItemExtraLine(line) {
-  return / (addons|extras): /.test(line) || / note: /.test(line)
+  return / (addons|extras|Make it Meal): /.test(line) || / note: /.test(line)
+}
+
+export function getOrderItemMealNames(item) {
+  if (!Array.isArray(item.meals)) return []
+  return item.meals.map((meal) => String(meal?.name || '').trim()).filter(Boolean)
+}
+
+export function getOrderItemDealLabels(item) {
+  if (!Array.isArray(item.dealItems)) return []
+  return item.dealItems
+    .map((deal) => {
+      const name = String(deal?.name || '').trim()
+      const qty = Number(deal?.qty) || 1
+      if (!name) return null
+      return qty > 1 ? `${qty}× ${name}` : name
+    })
+    .filter(Boolean)
 }
 
 export function getOrderItemAddonNames(item, notes) {
