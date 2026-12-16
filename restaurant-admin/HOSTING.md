@@ -35,6 +35,8 @@ Abandoned-cart offer emails are sent directly using the configured SMTP account.
 
 Order status update emails are also sent via the configured SMTP account when an order changes status. Customize their design separately under **Settings → Order Update Email**. Available tokens include `{{orderId}}`, `{{orderStatus}}`, `{{orderTotal}}`, `{{orderDate}}`, `{{branchName}}`, and `{{rejectionReason}}`, as well as customer and restaurant name tokens. Apply the database migrations when deploying the backend.
 
+To include a tracking link, enable **Track your order button** in that editor and enter the customer website's public HTTPS origin (for example `https://restaurant.example`, without a path). Each email links to the corresponding order's tracking page. The button is disabled by default, including for previously saved templates.
+
 **Link to website:** put the live website origin in `CORS_ORIGIN`. The website’s `VITE_API_KEY` must equal this portal’s `API_KEY`.
 
 ## Local development

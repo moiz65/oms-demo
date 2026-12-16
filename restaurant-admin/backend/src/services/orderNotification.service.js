@@ -275,6 +275,19 @@ export async function sendOrderStatusEmail(order) {
       const playStore = isHttpsUrl(block.playStoreUrl) ? `<img src="${escapeHtml(block.playStoreUrl)}" alt="Google Play" style="display:inline-block;max-height:40px;width:auto;margin:8px 4px 0;border:0">` : '<span style="display:inline-block;margin:8px 4px 0;padding:8px 12px;border-radius:4px;background:#111;color:#fff;font-size:12px">Google Play</span>'
       textBlocks.push(text, '')
       htmlBlocks.push(`<div style="padding:14px;text-align:center"><p style="margin:0">${escapeHtml(text)}</p><div>${appStore}${playStore}</div></div>`)
+    } else if (block.type === 'trackingButton') {
+      const base = String(block.url || '').trim()
+      if (!isHttpsUrl(base) || !order.id) {
+        throw new Error('Enabled tracking button requires a valid HTTPS website origin and order ID')
+      }
+      const website = new URL(base)
+      if (website.username || website.password || website.pathname !== '/' || website.search || website.hash) {
+        throw new Error('Tracking website URL must be an HTTPS origin without a path')
+      }
+      const url = `${website.origin}/track/${encodeURIComponent(String(order.id))}`
+      const text = interpolate(block.text || 'Track your order')
+      textBlocks.push(`${text}: ${url}`, '')
+      htmlBlocks.push(`<div style="text-align:center"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 24px;border-radius:6px;font-weight:600;background:#ea580c;color:#fff;text-decoration:none">${escapeHtml(text)}</a></div>`)
     } else if (block.type === 'button' || block.type === 'websiteButton') {
       const text = interpolate(block.text || 'View order')
       const url = isHttpsUrl(block.url) ? block.url : ''

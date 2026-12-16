@@ -45,6 +45,7 @@ const BLOCK_LABELS = {
   locations: 'Nearby locations',
   appPromo: 'Mobile app promo',
   button: 'Primary CTA button',
+  trackingButton: 'Track your order button',
   websiteButton: 'Visit website button',
   footer: 'Footer',
 }
@@ -90,6 +91,7 @@ const DEFAULT_ORDER_UPDATE_BLOCKS = [
   { id: 'locations-1', type: 'locations', enabled: false, title: 'Your branch' },
   { id: 'appPromo-1', type: 'appPromo', enabled: false, text: 'Order faster in our app.', appStoreUrl: '', playStoreUrl: '' },
   { id: 'button-1', type: 'button', enabled: false, text: 'View our menu', url: '' },
+  { id: 'trackingButton-1', type: 'trackingButton', enabled: false, text: 'Track your order', url: '' },
   { id: 'websiteButton-1', type: 'websiteButton', enabled: false, text: 'Visit our website', url: '', variant: 'secondary' },
   { id: 'footer-1', type: 'footer', enabled: true, text: 'Thank you for choosing {{restaurantName}}!' },
 ]
@@ -294,6 +296,16 @@ function EmailPreview({ subject, blocks, templateType, brandName }) {
                       <span className="rounded bg-black px-3 py-2 text-xs text-white">Google Play</span>
                     )}
                   </div>
+                </div>
+              )
+            }
+            if (block.type === 'trackingButton') {
+              return (
+                <div key={block.id} className="text-center">
+                  <span className="inline-block rounded-md px-6 py-3 font-semibold text-white" style={{ backgroundColor: 'var(--brand-primary, #ea580c)' }}>
+                    {previewText(block.text) || 'Track your order'}
+                  </span>
+                  {block.url ? <p className="mt-1 break-all text-[11px] text-slate-400">{block.url.replace(/\/$/, '')}/track/ORD-1042</p> : null}
                 </div>
               )
             }
@@ -710,6 +722,31 @@ function renderBlockFields({ block, canEdit, updateBlock, uploadingId, onBannerU
     )
   }
 
+  if (block.type === 'trackingButton') {
+    return (
+      <>
+        <div className="grid gap-2">
+          <Label>Button text</Label>
+          <Input
+            value={block.text || ''}
+            onChange={(e) => updateBlock(block.id, { text: e.target.value })}
+            disabled={!canEdit}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label>Customer website origin (HTTPS)</Label>
+          <Input
+            value={block.url || ''}
+            onChange={(e) => updateBlock(block.id, { url: e.target.value })}
+            disabled={!canEdit}
+            placeholder="https://your-restaurant.com"
+          />
+          <p className="text-xs text-muted-foreground">Each email automatically links to that order's tracking page. Enter the website origin without a path.</p>
+        </div>
+      </>
+    )
+  }
+
   if (block.type === 'button') {
     return (
       <>
@@ -782,6 +819,7 @@ function renderBlockFields({ block, canEdit, updateBlock, uploadingId, onBannerU
 
 export default function AbandonedCartEmailTemplatePage({ templateType = 'abandoned-cart' }) {
   const isOrderUpdate = templateType === 'order-update'
+  const maxBlocks = isOrderUpdate ? 13 : 12
   const defaultSubject = isOrderUpdate
     ? 'Order #{{orderId}} update: {{orderStatus}}'
     : 'You left something delicious behind, {{firstName}}'
@@ -863,7 +901,7 @@ export default function AbandonedCartEmailTemplatePage({ templateType = 'abandon
 
   const addBlock = (type) => {
     const definition = NEW_BLOCKS.find((item) => item.type === type)
-    if (!definition || blocks.length >= 12) return
+    if (!definition || blocks.length >= maxBlocks) return
     setBlocks((current) => [
       ...current,
       { id: `${type}-${crypto.randomUUID().slice(0, 8)}`, type, enabled: true, ...definition.value },
@@ -1002,7 +1040,7 @@ export default function AbandonedCartEmailTemplatePage({ templateType = 'abandon
             <div>
               <h2 className="text-sm font-semibold">Content blocks</h2>
               <p className="text-xs text-muted-foreground">
-                Drag to reorder. {blocks.length}/12 blocks · {enabledCount} enabled
+                Drag to reorder. {blocks.length}/{maxBlocks} blocks · {enabledCount} enabled
               </p>
             </div>
           </div>
@@ -1047,7 +1085,7 @@ export default function AbandonedCartEmailTemplatePage({ templateType = 'abandon
                     size="sm"
                     className="h-8 text-xs"
                     onClick={() => addBlock(item.type)}
-                    disabled={blocks.length >= 12}
+                    disabled={blocks.length >= maxBlocks}
                   >
                     <Plus className="mr-1 h-3.5 w-3.5" />
                     {item.label}

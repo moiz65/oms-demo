@@ -131,6 +131,7 @@ export const DEFAULT_ORDER_UPDATE_EMAIL_TEMPLATE = {
       playStoreUrl: '',
     },
     { id: 'button-1', type: 'button', enabled: false, text: 'View our menu', url: '' },
+    { id: 'trackingButton-1', type: 'trackingButton', enabled: false, text: 'Track your order', url: '' },
     {
       id: 'websiteButton-1',
       type: 'websiteButton',
