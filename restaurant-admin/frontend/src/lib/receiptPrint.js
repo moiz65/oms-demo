@@ -16,9 +16,11 @@ export const SLIP_CSS = `
 .slip table{width:100%;border-collapse:collapse;font-size:12px}
 .slip th,.slip td{padding:3px 0;vertical-align:top;text-align:left}
 .slip th{border-bottom:1px solid #000;font-weight:900}
-.slip .num{text-align:right;white-space:nowrap}
+.slip .num{text-align:right;font-size:11px;white-space:nowrap}
 .slip .sub{font-size:11px;font-weight:600;padding-left:8px}
 .slip .grand td{font-size:15px;font-weight:900;border-top:1px solid #000;padding-top:3px}
+.slip table.items{table-layout:fixed}
+.slip table.items td,.slip table.items th{padding-left:2px;padding-right:2px}
 .slip .kot-name{font-size:16px;font-weight:500}
 .slip .kot-qty{font-size:16px;font-weight:500;width:14%}
 `
@@ -32,6 +34,9 @@ const num = (v) => {
 }
 
 const round2 = (v) => Math.round(num(v) * 100) / 100
+
+// Amounts in the item table omit the "Rs" prefix; the header carries the currency.
+const formatAmount = (v) => num(v).toLocaleString('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
 function displayContact(value) {
   const v = String(value || '').trim()
@@ -193,7 +198,8 @@ export function buildReceiptHtml(s) {
       (it) => `<tr>
         <td><div>${esc(it.name)}</div>${itemExtrasHtml(it)}</td>
         <td class="num">${it.qty}</td>
-        <td class="num">${esc(formatCurrency(it.lineTotal))}</td>
+        <td class="num">${esc(formatAmount(it.price))}</td>
+        <td class="num">${esc(formatAmount(it.lineTotal))}</td>
       </tr>`,
     )
     .join('')
@@ -228,8 +234,9 @@ export function buildReceiptHtml(s) {
     ])}
     ${instructionsHtml(s)}
     <div class="rule"></div>
-    <table>
-      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th></tr></thead>
+    <table class="items">
+      <colgroup><col><col style="width:13%"><col style="width:25%"><col style="width:27%"></colgroup>
+      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate (Rs)</th><th class="num">Amt (Rs)</th></tr></thead>
       <tbody>${itemRows}</tbody>
     </table>
     <div class="rule"></div>

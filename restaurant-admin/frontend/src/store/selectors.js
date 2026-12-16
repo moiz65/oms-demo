@@ -1,5 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit'
-import { parseISO, isToday, subDays, format, startOfDay } from 'date-fns'
+import { parseISO, isToday, format } from 'date-fns'
 import {
   ALL_BRANCHES,
   filterByBranch,
@@ -7,6 +7,7 @@ import {
   isAllBranches,
   mergeLiveWithDemo,
 } from '@/lib/branches'
+import { addDays, getBusinessDate } from '@/lib/businessDate'
 
 export const selectProducts = (state) => state.products.items
 export const selectCategories = (state) => state.categories.items
@@ -153,8 +154,18 @@ export const selectSalesMetrics = createSelector([selectDeliveredOrders], (deliv
   }
 })
 
-export function buildDashboardStats(orders, customers) {
-  const todayOrders = orders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
+export const selectBranchesById = createSelector([selectBranches], (branches) =>
+  new Map(branches.map((b) => [b.id, b])),
+)
+
+/** "Today" is the branch's business day (shift hours), not the calendar day. */
+export function buildDashboardStats(orders, customers, branchesById, now = new Date()) {
+  const todayOrders = orders.filter(
+    (o) =>
+      o.createdAt &&
+      getBusinessDate(o.createdAt, branchesById?.get(o.branchId)) ===
+        getBusinessDate(now, branchesById?.get(o.branchId)),
+  )
   const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
   const deliveredOrders = orders.filter((o) => o.status === 'delivered')
   const avgOrderValue = deliveredOrders.length
@@ -174,39 +185,46 @@ export function buildDashboardStats(orders, customers) {
 }
 
 export const selectDashboardStats = createSelector(
-  [selectOrders, selectCustomers],
-  buildDashboardStats
+  [selectOrders, selectCustomers, selectBranchesById],
+  (orders, customers, branchesById) => buildDashboardStats(orders, customers, branchesById),
 )
 
 export const selectHqDashboardStats = createSelector(
-  [selectHqOrders, selectHqCustomers],
-  buildDashboardStats
+  [selectHqOrders, selectHqCustomers, selectBranchesById],
+  (orders, customers, branchesById) => buildDashboardStats(orders, customers, branchesById),
 )
 
-export function buildRevenueChart(orders) {
-  const days = 7
+/** Last 7 business days, bucketed by each order's branch shift hours. */
+export function buildRevenueChart(orders, branchesById, referenceBranch = null, now = new Date()) {
+  const today = getBusinessDate(now, referenceBranch)
+  const keyed = orders
+    .filter((o) => o.createdAt)
+    .map((o) => ({
+      key: getBusinessDate(o.createdAt, branchesById?.get(o.branchId)),
+      total: Number(o.total) || 0,
+    }))
+
   const data = []
-  for (let i = days - 1; i >= 0; i--) {
-    const date = subDays(new Date(), i)
-    const dayStart = startOfDay(date)
-    const dayEnd = new Date(dayStart)
-    dayEnd.setHours(23, 59, 59, 999)
-    const dayOrders = orders.filter((o) => {
-      if (!o.createdAt) return false
-      const d = parseISO(o.createdAt)
-      return d >= dayStart && d <= dayEnd
-    })
+  for (let i = 6; i >= 0; i--) {
+    const key = addDays(today, -i)
+    const dayOrders = keyed.filter((o) => o.key === key)
     data.push({
-      date: format(date, 'MMM d'),
-      revenue: dayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0),
+      date: format(parseISO(key), 'MMM d'),
+      revenue: dayOrders.reduce((sum, o) => sum + o.total, 0),
       orders: dayOrders.length,
     })
   }
   return data
 }
 
-export const selectRevenueChartData = createSelector([selectOrders], buildRevenueChart)
-export const selectHqRevenueChartData = createSelector([selectHqOrders], buildRevenueChart)
+export const selectRevenueChartData = createSelector(
+  [selectOrders, selectBranchesById],
+  (orders, branchesById) => buildRevenueChart(orders, branchesById),
+)
+export const selectHqRevenueChartData = createSelector(
+  [selectHqOrders, selectBranchesById],
+  (orders, branchesById) => buildRevenueChart(orders, branchesById),
+)
 
 export function buildOrdersByStatus(orders) {
   const statuses = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
@@ -342,7 +360,10 @@ export const selectCombinedBranchStats = createSelector(
       const branchOrders = orders.filter((o) => o.branchId === branch.id)
       const delivered = branchOrders.filter((o) => o.status === 'delivered')
       const revenue = delivered.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
-      const todayOrders = branchOrders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
+      const businessToday = getBusinessDate(new Date(), branch)
+      const todayOrders = branchOrders.filter(
+        (o) => o.createdAt && getBusinessDate(o.createdAt, branch) === businessToday,
+      )
       return {
         id: branch.id,
         name: branch.name,

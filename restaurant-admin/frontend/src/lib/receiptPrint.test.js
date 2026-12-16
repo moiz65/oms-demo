@@ -27,6 +27,17 @@ test('uses each item snapshot for details and both printed copies', () => {
   }
 })
 
+test('customer copy shows unit price beside the quantity-multiplied amount', () => {
+  const slip = buildSlipData({
+    items: [{ name: 'Zinger', qty: 3, price: 450 }],
+    total: 1350,
+  })
+  const html = buildReceiptHtml(slip)
+  assert.match(html, /<th class="num">Rate \(Rs\)<\/th><th class="num">Amt \(Rs\)<\/th>/)
+  assert.match(html, /<td class="num">450<\/td>\s*<td class="num">1,350<\/td>/)
+  assert.doesNotMatch(buildKotHtml(slip), /Unit Price/)
+})
+
 test('prints Make it Meal selections on customer and KOT copies', () => {
   const order = {
     items: [

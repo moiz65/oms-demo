@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Banknote, ShoppingCart, Users, TrendingUp } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -17,6 +17,7 @@ import {
   buildTopProducts,
   isPosOrder,
   selectBranchProducts,
+  selectBranchesById,
   selectCombinedBranchStats,
   selectCurrentBranch,
   selectCustomers,
@@ -31,8 +32,11 @@ export default function DashboardPage() {
   const orders = useAppSelector(selectOrders)
   const allMode = useAppSelector(selectIsAllBranches)
   const currentBranch = useAppSelector(selectCurrentBranch)
+  const branchesById = useAppSelector(selectBranchesById)
+  const now = useNow(60_000)
   const posOrders = useMemo(() => orders.filter(isPosOrder), [orders])
   const onlineOrders = useMemo(() => orders.filter((o) => !isPosOrder(o)), [orders])
+  const referenceBranch = allMode ? null : currentBranch
 
   return (
     <div className="space-y-6">
@@ -58,21 +62,48 @@ export default function DashboardPage() {
           <TabsTrigger value="pos">POS</TabsTrigger>
         </TabsList>
         <TabsContent value="analytics" className="space-y-6">
-          <DashboardView orders={onlineOrders} showBranches />
+          <DashboardView
+            orders={onlineOrders}
+            showBranches
+            branchesById={branchesById}
+            referenceBranch={referenceBranch}
+            now={now}
+          />
         </TabsContent>
         <TabsContent value="pos" className="space-y-6">
-          <DashboardView orders={posOrders} />
+          <DashboardView
+            orders={posOrders}
+            branchesById={branchesById}
+            referenceBranch={referenceBranch}
+            now={now}
+          />
         </TabsContent>
       </Tabs>
     </div>
   )
 }
 
-function DashboardView({ orders, showBranches = false }) {
+/** Re-renders periodically so business-day stats roll over at shift end, not only when orders change. */
+function useNow(intervalMs) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+  return now
+}
+
+function DashboardView({ orders, showBranches = false, branchesById, referenceBranch, now }) {
   const customers = useAppSelector(selectCustomers)
   const products = useAppSelector(selectBranchProducts)
-  const stats = useMemo(() => buildDashboardStats(orders, customers), [orders, customers])
-  const revenueData = useMemo(() => buildRevenueChart(orders), [orders])
+  const stats = useMemo(
+    () => buildDashboardStats(orders, customers, branchesById, now),
+    [orders, customers, branchesById, now],
+  )
+  const revenueData = useMemo(
+    () => buildRevenueChart(orders, branchesById, referenceBranch, now),
+    [orders, branchesById, referenceBranch, now],
+  )
   const ordersByStatus = useMemo(() => buildOrdersByStatus(orders), [orders])
   const recentOrders = useMemo(() => buildRecentOrders(orders), [orders])
   const topProducts = useMemo(() => buildTopProducts(products, orders), [products, orders])
