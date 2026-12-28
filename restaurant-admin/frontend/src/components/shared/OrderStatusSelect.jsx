@@ -33,11 +33,11 @@ const STATUS_CLASS = {
 export function getUpcomingStatusOptions(currentStatus) {
   const base = ORDER_STATUS_OPTIONS.filter((o) => o.value === currentStatus)
   const next = {
-    pending: ['confirmed', 'rejected'],
-    received: ['confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected'],
-    confirmed: ['preparing', 'on_the_way', 'delivered', 'rejected'],
-    preparing: ['on_the_way', 'delivered', 'rejected'],
-    on_the_way: ['delivered', 'rejected'],
+    pending: ['confirmed', 'rejected', 'cancelled'],
+    received: ['confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled'],
+    confirmed: ['preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled'],
+    preparing: ['on_the_way', 'delivered', 'rejected', 'cancelled'],
+    on_the_way: ['delivered', 'rejected', 'cancelled'],
   }[currentStatus] || []
 
   const extras = ORDER_STATUS_OPTIONS.filter((o) => next.includes(o.value))

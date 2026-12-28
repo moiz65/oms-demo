@@ -52,8 +52,12 @@ import {
   selectWriteBranchId,
   selectBranchCardOffers,
   selectBranchDiscounts,
+  selectBranchAddons,
+  selectBranchMeals,
+  selectBranchDeals,
 } from '@/store/selectors'
 import { applyChannelDiscounts } from '@/lib/discounts'
+import { resolveOrderAddons } from '@/lib/orderAddons'
 import { setSelectedBranchId } from '@/store/slices/branchesSlice'
 import { addOrder } from '@/store/slices/ordersSlice'
 import { setCustomers } from '@/store/slices/customersSlice'
@@ -130,8 +134,32 @@ function stockLabel(product) {
   return `${stock} pc`
 }
 
+/** Deal list price vs original (struck-through) price, mirroring productComparePrice. */
+function dealUnitPrice(deal) {
+  return roundPosAmount(deal.price ?? 0)
+}
+
+function dealComparePrice(deal) {
+  const sell = dealUnitPrice(deal)
+  const list = roundPosAmount(deal.originalPrice ?? 0)
+  return list > sell ? list : null
+}
+
+function optionsSignature(addons = [], meals = []) {
+  return `${addons.map((a) => a.id).sort().join(',')}|${meals.map((m) => m.id).sort().join(',')}`
+}
+
+const DEALS_FILTER = '__deals__'
+
+// Lines with different add-ons or meals must not merge into one cart row.
 function cartLineKey(line) {
-  return `${line.productId}:${line.variationId || ''}`
+  return `${line.productId}:${line.variationId || ''}:${optionsSignature(line.selectedAddons, line.selectedMeals)}`
+}
+
+function lineOptionsLabel(line) {
+  const meals = (line.selectedMeals || []).map((m) => `Meal: ${m.name}`)
+  const addons = (line.selectedAddons || []).map((a) => `+ ${a.name}`)
+  return [...meals, ...addons].join(', ')
 }
 
 function applyDiscountToItems(items, discount) {
@@ -163,6 +191,7 @@ export default function PosPage() {
   const exitPath = getPosExitPath(permissions)
 
   const baseProducts = useAppSelector(selectBranchProducts)
+  const menuLoaded = useAppSelector((s) => s.products.loaded)
   const categories = useAppSelector(selectBranchCategories)
   const discountRules = useAppSelector(selectBranchDiscounts)
   const brands = useAppSelector(selectBranchBrands)
@@ -173,6 +202,9 @@ export default function PosPage() {
   const currentBranch = useAppSelector(selectCurrentBranch)
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const cardOffers = useAppSelector(selectBranchCardOffers)
+  const catalogAddons = useAppSelector(selectBranchAddons)
+  const catalogMeals = useAppSelector(selectBranchMeals)
+  const catalogDeals = useAppSelector(selectBranchDeals)
   const products = useMemo(
     () => applyChannelDiscounts(baseProducts || [], categories || [], discountRules || [], 'pos', writeBranchId),
     [baseProducts, categories, discountRules, writeBranchId],
@@ -183,6 +215,8 @@ export default function PosPage() {
   const [brandId, setBrandId] = useState('all')
   const [cart, setCart] = useState([])
   const [variationProduct, setVariationProduct] = useState(null)
+  // { product, variation, addonIds, mealIds } while the add-on/meal picker is open
+  const [optionsDraft, setOptionsDraft] = useState(null)
   const [customer, setCustomer] = useState({ ...WALK_IN })
   const [discount, setDiscount] = useState('')
   const [discountType, setDiscountType] = useState('fixed') // 'fixed' | 'percent'
@@ -273,6 +307,15 @@ export default function PosPage() {
     })
   }, [products, search, categoryId, brandId])
 
+  const visibleDeals = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (catalogDeals || []).filter((d) => {
+      if (d.active === false) return false
+      if (!q) return true
+      return `${d.title || ''} ${d.id || ''}`.toLowerCase().includes(q)
+    })
+  }, [catalogDeals, search])
+
   const cartSubtotal = useMemo(
     () => cart.reduce((sum, line) => sum + Number(line.price) * Number(line.qty), 0),
     [cart],
@@ -326,8 +369,27 @@ export default function PosPage() {
       setVariationProduct(product)
       return
     }
+    const addons = resolveOrderAddons(catalogAddons, product)
+    const mealIds = new Set((product.meals || []).map((m) => m.id))
+    const meals = catalogMeals.filter((m) => mealIds.has(m.id) && m.status !== 'inactive')
+    if (addons.length || meals.length) {
+      setOptionsDraft({ product, variation, addonIds: [], mealIds: [], addons, meals })
+      return
+    }
+    addLine(product, variation, [], [])
+  }
+
+  /** Adds a line or bumps qty when an identical product+variation+options line exists. */
+  const addLine = (product, variation, addons, meals) => {
+    const selectedAddons = addons.map((a) => ({ id: a.id, name: a.name, price: roundPosAmount(a.price) }))
+    const selectedMeals = meals.map((m) => ({ id: m.id, name: m.name, price: roundPosAmount(m.price) }))
+    const extras = [...selectedAddons, ...selectedMeals].reduce((sum, o) => sum + Number(o.price || 0), 0)
+    const base = productUnitPrice(variation || product)
+    const compare = productComparePrice(variation || product)
+    const probe = { productId: product.id, variationId: variation?.id || null, selectedAddons, selectedMeals }
+    const key = cartLineKey(probe)
     setCart((prev) => {
-      const idx = prev.findIndex((l) => l.productId === product.id && (l.variationId || null) === (variation?.id || null))
+      const idx = prev.findIndex((l) => cartLineKey(l) === key)
       if (idx === -1) {
         const tax = taxFieldsFromProduct(product, taxCodes)
         return [
@@ -337,9 +399,11 @@ export default function PosPage() {
             variationId: variation?.id || null,
             name: variation ? `${product.name} (${variation.name})` : product.name,
             qty: 1,
-            price: productUnitPrice(variation || product),
-            comparePrice: productComparePrice(variation || product),
+            price: roundPosAmount(base + extras),
+            comparePrice: compare != null ? roundPosAmount(compare + extras) : null,
             image: product.image || null,
+            selectedAddons,
+            selectedMeals,
             ...tax,
           },
         ]
@@ -348,6 +412,50 @@ export default function PosPage() {
       next[idx] = { ...next[idx], qty: next[idx].qty + 1 }
       return next
     })
+  }
+
+  const addDeal = (deal) => {
+    if (!canPunch) return
+    if (allLocations) {
+      toast.error('Select a branch location before using POS')
+      return
+    }
+    const key = cartLineKey({ productId: `deal:${deal.id}`, variationId: null, selectedAddons: [], selectedMeals: [] })
+    const tax = taxFieldsFromProduct(deal, taxCodes)
+    setCart((prev) => {
+      const idx = prev.findIndex((l) => cartLineKey(l) === key)
+      if (idx === -1) {
+        return [
+          ...prev,
+          {
+            productId: `deal:${deal.id}`,
+            dealId: deal.id,
+            variationId: null,
+            name: deal.title,
+            qty: 1,
+            price: dealUnitPrice(deal),
+            comparePrice: dealComparePrice(deal),
+            image: null,
+            selectedAddons: [],
+            selectedMeals: [],
+            dealItems: (deal.items || []).map((i) => ({ name: i.name, qty: Number(i.qty) || 1 })),
+            ...tax,
+          },
+        ]
+      }
+      const next = [...prev]
+      next[idx] = { ...next[idx], qty: next[idx].qty + 1 }
+      return next
+    })
+  }
+
+  const confirmOptions = () => {
+    if (!optionsDraft) return
+    const { product, variation, addons, meals, addonIds, mealIds } = optionsDraft
+    const pickedAddons = addons.filter((a) => addonIds.includes(a.id))
+    const pickedMeals = meals.filter((m) => mealIds.includes(m.id))
+    addLine(product, variation, pickedAddons, pickedMeals)
+    setOptionsDraft(null)
   }
 
   const setQty = (key, qty) => {
@@ -378,21 +486,34 @@ export default function PosPage() {
     toast.success('Cart cleared')
   }
 
+  /** Returns the cart's token reservation, reserving one first if the cart has none. */
+  const ensureKotReservation = async () => {
+    if (kotReservation) return kotReservation
+    const session = cartSession.current
+    const reservation = await reserveOrderToken(token, writeBranchId)
+    if (!reservation?.id || !reservation.tokenNumber || reservation.branchId !== writeBranchId) {
+      throw new Error('Invalid KOT token reservation')
+    }
+    if (session !== cartSession.current) {
+      throw new Error('Cart changed while reserving the token; try again')
+    }
+    setKotReservation(reservation)
+    return reservation
+  }
+
   const printCartKot = async () => {
     if (!canPunch || !cart.length || printingKot) return
     setPrintingKot(true)
     try {
-      const session = cartSession.current
-      const reservation = kotReservation || await reserveOrderToken(token, writeBranchId)
-      if (!reservation?.id || !reservation.tokenNumber || reservation.branchId !== writeBranchId) {
-        throw new Error('Invalid KOT token reservation')
-      }
-      if (session !== cartSession.current) {
-        throw new Error('Cart changed while reserving the token; print the current cart again')
-      }
-      if (!kotReservation) setKotReservation(reservation)
+      const reservation = await ensureKotReservation()
       const slip = buildSlipData({
-        items: cart,
+        id: reservation.trackId || undefined,
+        items: cart.map((l) => ({
+          ...l,
+          addons: l.selectedAddons || [],
+          meals: l.selectedMeals || [],
+          dealItems: l.dealItems || [],
+        })),
         tokenNumber: reservation.tokenNumber,
         customerId: customer.customerId || null,
         customerName: customer.customerName?.trim() || 'Walk-in Customer',
@@ -401,7 +522,7 @@ export default function PosPage() {
           `Channel: ${channelLabelOf(customer.channel)}`,
           instructions.trim() ? `Instructions: ${instructions.trim()}` : null,
         ].filter(Boolean).join('\n'),
-      }, { includeAllItems: true })
+      }, { includeAllItems: true, products, categories })
       await printHtmlInIframe(buildKotHtml(slip))
     } catch (err) {
       toast.error(err.message || 'KOT print failed')
@@ -412,8 +533,8 @@ export default function PosPage() {
 
   const cartIds = useMemo(() => new Set(cart.map((l) => l.productId)), [cart])
 
-  const handleHold = () => {
-    if (!canPunch) return
+  const handleHold = async () => {
+    if (!canPunch || printingKot) return
     if (allLocations) {
       toast.error('Select a branch location before holding an order')
       return
@@ -421,6 +542,16 @@ export default function PosPage() {
     if (!cart.length) {
       toast.error('Cart is empty — add products before holding')
       return
+    }
+    setPrintingKot(true)
+    let reservation
+    try {
+      reservation = await ensureKotReservation()
+    } catch (err) {
+      toast.error(err.message || 'Could not reserve a token for this hold')
+      return
+    } finally {
+      setPrintingKot(false)
     }
     const entry = addHold({
       cart,
@@ -432,7 +563,7 @@ export default function PosPage() {
       payment,
       saveCustomer,
       branchId: writeBranchId,
-      kotReservation,
+      kotReservation: reservation,
     })
     setHolds(loadHolds())
     clearKotReservation()
@@ -550,11 +681,14 @@ export default function PosPage() {
       cartWithTax.map((l) => ({
         productId: l.productId,
         variationId: l.variationId,
+        dealId: l.dealId || undefined,
         name: l.name,
         qty: l.qty,
         price: l.price,
+        selectedAddons: l.selectedAddons || [],
+        selectedMeals: l.selectedMeals || [],
+        dealItems: l.dealItems || [],
         taxCodeId: l.taxCodeId,
-        taxCode: l.taxCode,
         taxName: l.taxName,
         taxRate: l.taxRate,
         taxMode: l.taxMode,
@@ -652,9 +786,12 @@ export default function PosPage() {
         cartWithTax.map((l) => ({
           productId: l.productId,
           variationId: l.variationId,
+          dealId: l.dealId || undefined,
           name: l.name,
           qty: l.qty,
           price: l.price,
+          selectedAddons: l.selectedAddons || [],
+          selectedMeals: l.selectedMeals || [],
         })),
         discountAmt,
       )
@@ -786,6 +923,7 @@ export default function PosPage() {
               if (!draft || item.name === 'Shipping') return item
               return {
                 ...item,
+                dealItems: draft.dealItems,
                 taxCodeId: item.taxCodeId ?? draft.taxCodeId,
                 taxCode: item.taxCode ?? draft.taxCode,
                 taxName: item.taxName ?? draft.taxName,
@@ -1080,7 +1218,12 @@ export default function PosPage() {
                     key={cartLineKey(line)}
                     className="grid grid-cols-[minmax(0,1fr)_4rem_4.75rem_4.75rem_1.75rem] items-center gap-1 px-3 py-2"
                   >
-                    <p className="truncate text-base font-medium">{line.name}</p>
+                    <div className="min-w-0">
+                      <p className="truncate text-base font-medium">{line.name}</p>
+                      {lineOptionsLabel(line) ? (
+                        <p className="truncate text-xs text-muted-foreground">{lineOptionsLabel(line)}</p>
+                      ) : null}
+                    </div>
                     <div className="flex items-center justify-center gap-0.5">
                       <button
                         type="button"
@@ -1325,6 +1468,15 @@ export default function PosPage() {
               >
                 All Categories
               </FilterPill>
+              {catalogDeals.some((d) => d.active !== false) ? (
+                <FilterPill
+                  active={categoryId === DEALS_FILTER}
+                  onClick={() => setCategoryId(DEALS_FILTER)}
+                  className="px-4 py-2 text-sm"
+                >
+                  Deals
+                </FilterPill>
+              ) : null}
               {categories.map((c) => (
                 <FilterPill
                   key={c.id}
@@ -1358,13 +1510,77 @@ export default function PosPage() {
           ) : null}
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {visibleProducts.length === 0 ? (
+            {categoryId === DEALS_FILTER ? (
+              visibleDeals.length === 0 ? (
+                <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
+                  No deals for this branch
+                </div>
+              ) : (
+                <div className="grid grid-cols-5 gap-2">
+                  {visibleDeals.map((deal) => {
+                    const price = dealUnitPrice(deal)
+                    const compare = dealComparePrice(deal)
+                    const inCart = cart.some((l) => l.dealId === deal.id)
+                    const cartQty = cart.filter((l) => l.dealId === deal.id).reduce((s, l) => s + l.qty, 0)
+                    return (
+                      <button
+                        key={deal.id}
+                        type="button"
+                        onClick={() => addDeal(deal)}
+                        disabled={!canPunch}
+                        className={cn(
+                          'relative flex flex-col overflow-hidden rounded-lg border bg-background text-left transition-colors',
+                          'hover:border-primary/50 hover:bg-primary/5',
+                          inCart && 'border-primary ring-1 ring-primary/40',
+                          'disabled:cursor-not-allowed disabled:opacity-60',
+                        )}
+                      >
+                        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted/40 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                          {deal.image ? (
+                            <img
+                              src={resolveMediaUrl(deal.image)}
+                              alt={deal.title}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            'Deal'
+                          )}
+                          {inCart ? (
+                            <span className="absolute right-2 bottom-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow">
+                              ×{cartQty}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="space-y-1 p-2.5">
+                          <p className="line-clamp-2 text-sm leading-snug font-medium">{deal.title}</p>
+                          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                            {compare != null ? (
+                              <span className="text-xs tabular-nums text-muted-foreground line-through">
+                                {formatCurrency(compare)}
+                              </span>
+                            ) : null}
+                            <p className="text-sm font-semibold text-primary tabular-nums">{formatCurrency(price)}</p>
+                          </div>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            ) : visibleProducts.length === 0 ? (
               <div className="flex h-48 flex-col items-center justify-center gap-1 px-4 text-center text-sm text-muted-foreground">
-                <p>No menu items for this branch</p>
-                <p className="text-xs">
-                  Check products are assigned to {currentBranch?.name || 'this location'}, or clear
-                  filters.
-                </p>
+                {!menuLoaded ? (
+                  <p>Loading menu…</p>
+                ) : (
+                  <>
+                    <p>No menu items for this branch</p>
+                    <p className="text-xs">
+                      Check products are assigned to {currentBranch?.name || 'this location'}, or clear
+                      filters.
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-5 gap-2">
@@ -1412,7 +1628,7 @@ export default function PosPage() {
                           </div>
                         )}
                         {compare != null ? (
-                          <span className="absolute bottom-2 left-2 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-destructive-foreground shadow">
+                          <span className="absolute bottom-2 left-2 rounded-md bg-destructive px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
                             {Math.round(((compare - price) / compare) * 100)}% OFF
                           </span>
                         ) : null}
@@ -1468,6 +1684,67 @@ export default function PosPage() {
               </Button>
             ))}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(optionsDraft)} onOpenChange={(open) => { if (!open) setOptionsDraft(null) }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Customize item</DialogTitle>
+            <DialogDescription>{optionsDraft?.product?.name}</DialogDescription>
+          </DialogHeader>
+          <div className="grid max-h-[60vh] gap-4 overflow-y-auto">
+            {optionsDraft?.meals?.length ? (
+              <div className="grid gap-2">
+                <Label>Make it meal</Label>
+                {optionsDraft.meals.map((meal) => {
+                  const checked = optionsDraft.mealIds.includes(meal.id)
+                  return (
+                    <Button
+                      key={meal.id}
+                      type="button"
+                      variant={checked ? 'default' : 'outline'}
+                      className="justify-between"
+                      onClick={() => setOptionsDraft((d) => ({
+                        ...d,
+                        mealIds: checked ? d.mealIds.filter((id) => id !== meal.id) : [...d.mealIds, meal.id],
+                      }))}
+                    >
+                      <span>{meal.name}</span>
+                      <span>+{formatCurrency(Number(meal.price) || 0)}</span>
+                    </Button>
+                  )
+                })}
+              </div>
+            ) : null}
+            {optionsDraft?.addons?.length ? (
+              <div className="grid gap-2">
+                <Label>Add-ons</Label>
+                {optionsDraft.addons.map((addon) => {
+                  const checked = optionsDraft.addonIds.includes(addon.id)
+                  return (
+                    <Button
+                      key={addon.id}
+                      type="button"
+                      variant={checked ? 'default' : 'outline'}
+                      className="justify-between"
+                      onClick={() => setOptionsDraft((d) => ({
+                        ...d,
+                        addonIds: checked ? d.addonIds.filter((id) => id !== addon.id) : [...d.addonIds, addon.id],
+                      }))}
+                    >
+                      <span>{addon.name}</span>
+                      <span>+{formatCurrency(Number(addon.price) || 0)}</span>
+                    </Button>
+                  )
+                })}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOptionsDraft(null)}>Cancel</Button>
+            <Button onClick={confirmOptions}>Add to cart</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1665,12 +1942,23 @@ export default function PosPage() {
                     key={hold.id}
                     className="flex items-center gap-2 rounded-lg border px-3 py-2"
                   >
+
                     <button
                       type="button"
                       className="min-w-0 flex-1 text-left hover:opacity-90"
                       onClick={() => resumeHold(hold)}
                     >
-                      <p className="truncate text-sm font-medium">{name}</p>
+                      <p className="truncate text-sm font-medium">Token # {hold.kotReservation?.tokenNumber || '—'}</p>
+                      <p className="truncate text-sm font-medium">Order # {formatOrderId(hold.kotReservation?.trackId)}</p>
+                      <p className="truncate text-sm font-medium">Type: {name}</p>
+                      <ul className="mt-1 space-y-0.5 text-xs">
+                        {(hold.cart || []).map((l, idx) => (
+                          <li key={`${l.id || l.name}-${idx}`} className="flex justify-between gap-2">
+                            <span className="truncate">{Number(l.qty || 0)} × {l.name}</span>
+                            <span className="shrink-0">{formatCurrency(Number(l.price || 0) * Number(l.qty || 0))}</span>
+                          </li>
+                        ))}
+                      </ul>
                       <p className="text-xs text-muted-foreground">
                         {qty} items · {formatCurrency(holdTotal)} ·{' '}
                         {new Date(hold.createdAt).toLocaleString()}

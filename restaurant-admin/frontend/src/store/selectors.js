@@ -1,5 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit'
-import { parseISO, isToday, subDays, format, startOfDay } from 'date-fns'
+import { parseISO, isToday, format } from 'date-fns'
 import {
   ALL_BRANCHES,
   filterByBranch,
@@ -7,27 +7,28 @@ import {
   isAllBranches,
   mergeLiveWithDemo,
 } from '@/lib/branches'
+import { addDays, getBusinessDate } from '@/lib/businessDate'
 
-export const selectProducts = (state) => state.products.items
-export const selectCategories = (state) => state.categories.items
-export const selectBrands = (state) => state.brands.items
-export const selectAddons = (state) => state.addons.items
+export const selectProducts = (state) => state.products?.items || []
+export const selectCategories = (state) => state.categories?.items || []
+export const selectBrands = (state) => state.brands?.items || []
+export const selectAddons = (state) => state.addons?.items || []
+export const selectMeals = (state) => state.meals?.items || []
 export const selectDrinks = (state) => state.drinks?.items || []
-export const selectCoupons = (state) => state.marketing.coupons || []
-export const selectDiscounts = (state) => state.marketing.discounts || []
-export const selectOffers = (state) => state.marketing.offers || []
-export const selectDeals = (state) => state.marketing.deals || []
-export const selectWebsiteSections = (state) => state.marketing.sections || []
-export const selectCardOffers = (state) => state.marketing.cardOffers || []
-export const selectAuth = (state) => state.auth
-export const selectIsAuthenticated = (state) => state.auth.isAuthenticated
-export const selectCurrentUser = (state) => state.auth.user
+export const selectCoupons = (state) => state.marketing?.coupons || []
+export const selectDiscounts = (state) => state.marketing?.discounts || []
+export const selectOffers = (state) => state.marketing?.offers || []
+export const selectDeals = (state) => state.marketing?.deals || []
+export const selectWebsiteSections = (state) => state.marketing?.sections || []
+export const selectCardOffers = (state) => state.marketing?.cardOffers || []
+export const selectAuth = (state) => state.auth || {}
+export const selectIsAuthenticated = (state) => Boolean(state.auth?.isAuthenticated)
+export const selectCurrentUser = (state) => state.auth?.user || null
 
 export const selectBranches = (state) => state.branches?.items || []
 export const selectSelectedBranchId = (state) => state.branches?.selectedBranchId || ALL_BRANCHES
 export const selectIsAllBranches = (state) => isAllBranches(selectSelectedBranchId(state))
 
-/** Branches the current user is allowed to see (HQ = all, branch user = assigned only). */
 export const selectAccessibleBranches = createSelector(
   [selectBranches, selectCurrentUser],
   (branches, user) => {
@@ -39,7 +40,7 @@ export const selectAccessibleBranches = createSelector(
 )
 
 export const selectActiveBranches = createSelector([selectBranches], (branches) =>
-  branches.filter((b) => b.status !== 'inactive')
+  branches.filter((b) => b.status !== 'inactive'),
 )
 
 export const selectAccessibleActiveBranches = createSelector(
@@ -49,71 +50,71 @@ export const selectAccessibleActiveBranches = createSelector(
 
 export const selectCurrentBranch = createSelector(
   [selectBranches, selectSelectedBranchId],
-  (branches, id) => branches.find((b) => b.id === id) || null
+  (branches, id) => branches.find((b) => b.id === id) || null,
 )
 
 export const selectBranchNameById = createSelector([selectBranches], (branches) =>
-  Object.fromEntries(branches.map((b) => [b.id, b.name]))
+  Object.fromEntries(branches.map((b) => [b.id, b.name])),
 )
 
 export const selectWriteBranchId = createSelector(
   [selectSelectedBranchId, selectBranches],
-  (selected, branches) => (isAllBranches(selected) ? getPrimaryBranchId(branches) : selected)
+  (selected, branches) => (isAllBranches(selected) ? getPrimaryBranchId(branches) : selected),
 )
 
-const selectLiveOrders = (state) => state.orders.items
-const selectLiveCustomers = (state) => state.customers.items
-const selectLiveCarts = (state) => state.carts.items
+const selectLiveOrders = (state) => state.orders?.items || []
+const selectLiveCustomers = (state) => state.customers?.items || []
+const selectLiveCarts = (state) => state.carts?.items || []
 const selectDemoOrders = (state) => state.branches?.demoOrders || []
 const selectDemoCustomers = (state) => state.branches?.demoCustomers || []
 const selectDemoCarts = (state) => state.branches?.demoCarts || []
 
-/** All locations combined — ignores the branch switcher. */
 export const selectHqOrders = createSelector(
   [selectLiveOrders, selectDemoOrders, selectBranches],
-  (live, demo, branches) => mergeLiveWithDemo(live, demo, getPrimaryBranchId(branches))
+  (live, demo, branches) => mergeLiveWithDemo(live, demo, getPrimaryBranchId(branches)),
 )
 
 export const selectHqCustomers = createSelector(
   [selectLiveCustomers, selectDemoCustomers, selectBranches],
-  (live, demo, branches) => mergeLiveWithDemo(live, demo, getPrimaryBranchId(branches))
+  (live, demo, branches) => mergeLiveWithDemo(live, demo, getPrimaryBranchId(branches)),
 )
 
 export const selectHqCarts = createSelector(
   [selectLiveCarts, selectDemoCarts, selectBranches],
-  (live, demo, branches) => mergeLiveWithDemo(live, demo, getPrimaryBranchId(branches))
+  (live, demo, branches) => mergeLiveWithDemo(live, demo, getPrimaryBranchId(branches)),
 )
 
 export const selectOrders = createSelector(
   [selectHqOrders, selectSelectedBranchId],
-  (orders, branchId) => filterByBranch(orders, branchId)
+  (orders, branchId) => filterByBranch(orders, branchId),
 )
 
 export const selectCustomers = createSelector(
   [selectHqCustomers, selectSelectedBranchId],
-  (customers, branchId) => filterByBranch(customers, branchId)
+  (customers, branchId) => filterByBranch(customers, branchId),
 )
 
 export const selectCarts = createSelector(
   [selectHqCarts, selectSelectedBranchId],
-  (carts, branchId) => filterByBranch(carts, branchId).filter((c) => !c.recovered)
+  (carts, branchId) => filterByBranch(carts, branchId).filter((c) => !c.recovered),
 )
 
 export const selectUpcomingOrders = createSelector([selectOrders], (orders) =>
-  orders.filter((o) => ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(o.status))
+  orders.filter((o) =>
+    ['pending', 'received', 'confirmed', 'preparing', 'on_the_way'].includes(o.status),
+  ),
 )
 
-/** Orders placed but not yet received/confirmed by admin */
 export const selectPendingOrders = createSelector([selectOrders], (orders) =>
-  orders.filter((o) => o.status === 'pending')
+  orders.filter((o) => o.status === 'pending'),
 )
 
 export const selectRejectedOrders = createSelector([selectOrders], (orders) =>
-  orders.filter((o) => ['rejected', 'cancelled'].includes(o.status))
+  orders.filter((o) => ['rejected', 'cancelled'].includes(o.status)),
 )
 
 export const selectDeliveredOrders = createSelector([selectOrders], (orders) =>
-  orders.filter((o) => o.status === 'delivered')
+  orders.filter((o) => o.status === 'delivered'),
 )
 
 export const selectSalesOrders = selectDeliveredOrders
@@ -126,7 +127,6 @@ export const selectSalesMetrics = createSelector([selectDeliveredOrders], (deliv
   const todayOrders = deliveredOrders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
   const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
 
-  // Payment breakdown heuristics
   let cash = 0
   let card = 0
   let online = 0
@@ -152,10 +152,19 @@ export const selectSalesMetrics = createSelector([selectDeliveredOrders], (deliv
   }
 })
 
-export function buildDashboardStats(orders, customers) {
-  const todayOrders = orders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
-  const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+export const selectBranchesById = createSelector([selectBranches], (branches) =>
+  new Map(branches.map((b) => [b.id, b])),
+)
+
+export function buildDashboardStats(orders, customers, branchesById, now = new Date()) {
   const deliveredOrders = orders.filter((o) => o.status === 'delivered')
+  const todayOrders = deliveredOrders.filter(
+    (o) =>
+      o.createdAt &&
+      getBusinessDate(o.createdAt, branchesById?.get(o.branchId)) ===
+        getBusinessDate(now, branchesById?.get(o.branchId)),
+  )
+  const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
   const avgOrderValue = deliveredOrders.length
     ? deliveredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0) / deliveredOrders.length
     : 0
@@ -173,46 +182,63 @@ export function buildDashboardStats(orders, customers) {
 }
 
 export const selectDashboardStats = createSelector(
-  [selectOrders, selectCustomers],
-  buildDashboardStats
+  [selectOrders, selectCustomers, selectBranchesById],
+  (orders, customers, branchesById) => buildDashboardStats(orders, customers, branchesById),
 )
 
 export const selectHqDashboardStats = createSelector(
-  [selectHqOrders, selectHqCustomers],
-  buildDashboardStats
+  [selectHqOrders, selectHqCustomers, selectBranchesById],
+  (orders, customers, branchesById) => buildDashboardStats(orders, customers, branchesById),
 )
 
-export function buildRevenueChart(orders) {
-  const days = 7
+export function buildRevenueChart(orders, branchesById, referenceBranch = null, now = new Date()) {
+  const today = getBusinessDate(now, referenceBranch)
+  const keyed = orders
+    .filter((o) => o.createdAt && o.status === 'delivered')
+    .map((o) => ({
+      key: getBusinessDate(o.createdAt, branchesById?.get(o.branchId)),
+      total: Number(o.total) || 0,
+    }))
+
   const data = []
-  for (let i = days - 1; i >= 0; i--) {
-    const date = subDays(new Date(), i)
-    const dayStart = startOfDay(date)
-    const dayEnd = new Date(dayStart)
-    dayEnd.setHours(23, 59, 59, 999)
-    const dayOrders = orders.filter((o) => {
-      if (!o.createdAt) return false
-      const d = parseISO(o.createdAt)
-      return d >= dayStart && d <= dayEnd
-    })
+  for (let i = 6; i >= 0; i--) {
+    const key = addDays(today, -i)
+    const dayOrders = keyed.filter((o) => o.key === key)
     data.push({
-      date: format(date, 'MMM d'),
-      revenue: dayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0),
+      date: format(parseISO(key), 'MMM d'),
+      revenue: dayOrders.reduce((sum, o) => sum + o.total, 0),
       orders: dayOrders.length,
     })
   }
   return data
 }
 
-export const selectRevenueChartData = createSelector([selectOrders], buildRevenueChart)
-export const selectHqRevenueChartData = createSelector([selectHqOrders], buildRevenueChart)
+export const selectRevenueChartData = createSelector(
+  [selectOrders, selectBranchesById],
+  (orders, branchesById) => buildRevenueChart(orders, branchesById),
+)
+export const selectHqRevenueChartData = createSelector(
+  [selectHqOrders, selectBranchesById],
+  (orders, branchesById) => buildRevenueChart(orders, branchesById),
+)
 
 export function buildOrdersByStatus(orders) {
-  const statuses = ['pending', 'received', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'rejected', 'cancelled']
-  return statuses.map((status) => ({
-    status,
-    count: orders.filter((o) => o.status === status).length,
-  })).filter((s) => s.count > 0)
+  const statuses = [
+    'pending',
+    'received',
+    'confirmed',
+    'preparing',
+    'on_the_way',
+    'delivered',
+    'rejected',
+    'cancelled',
+  ]
+  return statuses
+    .map((status) => ({
+      status,
+      count: orders.filter((o) => o.status === status).length,
+    }))
+    .filter((s) => s.count > 0)
 }
 export const selectOrdersByStatus = createSelector([selectOrders], buildOrdersByStatus)
 
@@ -220,7 +246,6 @@ export const buildRecentOrders = (orders) =>
   [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10)
 export const selectRecentOrders = createSelector([selectOrders], buildRecentOrders)
 
-/** POS punches carry "Source: POS" in notes (see PosPage). */
 export const isPosOrder = (o) => /source:\s*pos/i.test(o.notes || '')
 
 const branchCatalogOpts = { includeAllScoped: true }
@@ -238,6 +263,11 @@ export const selectBranchDrinks = createSelector(
 export const selectBranchAddons = createSelector(
   [selectAddons, selectSelectedBranchId],
   (addons, branchId) => filterByBranch(addons, branchId, branchCatalogOpts),
+)
+
+export const selectBranchMeals = createSelector(
+  [selectMeals, selectSelectedBranchId],
+  (meals, branchId) => filterByBranch(meals, branchId, branchCatalogOpts),
 )
 
 export const selectBranchCategories = createSelector(
@@ -281,25 +311,26 @@ export const selectBranchWebsiteSections = createSelector(
 )
 
 export function buildTopProducts(products, orders) {
-  {
-    const salesByProduct = new Map()
-    for (const order of orders) {
-      if (order.status !== 'delivered') continue
-      for (const item of order.items || []) {
-        const key = item.productId || item.name
-        salesByProduct.set(key, (salesByProduct.get(key) || 0) + Number(item.qty || 1))
-      }
+  const salesByProduct = new Map()
+  for (const order of orders) {
+    if (order.status !== 'delivered') continue
+    for (const item of order.items || []) {
+      const key = item.productId || item.name
+      salesByProduct.set(key, (salesByProduct.get(key) || 0) + Number(item.qty || 1))
     }
-    return [...products]
-      .map((p) => ({
-        ...p,
-        sales: salesByProduct.get(p.id) ?? salesByProduct.get(p.name) ?? p.sales ?? 0,
-      }))
-      .sort((a, b) => b.sales - a.sales)
-      .slice(0, 5)
   }
+  return [...products]
+    .map((p) => ({
+      ...p,
+      sales: salesByProduct.get(p.id) ?? salesByProduct.get(p.name) ?? p.sales ?? 0,
+    }))
+    .sort((a, b) => b.sales - a.sales)
+    .slice(0, 5)
 }
-export const selectTopProducts = createSelector([selectBranchProducts, selectOrders], buildTopProducts)
+export const selectTopProducts = createSelector(
+  [selectBranchProducts, selectOrders],
+  buildTopProducts,
+)
 
 export const selectSalesByCategory = createSelector(
   [selectBranchProducts, selectBranchCategories, selectOrders],
@@ -320,7 +351,10 @@ export const selectSalesByCategory = createSelector(
         name: cat.name,
         value: products
           .filter((p) => p.categoryId === cat.id)
-          .reduce((sum, p) => sum + (revenueByProduct.get(p.id) ?? revenueByProduct.get(p.name) ?? 0), 0),
+          .reduce(
+            (sum, p) => sum + (revenueByProduct.get(p.id) ?? revenueByProduct.get(p.name) ?? 0),
+            0,
+          ),
       }))
       .filter((c) => c.value > 0)
   },
@@ -336,7 +370,10 @@ export const selectCombinedBranchStats = createSelector(
       const branchOrders = orders.filter((o) => o.branchId === branch.id)
       const delivered = branchOrders.filter((o) => o.status === 'delivered')
       const revenue = delivered.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
-      const todayOrders = branchOrders.filter((o) => o.createdAt && isToday(parseISO(o.createdAt)))
+      const businessToday = getBusinessDate(new Date(), branch)
+      const todayOrders = delivered.filter(
+        (o) => o.createdAt && getBusinessDate(o.createdAt, branch) === businessToday,
+      )
       return {
         id: branch.id,
         name: branch.name,
@@ -353,5 +390,5 @@ export const selectCombinedBranchStats = createSelector(
         share: grandRevenue ? (revenue / grandRevenue) * 100 : 0,
       }
     })
-  }
+  },
 )

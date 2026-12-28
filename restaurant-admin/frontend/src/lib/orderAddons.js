@@ -64,3 +64,26 @@ export function menuItemsForPicker(products = [], drinks = []) {
   }))
   return [...productItems, ...drinkItems]
 }
+
+/**
+ * Meals (combo entries) attached to an order line item.
+ * Tolerant: never throws, always returns an array.
+ */
+export function getItemMeals(item, mealsCatalog = []) {
+  if (!item) return []
+
+  if (Array.isArray(item.meals) && item.meals.length > 0) return item.meals
+  if (Array.isArray(item.selectedMeals) && item.selectedMeals.length > 0) return item.selectedMeals
+
+  if (Array.isArray(item.mealIds) && item.mealIds.length > 0) {
+    const byId = new Map((mealsCatalog || []).map((m) => [m.id, m]))
+    return item.mealIds.map((id) => byId.get(id) || { id })
+  }
+
+  if (Array.isArray(item.addons) && item.addons.length > 0) {
+    const meals = item.addons.filter((a) => a && a.type === 'meal')
+    if (meals.length > 0) return meals
+  }
+
+  return []
+}

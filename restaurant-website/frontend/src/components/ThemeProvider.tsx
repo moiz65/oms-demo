@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -25,6 +26,11 @@ const PREVIEW_READY_MESSAGE = "restaurant-theme-preview-ready";
 const PREVIEW_REQUEST_MESSAGE = "restaurant-theme-preview-request";
 
 const FALLBACK_LOGO = fallbackLogo;
+
+// Minimum time the preloader stays visible (ms) so it never flashes.
+const MIN_PRELOADER_MS = 600;
+// Max time we wait for fonts / images before giving up (ms).
+const ASSET_WAIT_MS = 4000;
 
 type ThemeContextValue = {
   theme: WebsiteTheme;
@@ -93,12 +99,89 @@ function pickLogoUrl(theme: WebsiteTheme | null | undefined): string {
   return "";
 }
 
+/** Wait for `ms` milliseconds. */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Wait for the next two animation frames so React can paint. */
+function waitForPaint(): Promise<void> {
+  return new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+}
+
+/**
+ * Wait until fonts are loaded and above-the-fold images are decoded.
+ * Everything is bounded by ASSET_WAIT_MS so the preloader never hangs.
+ */
+async function waitForAssets(): Promise<void> {
+  // 1) Fonts
+  if (document.fonts?.ready) {
+    await Promise.race([document.fonts.ready, sleep(ASSET_WAIT_MS)]);
+  }
+
+  // 2) Above-the-fold images
+  const imgs = Array.from(document.images).filter((img) => {
+    const rect = img.getBoundingClientRect();
+    return rect.top < window.innerHeight && rect.bottom > 0;
+  });
+
+  await Promise.allSettled(
+    imgs.map((img) => {
+      if (img.complete) {
+        // Already loaded — decode is best-effort.
+        return (img.decode?.().catch(() => {}) ?? Promise.resolve()) as Promise<void>;
+      }
+      return new Promise<void>((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+        setTimeout(done, ASSET_WAIT_MS);
+      });
+    }),
+  );
+
+  // 3) Let the browser paint at least two frames.
+  await waitForPaint();
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<WebsiteTheme>(DEFAULT_THEME);
   const [loading, setLoading] = useState(true);
   const [isPreview, setIsPreview] = useState(false);
   const hasReceivedPreview = useRef(false);
   const lastPreviewBranch = useRef<string | null | undefined>(undefined);
+  const startTimeRef = useRef(Date.now());
+  const finishedRef = useRef(false);
+
+  /**
+   * Called once when the theme is ready. Waits for the minimum visible
+   * duration, then for fonts + above-the-fold images, then for two paint
+   * frames before hiding the preloader.
+   */
+  const finishLoading = useCallback(async () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+
+    const elapsed = Date.now() - startTimeRef.current;
+    if (elapsed < MIN_PRELOADER_MS) {
+      await sleep(MIN_PRELOADER_MS - elapsed);
+    }
+
+    try {
+      await waitForAssets();
+    } catch {
+      /* never block the app on asset waiting */
+    }
+
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -125,9 +208,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
       applyWebsiteTheme(currentTheme);
       setTheme(currentTheme);
-      setLoading(false);
+      void finishLoading();
     };
-    loadTheme();
 
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void loadTheme();
@@ -145,7 +227,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, []);
+  }, [finishLoading]);
 
   // Admin Theme Studio pushes live drafts via postMessage into this iframe.
   useEffect(() => {
@@ -165,9 +247,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         payload.previewBranchId !== lastPreviewBranch.current
       ) {
         lastPreviewBranch.current = payload.previewBranchId;
-        const branchId = typeof payload.previewBranchId === "string" && payload.previewBranchId.trim()
-          ? payload.previewBranchId
-          : getStoredBranchId();
+        const branchId =
+          typeof payload.previewBranchId === "string" && payload.previewBranchId.trim()
+            ? payload.previewBranchId
+            : getStoredBranchId();
         const menu = useMenuStore.getState();
         if (menu.selectedBranchId !== branchId) {
           menu.setSelectedBranchId(branchId);
@@ -179,14 +262,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const next = safeNormalize(payload.theme);
       applyWebsiteTheme(next);
       setTheme(next);
-      setLoading(false);
+      void finishLoading();
     };
     window.addEventListener("message", onMessage);
     if (window.parent !== window) {
       window.parent.postMessage({ type: PREVIEW_READY_MESSAGE }, "*");
     }
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [finishLoading]);
 
   const value = useMemo(() => {
     const fromTheme = pickLogoUrl(theme);
@@ -203,8 +286,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={value}>
-  {loading && <BurgerPreloader brand="Loading" />}
-  <div hidden={loading}>{children}</div>
-</ThemeContext.Provider>
+      {loading && <BurgerPreloader brand="Loading" />}
+      <div
+        hidden={loading}
+        style={{
+          opacity: loading ? 0 : 1,
+          transition: "opacity 200ms ease",
+        }}
+      >
+        {children}
+      </div>
+    </ThemeContext.Provider>
   );
 }

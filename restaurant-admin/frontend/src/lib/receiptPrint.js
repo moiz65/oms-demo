@@ -1,5 +1,6 @@
-import { formatCurrency, formatDateTime } from './formatters.js'
+import { formatCurrency, formatDateTime, formatOrderId } from './formatters.js'
 import { formatAddonToken, getItemAddons, getItemExtras, parseOrderNotes } from './orderNotes.js'
+import { getItemMeals } from './orderAddons.js'
 
 export const SLIP_CSS = `
 .slip{width:72mm;max-width:100%;margin:0 auto;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;font-weight:700;color:#000;line-height:1.3}
@@ -15,9 +16,11 @@ export const SLIP_CSS = `
 .slip table{width:100%;border-collapse:collapse;font-size:12px}
 .slip th,.slip td{padding:3px 0;vertical-align:top;text-align:left}
 .slip th{border-bottom:1px solid #000;font-weight:900}
-.slip .num{text-align:right;white-space:nowrap}
+.slip .num{text-align:right;font-size:11px;white-space:nowrap}
 .slip .sub{font-size:11px;font-weight:600;padding-left:8px}
 .slip .grand td{font-size:15px;font-weight:900;border-top:1px solid #000;padding-top:3px}
+.slip table.items{table-layout:fixed}
+.slip table.items td,.slip table.items th{padding-left:2px;padding-right:2px}
 .slip .kot-name{font-size:16px;font-weight:500}
 .slip .kot-qty{font-size:16px;font-weight:500;width:14%}
 `
@@ -31,6 +34,9 @@ const num = (v) => {
 }
 
 const round2 = (v) => Math.round(num(v) * 100) / 100
+
+// Amounts in the item table omit the "Rs" prefix; the header carries the currency.
+const formatAmount = (v) => num(v).toLocaleString('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
 function displayContact(value) {
   const v = String(value || '').trim()
@@ -56,13 +62,43 @@ const isCardOfferItem = (item) =>
 
 const isShippingItem = (item) => String(item?.name || '').trim().toLowerCase() === 'shipping'
 
-export function buildSlipData(order, { branding = null, branch = null, payment, tendered, change, includeAllItems = false } = {}) {
+function receiptItemPriority(item, products = [], categories = []) {
+  const product = Array.isArray(products)
+    ? products.find((candidate) => candidate?.id === item?.productId)
+    : null
+  const category = Array.isArray(categories)
+    ? categories.find((candidate) => candidate?.id === (item?.categoryId || product?.categoryId))
+    : null
+  const text = [
+    item?.name,
+    item?.categoryName,
+    product?.name,
+    product?.categoryName,
+    category?.name,
+  ].filter(Boolean).join(' ').toLowerCase()
+
+  if (/\b(drink|drinks|beverage|beverages|coke|pepsi|water|juice|shake|smoothie|coffee|tea|soda)\b/.test(text)) return 2
+  if (/\b(burger|burgers|fries|pizza|pizzas|chicken|wrap|sandwich|sandwiches|wings|meal|meals|deal|deals|biryani|rice|snack|sides)\b/.test(text)) return 0
+  return 1
+}
+
+function sortReceiptItems(items, products = [], categories = []) {
+  return items.map((item, index) => ({ item, index, priority: receiptItemPriority(item, products, categories) }))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index)
+    .map(({ item }) => item)
+}
+
+export function buildSlipData(order, { branding = null, branch = null, payment, tendered, change, includeAllItems = false, products = [], categories = [] } = {}) {
   const parsed = parseOrderNotes(order?.notes)
   const lines = String(order?.notes || '')
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-  const rawItems = Array.isArray(order?.items) ? order.items : []
+  const rawItems = sortReceiptItems(
+    Array.isArray(order?.items) ? order.items : [],
+    products,
+    categories,
+  )
   const shippingItem = rawItems.find(isShippingItem)
   const cardItem = rawItems.find(isCardOfferItem)
 
@@ -78,6 +114,11 @@ export function buildSlipData(order, { branding = null, branch = null, payment, 
         price,
         lineTotal: round2(qty * price),
         addons: getItemAddons(it, parsed).map(formatAddonToken).join(', '),
+        meals: getItemMeals(it).map((m) => m.name).join(', '),
+        dealItems: (Array.isArray(it.dealItems) ? it.dealItems : []).map((d) => ({
+          name: String(d.name || ''),
+          qty: num(d.qty) || 1,
+        })),
         note: extras.note,
       }
     })
@@ -109,6 +150,7 @@ export function buildSlipData(order, { branding = null, branch = null, payment, 
 
   return {
     createdAt: order?.createdAt,
+    trackId: formatOrderId(order?.id),
     tokenNumber: order?.tokenNumber ? String(order.tokenNumber).padStart(4, '0') : '—',
     customerType: noteLine(lines, 'Channel:') || (isWalkIn ? 'Walk-in' : 'Delivery'),
     customerLabel: order?.customerName || (isWalkIn ? 'Walk-in' : 'Customer'),
@@ -174,7 +216,10 @@ function instructionsHtml(s) {
 }
 
 function itemExtrasHtml(it) {
-  return `${it.addons ? `<div class="sub">+ ${esc(it.addons)}</div>` : ''}${it.note ? `<div class="sub">Note: ${esc(it.note)}</div>` : ''}`
+  const deal = it.dealItems?.length
+    ? `<div class="sub">Deal includes:</div>${it.dealItems.map((d) => `<div class="sub">&nbsp;&nbsp;${esc(d.qty)} x ${esc(d.name)}</div>`).join('')}`
+    : ''
+  return `${deal}${it.addons ? `<div class="sub">+ ${esc(it.addons)}</div>` : ''}${it.meals ? `<div class="sub">Make it Meal: ${esc(it.meals)}</div>` : ''}${it.note ? `<div class="sub">Note: ${esc(it.note)}</div>` : ''}`
 }
 
 export function buildReceiptHtml(s) {
@@ -183,7 +228,8 @@ export function buildReceiptHtml(s) {
       (it) => `<tr>
         <td><div>${esc(it.name)}</div>${itemExtrasHtml(it)}</td>
         <td class="num">${it.qty}</td>
-        <td class="num">${esc(formatCurrency(it.lineTotal))}</td>
+        <td class="num">${esc(formatAmount(it.price))}</td>
+        <td class="num">${esc(formatAmount(it.lineTotal))}</td>
       </tr>`,
     )
     .join('')
@@ -206,6 +252,7 @@ export function buildReceiptHtml(s) {
     <div class="rule"></div>
     ${tokenHtml(s)}
     ${detailsHtml([
+      ['Order No', s.trackId !== '—' ? s.trackId : ''],
       ['Type', s.customerType],
       ['Date & Time', formatDateTime(s.createdAt)],
       ['Customer', s.customerLabel],
@@ -217,8 +264,9 @@ export function buildReceiptHtml(s) {
     ])}
     ${instructionsHtml(s)}
     <div class="rule"></div>
-    <table>
-      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th></tr></thead>
+    <table class="items">
+      <colgroup><col><col style="width:13%"><col style="width:25%"><col style="width:27%"></colgroup>
+      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate (Rs)</th><th class="num">Amt (Rs)</th></tr></thead>
       <tbody>${itemRows}</tbody>
     </table>
     <div class="rule"></div>
@@ -254,6 +302,7 @@ export function buildKotHtml(s) {
     <div class="rule"></div>
     ${tokenHtml(s)}
     ${detailsHtml([
+      ['Order No', s.trackId !== '—' ? s.trackId : ''],
       ['Type', s.customerType],
       ['Date & Time', formatDateTime(s.createdAt)],
       ['Customer', s.customerLabel],

@@ -68,6 +68,8 @@ import {
   selectOrders,
   selectSalesMetrics,
   selectSelectedBranchId,
+  selectBranchProducts,
+  selectBranchCategories,
 } from '@/store/selectors'
 import { formatCurrency, formatDate, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
@@ -81,6 +83,7 @@ import {
 import { assignRiderRequest, fetchRiders } from '@/lib/api'
 import { buildKotHtml, buildReceiptHtml, buildSlipData, printHtmlInIframe } from '@/lib/receiptPrint'
 import { getItemAddons, getItemExtras, parseOrderNotes } from '@/lib/orderNotes'
+import { getItemMeals } from '@/lib/orderAddons'
 import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
 import { OrderImportDialog } from '@/features/orders/OrderImportDialog'
@@ -262,6 +265,8 @@ export default function OrdersPage() {
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const businessDayBranches = useAppSelector(selectAccessibleBranches)
   const branchAddons = useAppSelector(selectBranchAddons)
+  const branchProducts = useAppSelector(selectBranchProducts)
+  const branchCategories = useAppSelector(selectBranchCategories)
   const { token } = useAppSelector(selectAuth)
   const { canManage, permissions } = usePermission()
   const canEdit = canManage('orders')
@@ -363,6 +368,8 @@ export default function OrdersPage() {
         const hay = [
           o.id,
           formatOrderId(o.id),
+          o.tokenNumber,
+          o.tokenNumber != null ? String(o.tokenNumber).padStart(4, '0') : '',
           o.customerName,
           o.customerEmail,
           o.customerPhone,
@@ -415,11 +422,14 @@ export default function OrdersPage() {
   }
 
   const filteredSummary = useMemo(() => {
-    const revenue = filteredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+    const billableOrders = filteredOrders.filter(
+      (o) => !['rejected', 'cancelled'].includes(o.status),
+    )
+    const revenue = billableOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
     return {
       count: filteredOrders.length,
       revenue,
-      avg: filteredOrders.length ? revenue / filteredOrders.length : 0,
+      avg: billableOrders.length ? revenue / billableOrders.length : 0,
     }
   }, [filteredOrders])
 
@@ -645,6 +655,8 @@ export default function OrdersPage() {
       const slip = buildSlipData(order, {
         branding: branding && typeof branding === 'object' && !Array.isArray(branding) ? branding : null,
         branch,
+        products: branchProducts,
+        categories: branchCategories,
       })
       if (type === 'kot') {
         await printHtmlInIframe(buildKotHtml(slip))
@@ -743,6 +755,14 @@ export default function OrdersPage() {
         >
           {formatOrderId(r.id)}
         </button>
+      ),
+    },
+    {
+      header: 'Token',
+      render: (r) => (
+        <span className="font-mono text-xs">
+          {r.tokenNumber != null ? String(r.tokenNumber).padStart(4, '0') : '—'}
+        </span>
       ),
     },
     { header: 'Customer', key: 'customerName' },
@@ -1097,7 +1117,7 @@ export default function OrdersPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Track ID, customer, phone, email…"
+              placeholder="Track ID, token, customer, phone, email…"
             />
           </div>
           <div className="w-[140px] space-y-1">
@@ -1334,7 +1354,9 @@ export default function OrdersPage() {
           data={filteredOrders}
           columns={columns}
           bulkStatusOptions={canEdit
-            ? ORDER_STATUS_OPTIONS.filter((option) => option.value !== 'pending')
+            ? ORDER_STATUS_OPTIONS.filter((option) =>
+                ['received', 'confirmed', 'preparing', 'on_the_way', 'delivered'].includes(option.value),
+              )
             : undefined}
           bulkStatusCanSelect={(order) => canInlineStatus(order.status)}
           onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}
@@ -1451,8 +1473,12 @@ export default function OrdersPage() {
                       ? resolvedAddons.reduce((sum, a) => sum + a.price, 0)
                       : 0
                     const hasPricedAddons = hasAddons && addonsTotal > 0
-                    const basePrice = hasPricedAddons
-                      ? Math.max(0, Math.round((Number(item.price) - addonsTotal) * 100) / 100)
+                    const resolvedMeals = getItemMeals(item)
+                    const hasMeals = resolvedMeals.length > 0
+                    const mealsTotal = resolvedMeals.reduce((sum, m) => sum + m.price, 0)
+                    const extrasTotal = addonsTotal + mealsTotal
+                    const basePrice = extrasTotal > 0
+                      ? Math.max(0, Math.round((Number(item.price) - extrasTotal) * 100) / 100)
                       : Number(item.price)
 
                     return (
@@ -1486,6 +1512,19 @@ export default function OrdersPage() {
                                 <span>+ {addon.name} × {item.qty}</span>
                                 <span className="shrink-0 tabular-nums">
                                   {addon.price > 0 ? formatCurrency(addon.price * item.qty) : '—'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {hasMeals && (
+                          <div className="mt-2 space-y-1 border-t pt-2 text-xs text-muted-foreground">
+                            <p className="font-medium text-foreground">Make it Meal</p>
+                            {resolvedMeals.map((meal, index) => (
+                              <div key={`${meal.name}-${index}`} className="flex justify-between gap-3">
+                                <span>+ {meal.name} × {item.qty}</span>
+                                <span className="shrink-0 tabular-nums">
+                                  {meal.price > 0 ? formatCurrency(meal.price * item.qty) : '—'}
                                 </span>
                               </div>
                             ))}

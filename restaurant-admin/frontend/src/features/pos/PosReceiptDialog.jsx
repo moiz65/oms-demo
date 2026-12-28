@@ -20,6 +20,8 @@ import { useAppSelector } from '@/store/hooks'
 import {
   selectAuth,
   selectBranches,
+  selectBranchProducts,
+  selectBranchCategories,
   selectWriteBranchId,
 } from '@/store/selectors'
 import { cn } from '@/lib/utils'
@@ -38,6 +40,8 @@ export function PosReceiptDialog({
   const { token } = useAppSelector(selectAuth)
   const writeBranchId = useAppSelector(selectWriteBranchId)
   const branches = useAppSelector(selectBranches)
+  const products = useAppSelector(selectBranchProducts)
+  const categories = useAppSelector(selectBranchCategories)
   const branch = useMemo(() => {
     const list = Array.isArray(branches) ? branches : []
     return list.find((b) => b && b.id === writeBranchId) || null
@@ -76,7 +80,7 @@ export function PosReceiptDialog({
   })
 
   const slip = order
-    ? buildSlipData(order, { branding, branch, payment, tendered, change })
+    ? buildSlipData(order, { branding, branch, payment, tendered, change, products, categories })
     : null
   if (!slip) return null
 
