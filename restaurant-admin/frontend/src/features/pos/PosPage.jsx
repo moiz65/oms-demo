@@ -1913,7 +1913,7 @@ export default function PosPage() {
                   customer.channel === 'on-call' &&
                   !customer.customerAddress?.trim()
                 ) {
-                  toast.error('On call ke liye address zaroori hai')
+                  toast.error('Address is required for On call')
                   return
                 }
                 setSaveCustomer(true)
