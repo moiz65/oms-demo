@@ -24,6 +24,9 @@ export function mapCategory(row, productCount = 0) {
     name: row.name,
     slug: row.slug,
     image: row.image ?? '',
+    bannerIcon: row.banner_icon ?? '',
+    bannerIconImage: row.banner_icon_image ?? '',
+    bannerLayout: parseJson(row.banner_layout, null),
     sortOrder: Number(row.sort_order ?? 0),
     isVisible: row.is_visible == null ? true : Boolean(row.is_visible),
     productCount: Number(productCount ?? row.product_count ?? 0),
@@ -111,6 +114,7 @@ export function mapProduct(row, addons = undefined, meals = undefined) {
     addonMode: ['none', 'all', 'selected'].includes(row.addon_mode) ? row.addon_mode : 'selected',
     mealMode: ['none', 'all', 'selected'].includes(row.meal_mode) ? row.meal_mode : 'none',
     variations: normalizeMappedVariations(row.variations),
+    channelSettings: parseJson(row.channel_settings, null),
     categorySlug: row.category_slug ?? undefined,
     branchId: row.branch_id ?? null,
   }
@@ -128,6 +132,7 @@ function normalizeMappedVariations(raw) {
       name: String(v?.name || '').trim(),
       price: toNumber(v?.price),
       costPrice: v?.costPrice != null && v.costPrice !== '' ? toNumber(v.costPrice) : null,
+      channelPrices: v?.channelPrices ?? null,
       discountedPrice:
         v?.discountedPrice != null && v.discountedPrice !== ''
           ? toNumber(v.discountedPrice)
@@ -469,10 +474,11 @@ export async function findCategoryById(id) {
 
 export async function insertCategory(data) {
   await pool.query(
-    `INSERT INTO categories (id, name, slug, image, sort_order, is_visible, branch_id, branch_ids)
-     VALUES (:id, :name, :slug, :image, :sortOrder, :isVisible, :branchId, :branchIds)`,
+    `INSERT INTO categories (id, name, slug, image, banner_icon, banner_icon_image, banner_layout, sort_order, is_visible, branch_id, branch_ids)
+     VALUES (:id, :name, :slug, :image, :bannerIcon, :bannerIconImage, :bannerLayout, :sortOrder, :isVisible, :branchId, :branchIds)`,
     {
       ...data,
+      bannerLayout: data.bannerLayout == null ? null : JSON.stringify(data.bannerLayout),
       branchId: data.branchId ?? null,
       branchIds: data.branchIds == null ? null : JSON.stringify(data.branchIds),
     }
@@ -484,12 +490,14 @@ export async function updateCategoryRecord(id, data) {
   await pool.query(
     `UPDATE categories
      SET name = :name, slug = :slug, image = :image,
+         banner_icon = :bannerIcon, banner_icon_image = :bannerIconImage, banner_layout = :bannerLayout,
          sort_order = :sortOrder, is_visible = :isVisible,
          branch_id = :branchId, branch_ids = :branchIds
      WHERE id = :id`,
     {
       id,
       ...data,
+      bannerLayout: data.bannerLayout == null ? null : JSON.stringify(data.bannerLayout),
       branchId: data.branchId ?? null,
       branchIds: data.branchIds == null ? null : JSON.stringify(data.branchIds),
     }
@@ -855,17 +863,18 @@ export async function insertProduct(data) {
     `INSERT INTO products (
        id, name, category_id, brand_id, price, cost_price, discounted_price, stock, status,
        image, description, tag, rating, is_featured, sort_order, sales,
-       tax_code_id, tax_mode, addon_mode, meal_mode, variations, branch_id
+       tax_code_id, tax_mode, addon_mode, meal_mode, variations, channel_settings, branch_id
      ) VALUES (
        :id, :name, :categoryId, :brandId, :price, :costPrice, :discountedPrice, :stock, :status,
        :image, :description, :tag, :rating, :isFeatured, :sortOrder, :sales,
-       :taxCodeId, :taxMode, :addonMode, :mealMode, :variations, :branchId
+       :taxCodeId, :taxMode, :addonMode, :mealMode, :variations, :channelSettings, :branchId
      )`,
     {
       ...row,
       addonMode: row.addonMode || 'selected',
       mealMode: row.mealMode || 'none',
       variations: row.variations == null ? null : JSON.stringify(row.variations),
+      channelSettings: row.channelSettings == null ? null : JSON.stringify(row.channelSettings),
     }
   )
   if (addonIds !== undefined) {
@@ -886,7 +895,7 @@ export async function updateProductRecord(id, data) {
          status = :status, image = :image, description = :description, tag = :tag,
          rating = :rating, is_featured = :isFeatured, sort_order = :sortOrder, sales = :sales,
          tax_code_id = :taxCodeId, tax_mode = :taxMode, addon_mode = :addonMode,
-         meal_mode = :mealMode, variations = :variations, branch_id = :branchId
+         meal_mode = :mealMode, variations = :variations, channel_settings = :channelSettings, branch_id = :branchId
      WHERE id = :id`,
     {
       id,
@@ -895,6 +904,7 @@ export async function updateProductRecord(id, data) {
       mealMode: row.mealMode || 'none',
       branchId: row.branchId ?? null,
       variations: row.variations == null ? null : JSON.stringify(row.variations),
+      channelSettings: row.channelSettings == null ? null : JSON.stringify(row.channelSettings),
     }
   )
   if (addonIds !== undefined) {

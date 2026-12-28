@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Search, Utensils, Sparkles, Flame, Coffee, Cake, ChevronUp } from "lucide-react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Search, Utensils, Sparkles, Flame, Coffee, Cake, ChevronUp, Pizza, Beef, Sandwich, Soup, Salad, IceCreamCone, CupSoda } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { ProductSection } from "./ProductSection";
 import { useMenuStore } from "@/store/MenuStore";
@@ -25,6 +25,29 @@ function getCategoryIcon(slug?: string) {
     default:
       return Sparkles;
   }
+}
+
+const CATEGORY_BANNER_ICONS = {
+  utensils: Utensils,
+  sparkles: Sparkles,
+  flame: Flame,
+  coffee: Coffee,
+  cake: Cake,
+  pizza: Pizza,
+  beef: Beef,
+  sandwich: Sandwich,
+  soup: Soup,
+  salad: Salad,
+  "ice-cream": IceCreamCone,
+  drink: CupSoda,
+};
+
+function resolveCategoryIcon(category: MenuCategory) {
+  if (category.bannerIcon === "none") return null;
+  if (category.bannerIcon && Object.prototype.hasOwnProperty.call(CATEGORY_BANNER_ICONS, category.bannerIcon)) {
+    return CATEGORY_BANNER_ICONS[category.bannerIcon as keyof typeof CATEGORY_BANNER_ICONS];
+  }
+  return getCategoryIcon(category.slug);
 }
 
 export function FeaturedProducts() {
@@ -187,12 +210,18 @@ export function FeaturedProducts() {
         ) : (
           <div className="space-y-12">
             {categorySubsections.map(({ category, products }) => {
-              const Icon = getCategoryIcon(category.slug);
+              const Icon = resolveCategoryIcon(category);
               const backgroundImage = resolveMediaUrl(category.image);
+              const iconImage = resolveMediaUrl(category.bannerIconImage);
+              const bannerLayout = category.bannerLayout;
+              const bannerStyle = {
+                "--banner-mobile-height": bannerLayout?.mobileHeight ? `${bannerLayout.mobileHeight}px` : "auto",
+                "--banner-desktop-height": bannerLayout?.desktopHeight ? `${bannerLayout.desktopHeight}px` : "auto",
+              } as CSSProperties;
 
               return (
                 <div key={category.id} id={`category-${category.slug || category.id}`} className="theme-scroll-clear">
-                  <div className={`relative rounded-3xl p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${backgroundImage ? "bg-transparent" : "bg-gradient-to-r from-primary via-primary/95 to-primary/40"}`}>
+                  <div style={bannerStyle} className={`relative rounded-3xl p-6 sm:p-8 text-primary-foreground overflow-hidden shadow-xl mb-6 flex h-[var(--banner-mobile-height)] sm:h-[var(--banner-desktop-height)] ${backgroundImage ? "bg-transparent" : "bg-gradient-to-r from-primary via-primary/95 to-primary/40"}`}>
                     {backgroundImage ? (
                       <img
                         src={backgroundImage}
@@ -201,25 +230,42 @@ export function FeaturedProducts() {
                         className="absolute inset-0 h-full w-full object-cover"
                       />
                     ) : null}
-                    <div className={`relative z-10 ${backgroundImage ? "rounded-2xl p-4" : ""}`}>
-                      <span className={`text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border mb-2 inline-block ${backgroundImage ? "bg-white/15 text-white border-white/20" : "bg-primary-foreground/15 text-primary-foreground border-primary-foreground/20"}`}>
-                        CATEGORY SELECTION
-                      </span>
-                      <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display ${backgroundImage ? "text-white" : "text-primary-foreground"}`}>
-                        {category.name} RANGE
-                      </h2>
-                      <p className={`text-xs sm:text-sm mt-1 max-w-xl ${backgroundImage ? "text-white/80" : "text-primary-foreground/80"}`}>
-                        Handcrafted with signature ingredients — order online for quick Karachi delivery.
-                      </p>
+                    <div
+                      tabIndex={bannerLayout?.mobileHeight || bannerLayout?.desktopHeight ? 0 : undefined}
+                      aria-label={bannerLayout?.mobileHeight || bannerLayout?.desktopHeight ? `${category.name} banner content` : undefined}
+                      className="relative z-10 min-h-0 min-w-0 flex-1 overflow-y-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      <div className={backgroundImage ? "rounded-2xl p-4" : ""}>
+                        {bannerLayout?.showLabel !== false && (
+                          <span className={`text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full border mb-2 inline-block ${backgroundImage ? "bg-white/15 text-white border-white/20" : "bg-primary-foreground/15 text-primary-foreground border-primary-foreground/20"}`}>
+                            CATEGORY SELECTION
+                          </span>
+                        )}
+                        {bannerLayout?.showName !== false ? (
+                          <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight uppercase font-display ${backgroundImage ? "text-white" : "text-primary-foreground"}`}>
+                            {category.name} RANGE
+                          </h2>
+                        ) : <h2 className="sr-only">{category.name}</h2>}
+                        {bannerLayout?.showDescription !== false && (
+                          <p className={`text-xs sm:text-sm mt-1 max-w-xl ${backgroundImage ? "text-white/80" : "text-primary-foreground/80"}`}>
+                            Handcrafted with signature ingredients — order online for quick Karachi delivery.
+                          </p>
+                        )}
+                      </div>
+                      {bannerLayout?.showCount !== false && (
+                        <div className="shrink-0 flex items-center gap-2">
+                          <span className={`text-xs font-bold px-3 py-1.5 rounded-full shadow-md ${backgroundImage ? "bg-white text-black" : "bg-primary-foreground text-primary"}`}>
+                            {products.length} {products.length === 1 ? "Item" : "Items"}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="relative z-10 shrink-0 flex items-center gap-2">
-                      <span className={`text-xs font-bold px-3 py-1.5 rounded-full shadow-md ${backgroundImage ? "bg-white text-black" : "bg-primary-foreground text-primary"}`}>
-                        {products.length} {products.length === 1 ? "Item" : "Items"}
-                      </span>
-                    </div>
-
-                    <Icon className={`absolute -right-4 -bottom-6 h-36 w-36 pointer-events-none ${backgroundImage ? "text-white/10" : "text-primary-foreground/10"}`} />
+                    {bannerLayout?.showIcon === false ? null : iconImage ? (
+                      <img src={iconImage} alt="" aria-hidden="true" className="absolute -right-4 -bottom-6 h-36 w-36 object-contain opacity-20 pointer-events-none" />
+                    ) : Icon ? (
+                      <Icon aria-hidden="true" className={`absolute -right-4 -bottom-6 h-36 w-36 pointer-events-none ${backgroundImage ? "text-white/10" : "text-primary-foreground/10"}`} />
+                    ) : null}
                   </div>
 
                   <ProductSection

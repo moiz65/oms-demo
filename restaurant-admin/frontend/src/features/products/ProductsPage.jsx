@@ -70,12 +70,29 @@ import { ProductImportDialog } from '@/features/products/ProductImportDialog'
 const UNLIMITED_STOCK = -1
 
 const NONE = '__none__'
+const PRODUCT_CHANNELS = [
+  { id: 'pos', label: 'POS / On call' },
+  { id: 'website', label: 'Website' },
+  { id: 'foodpanda', label: 'Foodpanda' },
+]
+
+function channelFormSettings(settings) {
+  return Object.fromEntries(PRODUCT_CHANNELS.map(({ id }) => [id, {
+    enabled: settings?.[id]?.enabled !== false,
+    price: settings?.[id]?.price != null ? String(settings[id].price) : '',
+  }]))
+}
+
+function channelPriceForm(prices) {
+  return Object.fromEntries(PRODUCT_CHANNELS.map(({ id }) => [id, prices?.[id] != null ? String(prices[id]) : '']))
+}
 
 const emptyForm = {
   name: '',
   categoryId: '',
   brandId: '',
   price: '',
+  channelSettings: channelFormSettings(null),
   costPrice: '',
   discountId: '',
   discountedPrice: '',
@@ -283,6 +300,7 @@ export default function ProductsPage() {
       categoryId: product.categoryId || '',
       brandId: product.brandId || '',
       price,
+      channelSettings: channelFormSettings(product.channelSettings),
       costPrice: product.costPrice != null ? String(product.costPrice) : '',
       discountId,
       discountedPrice: sale,
@@ -304,6 +322,7 @@ export default function ProductsPage() {
             name: v.name || '',
             price: String(v.price ?? ''),
             costPrice: v.costPrice != null ? String(v.costPrice) : '',
+            channelPrices: channelPriceForm(v.channelPrices),
           }))
         : [],
       taxCodeId: product.taxCodeId || '',
@@ -348,6 +367,14 @@ export default function ProductsPage() {
       toast.error('Cost prices must be non-negative amounts')
       return
     }
+    const channelPrices = [
+      ...PRODUCT_CHANNELS.map(({ id }) => form.channelSettings[id].price),
+      ...form.variations.flatMap((v) => PRODUCT_CHANNELS.map(({ id }) => v.channelPrices?.[id] ?? '')),
+    ]
+    if (channelPrices.some((value) => value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 9999999999.99))) {
+      toast.error('Channel prices must be non-negative amounts')
+      return
+    }
     if (!token) return
     setSaving(true)
     const payload = {
@@ -355,6 +382,7 @@ export default function ProductsPage() {
       categoryId: form.categoryId || null,
       brandId: form.brandId || null,
       price: parseFloat(form.price) || 0,
+      channelSettings: form.channelSettings,
       costPrice: form.costPrice === '' ? null : Number(form.costPrice),
       // No discount selected → never keep a stale sale price
       discountedPrice:
@@ -379,6 +407,7 @@ export default function ProductsPage() {
           name: String(v.name).trim(),
           price: parseFloat(v.price) || 0,
           costPrice: v.costPrice === '' ? null : Number(v.costPrice),
+          channelPrices: v.channelPrices || {},
         })),
     }
     if (form.addonMode === 'selected') {
@@ -759,6 +788,35 @@ export default function ProductsPage() {
           </div>
         </FormSection>
 
+        <FormSection title="Sales channels" description="Choose where this product is available. Leave a channel price blank to use the selling price above. The main status and stock still apply everywhere.">
+          <div className="space-y-3">
+            {PRODUCT_CHANNELS.map(({ id, label }) => (
+              <div key={id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+                <Switch
+                  checked={form.channelSettings[id].enabled}
+                  onCheckedChange={(enabled) => setForm((prev) => ({
+                    ...prev,
+                    channelSettings: { ...prev.channelSettings, [id]: { ...prev.channelSettings[id], enabled } },
+                  }))}
+                  aria-label={`Enable ${label}`}
+                />
+                <Label className="min-w-28 flex-1">{label}</Label>
+                <Input
+                  type="number" min="0" step="0.01"
+                  className="w-36"
+                  aria-label={`${label} price`}
+                  placeholder="Default price"
+                  value={form.channelSettings[id].price}
+                  onChange={(e) => setForm((prev) => ({
+                    ...prev,
+                    channelSettings: { ...prev.channelSettings, [id]: { ...prev.channelSettings[id], price: e.target.value } },
+                  }))}
+                />
+              </div>
+            ))}
+          </div>
+        </FormSection>
+
         <FormSection
           title="Pricing"
           description="Create discounts under Marketing → Discounts, then pick one here."
@@ -972,7 +1030,7 @@ export default function ProductsPage() {
         >
           <div className="space-y-2">
             {(form.variations || []).map((v, idx) => (
-              <div key={v.id || idx} className="grid grid-cols-[1fr_100px_100px_auto] gap-2 items-end">
+              <div key={v.id || idx} className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end rounded-lg border p-3">
                 <div className="grid gap-1">
                   <Label className="text-xs text-muted-foreground">Name</Label>
                   <Input
@@ -1015,6 +1073,21 @@ export default function ProductsPage() {
                     placeholder="Unknown"
                   />
                 </div>
+                {PRODUCT_CHANNELS.map(({ id, label }) => (
+                  <div key={id} className="grid gap-1">
+                    <Label className="text-xs text-muted-foreground">{label} price</Label>
+                    <Input
+                      type="number" min="0" step="0.01"
+                      value={v.channelPrices?.[id] ?? ''}
+                      placeholder="Default price"
+                      onChange={(e) => {
+                        const next = [...form.variations]
+                        next[idx] = { ...next[idx], channelPrices: { ...next[idx].channelPrices, [id]: e.target.value } }
+                        setForm({ ...form, variations: next })
+                      }}
+                    />
+                  </div>
+                ))}
                 <Button
                   type="button"
                   variant="ghost"
@@ -1044,6 +1117,7 @@ export default function ProductsPage() {
                       name: '',
                       price: '',
                       costPrice: '',
+                      channelPrices: channelPriceForm(null),
                     },
                   ],
                 })

@@ -499,6 +499,17 @@ export type MenuCategory = {
   name: string;
   slug: string;
   image?: string;
+  bannerIcon?: string;
+  bannerIconImage?: string;
+  bannerLayout?: {
+    showLabel?: boolean;
+    showName?: boolean;
+    showDescription?: boolean;
+    showCount?: boolean;
+    showIcon?: boolean;
+    mobileHeight?: number | null;
+    desktopHeight?: number | null;
+  } | null;
   sortOrder: number;
   productCount?: number;
 };

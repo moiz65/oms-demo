@@ -84,7 +84,9 @@ export const listProducts = wrap(async (req, res) => {
   const permissions = req.user?.permissions || []
   const canSeeCost = req.authType === 'jwt' &&
     (userHasPermission(permissions, 'products.view') || userHasPermission(permissions, 'products.manage'))
-  sendSuccess(res, { products: canSeeCost ? products : products.map(catalogService.withoutProductCost) })
+  sendSuccess(res, { products: canSeeCost ? products : products.map((product) =>
+    catalogService.withoutProductCost(product, { includeChannels: req.authType === 'jwt' }),
+  ) })
 })
 export const createProduct = wrap(async (req, res) => {
   const product = await catalogService.createProduct(req.body)

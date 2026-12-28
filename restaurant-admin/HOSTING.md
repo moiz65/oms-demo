@@ -23,6 +23,10 @@ cp .env.example .env
 
 Image uploads use Cloudinary when configured and the API's `/uploads` route otherwise. Locally uploaded email banners and logos are embedded in customer emails, so the API does not need to be publicly reachable over HTTPS for email images.
 
+In **Settings → Website Theme → Brand**, select a category to set its banner image, choose or upload a decorative icon, show or hide individual banner elements, and set separate mobile and desktop heights (80–800 px, or blank for automatic). Save changes to publish; editing requires both `settings.manage` and `products.manage`. Run database migrations before using these category banner settings.
+
+Run database migrations before using product sales channels. In **Products**, the Sales channels section controls POS (including on-call), Website and Foodpanda availability and optional list-price overrides; variation overrides are configured per variation. Blank overrides retain existing prices, and existing products remain enabled for all channels. The normal product status and stock still apply. Website category discounts and POS discounts are calculated on the corresponding channel prices; Foodpanda uses POS discount rules. Deals containing a channel-disabled product are hidden on that channel. POS channel changes require an empty or held cart.
+
 Run `npm run db:migrate --prefix backend` before deploying product and order-item cost fields, then restart the backend. Cost prices may be left blank when unknown; product and variation selling prices control checkout prices.
 
 Profit summaries require `reports.view`. They use delivered order totals, including tax and delivery, less product costs captured when an order is placed; net profit also subtracts recorded expenses. Older orders use current product costs where identifiable and are marked estimated. Missing costs, variations without a recorded selection, deals and uncosted extras make profit unavailable rather than assuming zero. The public website API key cannot access P&L or profit summaries.

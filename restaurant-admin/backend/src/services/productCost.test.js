@@ -10,7 +10,7 @@ test('product and variation costs are stored, preserved and hidden from POS-only
     if (sql.includes('INSERT INTO products') || sql.includes('UPDATE products')) {
       row = {
         id: params.id, name: params.name, price: params.price, cost_price: params.costPrice,
-        variations: params.variations, stock: params.stock, status: params.status,
+        variations: params.variations, channel_settings: params.channelSettings, stock: params.stock, status: params.status,
       }
       return [{ affectedRows: 1 }]
     }
@@ -24,7 +24,8 @@ test('product and variation costs are stored, preserved and hidden from POS-only
 
   const created = await createProduct({
     id: 'p1', name: 'Pizza', price: 200, costPrice: 75.5, stock: -1,
-    variations: [{ id: 'full', name: 'Full', price: 200, costPrice: 90 }],
+    channelSettings: { pos: { enabled: false }, website: { price: 300 }, foodpanda: { price: 350 } },
+    variations: [{ id: 'full', name: 'Full', price: 200, costPrice: 90, channelPrices: { website: 250 } }],
   })
   assert.equal(created.costPrice, 75.5)
   assert.equal(created.variations[0].costPrice, 90)
@@ -34,8 +35,12 @@ test('product and variation costs are stored, preserved and hidden from POS-only
   assert.equal(updated.costPrice, 75.5)
   assert.equal(updated.variations[0].costPrice, 90)
   assert.equal(updated.variations[0].id, 'full')
+  assert.equal(updated.channelSettings.pos.enabled, false)
+  assert.equal(updated.channelSettings.foodpanda.price, 350)
+  assert.equal(updated.variations[0].channelPrices.website, 250)
   await assert.rejects(updateProduct('p1', { costPrice: -1 }), /Cost price/)
   await assert.rejects(updateProduct('p1', { costPrice: ' ' }), /Cost price/)
+  await assert.rejects(updateProduct('p1', { channelSettings: { website: { price: -1 } } }), /Channel price/)
 
   const publicProduct = withoutProductCost(updated)
   assert.equal('costPrice' in publicProduct, false)
@@ -53,7 +58,10 @@ test('product and variation costs are stored, preserved and hidden from POS-only
     return result.data.products[0]
   }
   assert.equal((await responseFor(['products.view'])).costPrice, 75.5)
-  assert.equal('costPrice' in (await responseFor(['pos.view'])), false)
+  const posProduct = await responseFor(['pos.view'])
+  assert.equal('costPrice' in posProduct, false)
+  assert.equal(posProduct.channelSettings.foodpanda.price, 350)
+  assert.equal(posProduct.variations[0].channelPrices.website, 250)
 
   let response
   let error

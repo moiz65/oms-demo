@@ -74,6 +74,7 @@ import { addHold, loadHolds, removeHold } from './posHold'
 import { computePosCartTax, taxFieldsFromProduct } from './posTax'
 import { PosReceiptDialog } from './PosReceiptDialog'
 import { PosCheckoutDialog } from './PosCheckoutDialog'
+import { isDealEnabledForChannel, priceProductForChannel } from '@/lib/channelProducts'
 
 const WALK_IN = {
   customerId: '',
@@ -204,12 +205,7 @@ export default function PosPage() {
   const cardOffers = useAppSelector(selectBranchCardOffers)
   const catalogAddons = useAppSelector(selectBranchAddons)
   const catalogMeals = useAppSelector(selectBranchMeals)
-  const catalogDeals = useAppSelector(selectBranchDeals)
-  const products = useMemo(
-    () => applyChannelDiscounts(baseProducts || [], categories || [], discountRules || [], 'pos', writeBranchId),
-    [baseProducts, categories, discountRules, writeBranchId],
-  )
-
+  const branchDeals = useAppSelector(selectBranchDeals)
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('all')
   const [brandId, setBrandId] = useState('all')
@@ -218,6 +214,17 @@ export default function PosPage() {
   // { product, variation, addonIds, mealIds } while the add-on/meal picker is open
   const [optionsDraft, setOptionsDraft] = useState(null)
   const [customer, setCustomer] = useState({ ...WALK_IN })
+  const productChannel = customer.channel === 'foodpanda' ? 'foodpanda' : 'pos'
+  const catalogDeals = useMemo(() => {
+    const productsById = new Map((baseProducts || []).map((product) => [product.id, product]))
+    return (branchDeals || []).filter((deal) => isDealEnabledForChannel(deal, productsById, productChannel))
+  }, [baseProducts, branchDeals, productChannel])
+  const products = useMemo(() => {
+    const channelProducts = (baseProducts || [])
+      .filter((product) => product.channelSettings?.[productChannel]?.enabled !== false)
+      .map((product) => priceProductForChannel(product, productChannel))
+    return applyChannelDiscounts(channelProducts, categories || [], discountRules || [], 'pos', writeBranchId)
+  }, [baseProducts, categories, discountRules, writeBranchId, productChannel])
   const [discount, setDiscount] = useState('')
   const [discountType, setDiscountType] = useState('fixed') // 'fixed' | 'percent'
   const [shipping, setShipping] = useState('')
@@ -1032,8 +1039,16 @@ export default function PosPage() {
   }
 
   const selectChannel = (channel) => {
+    if (channel !== (customer.channel || 'walk-in') && cart.length) {
+      toast.error('Clear or hold the current cart before changing the order channel')
+      return
+    }
+    if (channel !== (customer.channel || 'walk-in')) {
+      setCategoryId('all')
+      setBrandId('all')
+    }
     if (channel === 'walk-in') {
-      switchToWalkIn()
+      selectChannel('walk-in')
       return
     }
     setSaveCustomer(true)
@@ -1449,6 +1464,7 @@ export default function PosPage() {
 
         {/* Catalog */}
         <section className="flex min-h-[420px] w-full min-w-0 flex-col gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm lg:min-h-0">
+          <p className="shrink-0 text-sm font-medium">{productChannel === 'foodpanda' ? 'Foodpanda products' : 'POS products'}</p>
           <div className="relative shrink-0">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input

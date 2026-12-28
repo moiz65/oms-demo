@@ -3,26 +3,38 @@ import { toast } from 'sonner'
 import {
   ArrowDown,
   ArrowUp,
+  Beef,
+  Cake,
   Check,
+  Coffee,
+  CupSoda,
   ExternalLink,
+  Flame,
+  IceCreamCone,
   LayoutGrid,
   Loader2,
   Monitor,
   PanelBottom,
   Palette,
+  Pizza,
   RefreshCw,
   RotateCcw,
+  Salad,
+  Sandwich,
   SlidersHorizontal,
   Smartphone,
+  Soup,
   Sparkles,
   Type,
   Upload,
+  Utensils,
 } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
@@ -37,12 +49,28 @@ import { usePermission } from '@/hooks/usePermission'
 import { cn } from '@/lib/utils'
 import { LayoutGallery } from '@/components/theme/LayoutGallery'
 import { resolveActivePresetId, toServerPresetId, withModernThemes } from '@/components/theme/modernThemes'
+import { getBannerLayout, stageCategoryBanner } from '@/lib/categoryBannerDrafts'
 
 const WEBSITE_URL = (import.meta.env.VITE_WEBSITE_URL || 'http://localhost:8080').replace(/\/$/, '')
 const PREVIEW_MESSAGE = 'restaurant-theme-preview'
 const PREVIEW_READY_MESSAGE = 'restaurant-theme-preview-ready'
 const PREVIEW_REQUEST_MESSAGE = 'restaurant-theme-preview-request'
 const RELOAD_DEBOUNCE_MS = 250
+const CATEGORY_BANNER_ICONS = [
+  { value: 'utensils', label: 'Utensils', Icon: Utensils },
+  { value: 'sparkles', label: 'Sparkles', Icon: Sparkles },
+  { value: 'flame', label: 'Flame', Icon: Flame },
+  { value: 'coffee', label: 'Coffee', Icon: Coffee },
+  { value: 'cake', label: 'Cake', Icon: Cake },
+  { value: 'pizza', label: 'Pizza', Icon: Pizza },
+  { value: 'beef', label: 'Burger', Icon: Beef },
+  { value: 'sandwich', label: 'Sandwich', Icon: Sandwich },
+  { value: 'soup', label: 'Soup', Icon: Soup },
+  { value: 'salad', label: 'Salad', Icon: Salad },
+  { value: 'ice-cream', label: 'Ice cream', Icon: IceCreamCone },
+  { value: 'drink', label: 'Drink', Icon: CupSoda },
+  { value: 'none', label: 'No icon', Icon: null },
+]
 
 const emptyTokens = {
   primary: '',
@@ -775,7 +803,7 @@ function LogoField({ value, disabled, onChange, token, onUploadChange }) {
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <Label>Brand logo</Label>
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -984,13 +1012,15 @@ function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage,
   const branchId = useAppSelector(selectSelectedBranchId)
   const { can, canManage } = usePermission()
   const canView = can('products.view') || can('pos.view')
-  const canEdit = canManage('products') && canSave
+  const canEditProducts = canManage('products')
+  const canEdit = canEditProducts && canSave
   const [categories, setCategories] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const inputRef = useRef(null)
+  const iconInputRef = useRef(null)
 
   useEffect(() => {
     if (!token || !canView) return undefined
@@ -1014,7 +1044,14 @@ function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage,
 
   const category = savedCategories[selectedId] || categories.find((item) => item.id === selectedId)
   const imageValue = drafts[selectedId]?.image ?? category?.image
+  const iconValue = drafts[selectedId]?.bannerIcon ?? category?.bannerIcon ?? ''
+  const iconImageValue = drafts[selectedId]?.bannerIconImage ?? category?.bannerIconImage ?? ''
+  const bannerLayout = getBannerLayout(drafts[selectedId]?.bannerLayout ?? category?.bannerLayout)
   const image = resolveMediaUrl(imageValue)
+  const iconImage = resolveMediaUrl(iconImageValue)
+  const SelectedIcon = CATEGORY_BANNER_ICONS.find((item) => item.value === iconValue)?.Icon
+  const supportedImage = (file) =>
+    /^image\/(jpeg|png|webp|gif)$/i.test(file.type) && /\.(jpe?g|png|webp|gif)$/i.test(file.name)
 
   const handleUpload = async (event) => {
     const input = event.target
@@ -1029,7 +1066,7 @@ function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage,
     onUploadChange(1)
     try {
       const url = await uploadCatalogImage(token, file)
-      onStage(category, url)
+      onStage(category, { image: url })
       toast.message('Category banner ready — press Save changes to publish')
     } catch (err) {
       toast.error(err.message || 'Failed to upload category banner')
@@ -1042,11 +1079,35 @@ function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage,
 
   const handleRemove = () => {
     if (!category || !token || !canEdit) return
-    onStage(category, '')
+    onStage(category, { image: '' })
+  }
+
+  const handleIconUpload = async (event) => {
+    const input = event.target
+    const file = input.files?.[0]
+    if (!file || !category || !token || !canEdit) return
+    if (!supportedImage(file)) {
+      toast.error('Choose a JPG, PNG, WebP or GIF image')
+      input.value = ''
+      return
+    }
+    setBusy(true)
+    onUploadChange(1)
+    try {
+      const url = await uploadCatalogImage(token, file)
+      onStage(category, { bannerIconImage: url })
+      toast.message('Category icon ready — press Save changes to publish')
+    } catch (err) {
+      toast.error(err.message || 'Failed to upload category icon')
+    } finally {
+      setBusy(false)
+      onUploadChange(-1)
+      input.value = ''
+    }
   }
 
   return (
-    <div className="grid gap-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border border-border/70 bg-muted/20 p-3">
       <div>
         <Label>Category banner image</Label>
         <p className="mt-1 text-[11px] text-muted-foreground">
@@ -1064,7 +1125,7 @@ function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage,
       ) : (
         <>
           <Select value={selectedId} onValueChange={setSelectedId} disabled={busy}>
-            <SelectTrigger aria-label="Select category"><SelectValue placeholder="Select a category" /></SelectTrigger>
+            <SelectTrigger aria-label="Select category" className="w-full min-w-0 [&_[data-slot=select-value]]:min-w-0"><SelectValue placeholder="Select a category" /></SelectTrigger>
             <SelectContent>
               {categories.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
@@ -1092,7 +1153,71 @@ function CategoryBannerField({ token, canSave, drafts, savedCategories, onStage,
                   </Button>
                 ) : null}
               </div>
-              {!canEdit ? <p className="text-xs text-muted-foreground">Products and settings manage permissions are required to change images here.</p> : null}
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t pt-3">
+                <Label>Banner content</Label>
+                {[
+                  ['showLabel', 'Category selection label'],
+                  ['showName', 'Category name'],
+                  ['showDescription', 'Description'],
+                  ['showCount', 'Item count'],
+                  ['showIcon', 'Decorative icon'],
+                ].map(([key, label]) => (
+                  <div key={key} className="flex items-center justify-between gap-3">
+                    <Label htmlFor={`banner-${key}`}>{label}</Label>
+                    <Switch
+                      id={`banner-${key}`}
+                      checked={bannerLayout[key]}
+                      disabled={!canEdit || busy}
+                      onCheckedChange={(checked) => onStage(category, { bannerLayout: { ...bannerLayout, [key]: checked } })}
+                    />
+                  </div>
+                ))}
+                <div className="grid grid-cols-2 gap-3">
+                  {[['mobileHeight', 'Mobile height'], ['desktopHeight', 'Desktop height']].map(([key, label]) => (
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1" key={key}>
+                      <Label htmlFor={`banner-${key}`}>{label} (px)</Label>
+                      <Input
+                        id={`banner-${key}`}
+                        type="number" min="80" max="800" step="1"
+                        placeholder="Auto"
+                        value={bannerLayout[key]}
+                        disabled={!canEdit || busy}
+                        onChange={(event) => onStage(category, { bannerLayout: { ...bannerLayout, [key]: event.target.value } })}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">Leave height blank for automatic sizing. Set 80–800 px; content scrolls if it does not fit.</p>
+              </div>
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t pt-3">
+                <Label>Category banner icon</Label>
+                <p className="text-xs text-muted-foreground">Select an icon or upload a JPG, PNG, WebP or GIF. An uploaded image replaces the selected icon.</p>
+                <Select
+                  value={iconValue || 'auto'}
+                  disabled={!canEdit || busy}
+                  onValueChange={(value) => onStage(category, { bannerIcon: value === 'auto' ? '' : value, bannerIconImage: '' })}
+                >
+                  <SelectTrigger aria-label="Select category banner icon" className="w-full min-w-0 [&_[data-slot=select-value]]:min-w-0"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Automatic (category default)</SelectItem>
+                    {CATEGORY_BANNER_ICONS.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <div className="flex flex-wrap items-center gap-2">
+                  {iconImage ? <img src={iconImage} alt="Category icon preview" className="h-12 w-12 rounded border object-contain p-1" /> : SelectedIcon ? <SelectedIcon aria-label="Selected icon preview" className="h-10 w-10 text-primary" /> : null}
+                  <Button type="button" variant="outline" size="sm" disabled={!canEdit || busy} onClick={() => iconInputRef.current?.click()}>
+                    {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                    Upload icon
+                  </Button>
+                  <Input ref={iconInputRef} type="file" accept=".jpg,.jpeg,.png,.webp,.gif" className="hidden" disabled={!canEdit || busy} onChange={handleIconUpload} />
+                  {iconImageValue ? (
+                    <Button type="button" variant="outline" size="sm" disabled={!canEdit || busy} onClick={() => onStage(category, { bannerIconImage: '' })}>
+                      Remove icon image
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              {!canEditProducts || !canManage('settings') ? <p className="text-xs text-muted-foreground">Products and settings manage permissions are required to change this category banner.</p> : null}
             </>
           ) : null}
         </>
@@ -1112,7 +1237,7 @@ function LogoDimensionField({ label, value, disabled, onChange }) {
   const updateUnit = (unit) => onChange(`${Math.min(size.value, unit === '%' || unit === 'vh' ? 100 : 9999)}${unit}`)
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <Label>{label}</Label>
       <div className="grid grid-cols-[minmax(0,1fr)_88px] gap-2">
         <Input
@@ -1433,17 +1558,21 @@ export default function ThemePage() {
     })
   }
 
-  const stageCategoryImage = (category, image) => {
-    setCategoryDrafts((current) => {
-      const next = { ...current }
-      if (image === (category.image || '')) delete next[category.id]
-      else next[category.id] = { category, image }
-      return next
-    })
+  const handleStageCategoryBanner = (category, changes) => {
+    setCategoryDrafts((current) => stageCategoryBanner(current, category, changes))
   }
 
   const handleSave = async () => {
     if (!canEdit || !token || saving || applyingPreset || activeUploads || !isDirty) return
+    for (const draft of Object.values(categoryDrafts)) {
+      for (const key of ['mobileHeight', 'desktopHeight']) {
+        const height = draft.bannerLayout?.[key]
+        if (height !== undefined && height !== '' && (!Number.isInteger(Number(height)) || Number(height) < 80 || Number(height) > 800)) {
+          toast.error('Banner heights must be whole numbers between 80 and 800 pixels.')
+          return
+        }
+      }
+    }
     const before = { tokens, layout }
     let savedAny = false
     setSaving(true)
@@ -1459,11 +1588,8 @@ export default function ThemePage() {
         applyPayload(settings, before)
         savedAny = true
       }
-      for (const draft of Object.values(categoryDrafts)) {
-        const updated = await updateCategoryRequest(token, draft.category.id, {
-          image: draft.image,
-          slug: draft.category.slug,
-        })
+      for (const [id, draft] of Object.entries(categoryDrafts)) {
+        const updated = await updateCategoryRequest(token, id, draft)
         dispatch(updateCategory(updated))
         setSavedCategories((current) => ({ ...current, [updated.id]: updated }))
         setCategoryDrafts((current) => {
@@ -1747,12 +1873,13 @@ export default function ThemePage() {
                 </TabsContent>
 
                 <TabsContent value="brand" className="mt-0 outline-none">
-                  <div className="grid gap-3">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
                     <CategoryBannerField
                       token={token}
+                      canSave={canEdit && !saving && !applyingPreset}
                       drafts={categoryDrafts}
                       savedCategories={savedCategories}
-                      onStage={stageCategoryImage}
+                      onStage={handleStageCategoryBanner}
                       onUploadChange={(delta) => setActiveUploads((count) => count + delta)}
                     />
                     <LogoField
@@ -1773,7 +1900,7 @@ export default function ThemePage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
                       <LogoDimensionField
                         label="Logo width"
                         value={tokens.logoWidth || '3.75rem'}
@@ -1787,7 +1914,7 @@ export default function ThemePage() {
                         onChange={(value) => setTokens((prev) => ({ ...prev, logoHeight: value }))}
                       />
                     </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
                       <div className="grid gap-2">
                         <Label>Logo fit</Label>
                         <Select value={layout.logoFit || 'contain'} disabled={!canEdit} onValueChange={(v) => setLayout((prev) => ({ ...prev, logoFit: v }))}>

@@ -313,6 +313,9 @@ export async function createOrder(payload) {
     couponCode: payload.couponCode || null,
     branchId: payload.branchId || null,
     trustClientPrices,
+    productChannel: source === 'admin' && !payload.importMode
+      ? normalizeChannel(payload.channel) === 'foodpanda' ? 'foodpanda' : 'pos'
+      : null,
     deliveryType,
     shippingMethodId: payload.shippingMethodId || null,
     deliveryAreaId: payload.deliveryAreaId || null,
