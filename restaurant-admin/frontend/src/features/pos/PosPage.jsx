@@ -205,6 +205,12 @@ export default function PosPage() {
   const cardOffers = useAppSelector(selectBranchCardOffers)
   const catalogAddons = useAppSelector(selectBranchAddons)
   const catalogMeals = useAppSelector(selectBranchMeals)
+  // const catalogDeals = useAppSelector(selectBranchDeals)
+  // const products = useMemo(
+  //   () => applyChannelDiscounts(baseProducts || [], categories || [], discountRules || [], 'pos', writeBranchId),
+  //   [baseProducts, categories, discountRules, writeBranchId],
+  // )
+
   const branchDeals = useAppSelector(selectBranchDeals)
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('all')
@@ -529,7 +535,7 @@ export default function PosPage() {
           `Channel: ${channelLabelOf(customer.channel)}`,
           instructions.trim() ? `Instructions: ${instructions.trim()}` : null,
         ].filter(Boolean).join('\n'),
-      }, { includeAllItems: true })
+      }, { includeAllItems: true, products, categories })
       await printHtmlInIframe(buildKotHtml(slip))
     } catch (err) {
       toast.error(err.message || 'KOT print failed')

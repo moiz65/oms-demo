@@ -38,6 +38,24 @@ test('customer copy shows unit price beside the quantity-multiplied amount', () 
   assert.doesNotMatch(buildKotHtml(slip), /Unit Price/)
 })
 
+test('prints burgers and fries before drinks and preserves order within groups', () => {
+  const slip = buildSlipData({
+    items: [
+      { name: 'Pepsi', qty: 1, price: 120 },
+      { name: 'Zinger Burger', qty: 1, price: 450 },
+      { name: 'Fries', qty: 2, price: 180 },
+      { name: 'Coke', qty: 1, price: 120 },
+    ],
+  })
+
+  assert.deepEqual(slip.items.map((item) => item.name), [
+    'Zinger Burger',
+    'Fries',
+    'Pepsi',
+    'Coke',
+  ])
+})
+
 test('prints Make it Meal selections on customer and KOT copies', () => {
   const order = {
     items: [

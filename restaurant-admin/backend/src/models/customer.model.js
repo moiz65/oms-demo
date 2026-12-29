@@ -72,7 +72,7 @@ export async function refreshCustomerStats(connection, customerId) {
        spent = COALESCE((
          SELECT SUM(total) FROM orders o
          WHERE o.customer_id = c.id
-           AND o.status NOT IN ('rejected', 'cancelled')
+           AND o.status = 'delivered'
        ), 0)
      WHERE c.id = :customerId`,
     { customerId }

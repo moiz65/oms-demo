@@ -68,6 +68,8 @@ import {
   selectOrders,
   selectSalesMetrics,
   selectSelectedBranchId,
+  selectBranchProducts,
+  selectBranchCategories,
 } from '@/store/selectors'
 import { formatCurrency, formatDate, formatDateTime, formatOrderId } from '@/lib/formatters'
 import { apiBranchParams, isDemoRecord } from '@/lib/branches'
@@ -263,6 +265,8 @@ export default function OrdersPage() {
   const branches = useAppSelector(selectAccessibleActiveBranches)
   const businessDayBranches = useAppSelector(selectAccessibleBranches)
   const branchAddons = useAppSelector(selectBranchAddons)
+  const branchProducts = useAppSelector(selectBranchProducts)
+  const branchCategories = useAppSelector(selectBranchCategories)
   const { token } = useAppSelector(selectAuth)
   const { canManage, permissions } = usePermission()
   const canEdit = canManage('orders')
@@ -364,6 +368,8 @@ export default function OrdersPage() {
         const hay = [
           o.id,
           formatOrderId(o.id),
+          o.tokenNumber,
+          o.tokenNumber != null ? String(o.tokenNumber).padStart(4, '0') : '',
           o.customerName,
           o.customerEmail,
           o.customerPhone,
@@ -416,11 +422,14 @@ export default function OrdersPage() {
   }
 
   const filteredSummary = useMemo(() => {
-    const revenue = filteredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+    const billableOrders = filteredOrders.filter(
+      (o) => !['rejected', 'cancelled'].includes(o.status),
+    )
+    const revenue = billableOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
     return {
       count: filteredOrders.length,
       revenue,
-      avg: filteredOrders.length ? revenue / filteredOrders.length : 0,
+      avg: billableOrders.length ? revenue / billableOrders.length : 0,
     }
   }, [filteredOrders])
 
@@ -646,6 +655,8 @@ export default function OrdersPage() {
       const slip = buildSlipData(order, {
         branding: branding && typeof branding === 'object' && !Array.isArray(branding) ? branding : null,
         branch,
+        products: branchProducts,
+        categories: branchCategories,
       })
       if (type === 'kot') {
         await printHtmlInIframe(buildKotHtml(slip))
@@ -744,6 +755,14 @@ export default function OrdersPage() {
         >
           {formatOrderId(r.id)}
         </button>
+      ),
+    },
+    {
+      header: 'Token',
+      render: (r) => (
+        <span className="font-mono text-xs">
+          {r.tokenNumber != null ? String(r.tokenNumber).padStart(4, '0') : '—'}
+        </span>
       ),
     },
     { header: 'Customer', key: 'customerName' },
@@ -1098,7 +1117,7 @@ export default function OrdersPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Track ID, customer, phone, email…"
+              placeholder="Track ID, token, customer, phone, email…"
             />
           </div>
           <div className="w-[140px] space-y-1">
@@ -1335,7 +1354,9 @@ export default function OrdersPage() {
           data={filteredOrders}
           columns={columns}
           bulkStatusOptions={canEdit
-            ? ORDER_STATUS_OPTIONS.filter((option) => option.value !== 'pending')
+            ? ORDER_STATUS_OPTIONS.filter((option) =>
+                ['received', 'confirmed', 'preparing', 'on_the_way', 'delivered'].includes(option.value),
+              )
             : undefined}
           bulkStatusCanSelect={(order) => canInlineStatus(order.status)}
           onBulkStatusChange={canEdit ? handleBulkStatusChange : undefined}

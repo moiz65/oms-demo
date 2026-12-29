@@ -160,14 +160,14 @@ export const selectBranchesById = createSelector([selectBranches], (branches) =>
 
 /** "Today" is the branch's business day (shift hours), not the calendar day. */
 export function buildDashboardStats(orders, customers, branchesById, now = new Date()) {
-  const todayOrders = orders.filter(
+  const deliveredOrders = orders.filter((o) => o.status === 'delivered')
+  const todayOrders = deliveredOrders.filter(
     (o) =>
       o.createdAt &&
       getBusinessDate(o.createdAt, branchesById?.get(o.branchId)) ===
         getBusinessDate(now, branchesById?.get(o.branchId)),
   )
   const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
-  const deliveredOrders = orders.filter((o) => o.status === 'delivered')
   const avgOrderValue = deliveredOrders.length
     ? deliveredOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0) / deliveredOrders.length
     : 0
@@ -198,7 +198,7 @@ export const selectHqDashboardStats = createSelector(
 export function buildRevenueChart(orders, branchesById, referenceBranch = null, now = new Date()) {
   const today = getBusinessDate(now, referenceBranch)
   const keyed = orders
-    .filter((o) => o.createdAt)
+    .filter((o) => o.createdAt && o.status === 'delivered')
     .map((o) => ({
       key: getBusinessDate(o.createdAt, branchesById?.get(o.branchId)),
       total: Number(o.total) || 0,
@@ -361,7 +361,7 @@ export const selectCombinedBranchStats = createSelector(
       const delivered = branchOrders.filter((o) => o.status === 'delivered')
       const revenue = delivered.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
       const businessToday = getBusinessDate(new Date(), branch)
-      const todayOrders = branchOrders.filter(
+      const todayOrders = delivered.filter(
         (o) => o.createdAt && getBusinessDate(o.createdAt, branch) === businessToday,
       )
       return {

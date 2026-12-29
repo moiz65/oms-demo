@@ -62,13 +62,43 @@ const isCardOfferItem = (item) =>
 
 const isShippingItem = (item) => String(item?.name || '').trim().toLowerCase() === 'shipping'
 
-export function buildSlipData(order, { branding = null, branch = null, payment, tendered, change, includeAllItems = false } = {}) {
+function receiptItemPriority(item, products = [], categories = []) {
+  const product = Array.isArray(products)
+    ? products.find((candidate) => candidate?.id === item?.productId)
+    : null
+  const category = Array.isArray(categories)
+    ? categories.find((candidate) => candidate?.id === (item?.categoryId || product?.categoryId))
+    : null
+  const text = [
+    item?.name,
+    item?.categoryName,
+    product?.name,
+    product?.categoryName,
+    category?.name,
+  ].filter(Boolean).join(' ').toLowerCase()
+
+  if (/\b(drink|drinks|beverage|beverages|coke|pepsi|water|juice|shake|smoothie|coffee|tea|soda)\b/.test(text)) return 2
+  if (/\b(burger|burgers|fries|pizza|pizzas|chicken|wrap|sandwich|sandwiches|wings|meal|meals|deal|deals|biryani|rice|snack|sides)\b/.test(text)) return 0
+  return 1
+}
+
+function sortReceiptItems(items, products = [], categories = []) {
+  return items.map((item, index) => ({ item, index, priority: receiptItemPriority(item, products, categories) }))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index)
+    .map(({ item }) => item)
+}
+
+export function buildSlipData(order, { branding = null, branch = null, payment, tendered, change, includeAllItems = false, products = [], categories = [] } = {}) {
   const parsed = parseOrderNotes(order?.notes)
   const lines = String(order?.notes || '')
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-  const rawItems = Array.isArray(order?.items) ? order.items : []
+  const rawItems = sortReceiptItems(
+    Array.isArray(order?.items) ? order.items : [],
+    products,
+    categories,
+  )
   const shippingItem = rawItems.find(isShippingItem)
   const cardItem = rawItems.find(isCardOfferItem)
 
