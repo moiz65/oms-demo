@@ -422,16 +422,17 @@ export default function OrdersPage() {
   }
 
   const filteredSummary = useMemo(() => {
-    const billableOrders = filteredOrders.filter(
-      (o) => !['rejected', 'cancelled'].includes(o.status),
-    )
-    const revenue = billableOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+    const valueOrders =
+      activeTab === 'rejected'
+        ? filteredOrders
+        : filteredOrders.filter((o) => !['rejected', 'cancelled'].includes(o.status))
+    const revenue = valueOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
     return {
       count: filteredOrders.length,
       revenue,
-      avg: billableOrders.length ? revenue / billableOrders.length : 0,
+      avg: valueOrders.length ? revenue / valueOrders.length : 0,
     }
-  }, [filteredOrders])
+  }, [filteredOrders, activeTab])
 
   const itemSales = useMemo(() => {
     const source =
