@@ -23,6 +23,7 @@ type MenuStore = {
   error: string | null;
   loaded: boolean;
   activeCategorySlug: string | null;
+  dealsInView: boolean;
   selectedCategorySlugs: string[];
   selectedBranchId: string | null;
   searchQuery: string;
@@ -30,6 +31,7 @@ type MenuStore = {
   setSelectedBranchId: (branchId: string | null) => void;
   loadMenu: (options?: LoadMenuOptions) => Promise<void>;
   setActiveCategorySlug: (slug: string | null) => void;
+  setDealsInView: (value: boolean) => void;
   setSelectedCategorySlugs: (slugs: string[]) => void;
   toggleCategorySlug: (slug: string) => void;
   clearCategoryFilter: () => void;
@@ -48,6 +50,7 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   error: null,
   loaded: false,
   activeCategorySlug: null,
+  dealsInView: false,
   selectedCategorySlugs: [],
   selectedBranchId: typeof window !== "undefined" ? getStoredBranchId() : null,
   searchQuery: "",
@@ -89,6 +92,7 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
       // Keep selectedCategorySlugs in sync for any legacy readers, but menu no longer filters on it
       selectedCategorySlugs: slug ? [slug] : [],
     }),
+  setDealsInView: (value) => set({ dealsInView: value }),
   setSelectedCategorySlugs: (slugs) =>
     set({
       selectedCategorySlugs: slugs,

@@ -53,6 +53,18 @@ export const updateAddon = wrap(async (req, res) => {
 export const removeAddon = wrap(async (req, res) => {
   sendSuccess(res, await catalogService.removeAddon(req.params.id))
 })
+export const listMeals = wrap(async (req, res) => {
+  sendSuccess(res, { meals: await catalogService.listMeals(req.query) })
+})
+export const createMeal = wrap(async (req, res) => {
+  sendSuccess(res, { meal: await catalogService.createMeal(req.body) }, 201)
+})
+export const updateMeal = wrap(async (req, res) => {
+  sendSuccess(res, { meal: await catalogService.updateMeal(req.params.id, req.body) })
+})
+export const removeMeal = wrap(async (req, res) => {
+  sendSuccess(res, await catalogService.removeMeal(req.params.id))
+})
 
 export const listDrinks = wrap(async (req, res) => {
   sendSuccess(res, { drinks: await catalogService.listDrinks(req.query) })
@@ -72,7 +84,9 @@ export const listProducts = wrap(async (req, res) => {
   const permissions = req.user?.permissions || []
   const canSeeCost = req.authType === 'jwt' &&
     (userHasPermission(permissions, 'products.view') || userHasPermission(permissions, 'products.manage'))
-  sendSuccess(res, { products: canSeeCost ? products : products.map(catalogService.withoutProductCost) })
+  sendSuccess(res, { products: canSeeCost ? products : products.map((product) =>
+    catalogService.withoutProductCost(product, { includeChannels: req.authType === 'jwt' }),
+  ) })
 })
 export const createProduct = wrap(async (req, res) => {
   const product = await catalogService.createProduct(req.body)

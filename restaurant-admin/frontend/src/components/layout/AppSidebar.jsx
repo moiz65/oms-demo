@@ -62,6 +62,7 @@ const navItems = [
       { title: 'All Products', href: '/products' },
       { title: 'Categories', href: '/products/categories' },
       { title: 'Addons', href: '/products/addons' },
+      { title: 'Make it Meal', href: '/products/meals' },
       { title: 'Brands/Collections', href: '/products/brands' },
       { title: 'Order Reviews', href: '/products/reviews' },
     ],
@@ -198,14 +199,10 @@ export function AppSidebar() {
       const parentPerm = NAV_PERMISSIONS[item.title]
       if (item.children) {
         const children = item.children.filter((child) => {
-          const perm = NAV_CHILD_PERMISSIONS[child.title]
+          const perm = NAV_CHILD_PERMISSIONS[child.title] || parentPerm
           return !perm || hasPermission(permissions, perm)
         })
         if (!children.length) return null
-        if (parentPerm && !hasPermission(permissions, parentPerm)) {
-          const anyChild = children.length > 0
-          if (!anyChild) return null
-        }
         return { ...item, children }
       }
       if (parentPerm && !hasPermission(permissions, parentPerm)) return null

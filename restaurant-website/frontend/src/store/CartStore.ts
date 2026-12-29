@@ -9,6 +9,8 @@ export type CartAddon = {
   price: number;
 };
 
+export type CartMeal = CartAddon;
+
 /** Expanded product lines for BOGO/offer bundles (used at checkout pricing). */
 export type OfferBundleLine = {
   productId: string;
@@ -34,6 +36,8 @@ export type CartItem = {
   /** Bundle contents already covered by deal/product price */
   includedItems?: string[];
   selectedAddons?: CartAddon[];
+  /** Make it Meal selections (names are display-only; the server prices them) */
+  selectedMeals?: CartMeal[];
   specialInstructions?: string;
   /** When set, cart shows one deal line; checkout expands to these products */
   offerBundle?: {
@@ -54,6 +58,7 @@ type CartStore = {
 function buildLineId(item: {
   productId: string;
   selectedAddons?: CartAddon[];
+  selectedMeals?: CartMeal[];
   specialInstructions?: string;
   offerBundle?: CartItem["offerBundle"];
 }) {
@@ -68,8 +73,12 @@ function buildLineId(item: {
     .map((a) => a.id)
     .sort()
     .join(",");
+  const mealKey = (item.selectedMeals || [])
+    .map((m) => m.id)
+    .sort()
+    .join(",");
   const note = item.specialInstructions?.trim() || "";
-  return `${item.productId}|${addonKey}|${note}`;
+  return `${item.productId}|${addonKey}|${mealKey}|${note}`;
 }
 
 export const useCartStore = create<CartStore>()(

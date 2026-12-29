@@ -574,6 +574,27 @@ export async function deleteAddonRequest(token, id) {
   return apiRequest(`/catalog/addons/${id}`, { method: 'DELETE', token })
 }
 
+export async function fetchCatalogMeals(token, params = {}) {
+  const query = new URLSearchParams(params).toString()
+  const path = query ? `/catalog/meals?${query}` : '/catalog/meals'
+  const data = await apiRequest(path, { token })
+  return data.meals
+}
+
+export async function createMealRequest(token, payload) {
+  const data = await apiRequest('/catalog/meals', { method: 'POST', token, body: payload })
+  return data.meal
+}
+
+export async function updateMealRequest(token, id, payload) {
+  const data = await apiRequest(`/catalog/meals/${id}`, { method: 'PATCH', token, body: payload })
+  return data.meal
+}
+
+export async function deleteMealRequest(token, id) {
+  return apiRequest(`/catalog/meals/${id}`, { method: 'DELETE', token })
+}
+
 export async function fetchCatalogDrinks(token, params = {}) {
   const query = new URLSearchParams(params).toString()
   const path = query ? `/catalog/drinks?${query}` : '/catalog/drinks'

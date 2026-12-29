@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import pool from '../config/database.js'
 import * as catalog from '../models/catalog.model.js'
 import { getBusinessDateForOrder, getShiftWindowForDate } from '../utils/branchHours.js'
+import { newOrderTrackId } from '../utils/ids.js'
 import { ApiError } from '../utils/response.js'
 
 export async function allocateTokenNumber(connection, { branchId, branch, createdAt }) {
@@ -44,20 +45,52 @@ export async function reserveOrderToken(branchId) {
   try {
     await connection.beginTransaction()
     const tokenNumber = await allocateTokenNumber(connection, { branchId, branch })
+    const trackId = await reserveTrackId(connection)
     const id = crypto.randomUUID()
     await connection.query(
-      `INSERT INTO order_token_reservations (id, branch_id, token_number)
-       VALUES (:id, :branchId, :tokenNumber)`,
-      { id, branchId, tokenNumber },
+      `INSERT INTO order_token_reservations (id, branch_id, token_number, track_id)
+       VALUES (:id, :branchId, :tokenNumber, :trackId)`,
+      { id, branchId, tokenNumber, trackId },
     )
     await connection.commit()
-    return { id, tokenNumber, branchId }
+    return { id, tokenNumber, trackId, branchId }
   } catch (err) {
     await connection.rollback()
     throw err
   } finally {
     connection.release()
   }
+}
+
+/** Track code (order id) that is free in orders and not already reserved. */
+async function reserveTrackId(connection) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const trackId = newOrderTrackId(6)
+    const [[taken]] = await connection.query(
+      `SELECT 1 AS taken FROM orders WHERE id = :trackId
+       UNION ALL
+       SELECT 1 AS taken FROM order_token_reservations WHERE track_id = :trackId`,
+      { trackId },
+    )
+    if (!taken) return trackId
+  }
+  return newOrderTrackId(8)
+}
+
+/** Returns the order id reserved for a POS cart, or null for reservations made before it existed. */
+export async function findReservedTrackId(connection, reservationId, branchId) {
+  if (typeof reservationId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reservationId)) {
+    throw new ApiError(400, 'Invalid token reservation')
+  }
+  const [[reservation]] = await connection.query(
+    `SELECT branch_id, order_id, track_id FROM order_token_reservations
+     WHERE id = :reservationId FOR UPDATE`,
+    { reservationId },
+  )
+  if (!reservation || reservation.branch_id !== branchId || reservation.order_id) {
+    throw new ApiError(400, 'Token reservation is unavailable for this order')
+  }
+  return reservation.track_id || null
 }
 
 export async function claimOrderToken(connection, reservationId, branchId, orderId) {

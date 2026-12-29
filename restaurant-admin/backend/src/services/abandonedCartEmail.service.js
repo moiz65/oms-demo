@@ -76,6 +76,7 @@ function normalizeBlock(block, index, seenIds, defaultsList) {
     locations: ['title'],
     appPromo: ['text'],
     button: ['text'],
+    trackingButton: ['text'],
     websiteButton: ['text'],
     footer: ['text'],
   }[block.type]
@@ -98,6 +99,19 @@ function normalizeBlock(block, index, seenIds, defaultsList) {
   }
   if (block.type === 'button') {
     normalized.url = validateUrl(block.url ?? normalized.url, 'Button link')
+  }
+  if (block.type === 'trackingButton') {
+    normalized.url = validateUrl(block.url ?? normalized.url, 'Tracking website URL')
+    if (normalized.enabled && !normalized.url) {
+      throw new ApiError(400, 'Tracking website URL is required when the tracking button is enabled')
+    }
+    if (normalized.url) {
+      const url = new URL(normalized.url)
+      if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+        throw new ApiError(400, 'Tracking website URL must be an HTTPS origin without a path')
+      }
+      normalized.url = url.origin
+    }
   }
   if (block.type === 'websiteButton') {
     normalized.url = validateUrl(block.url ?? normalized.url, 'Website button URL')
@@ -128,18 +142,23 @@ export async function getAbandonedCartEmailTemplate() {
 }
 
 function normalizeTemplate(payload, defaultTemplate) {
+  const hasTrackingButton = Array.isArray(payload?.blocks) && payload.blocks.some((block) => block?.type === 'trackingButton')
+  const maxBlocks = defaultTemplate === DEFAULT_ORDER_UPDATE_EMAIL_TEMPLATE && hasTrackingButton ? MAX_BLOCKS + 1 : MAX_BLOCKS
   const subject = typeof payload?.subject === 'string' ? payload.subject.trim() : ''
   if (!subject || subject.length > 255) {
     throw new ApiError(400, 'Email subject is required and must be 255 characters or fewer')
   }
-  if (!Array.isArray(payload?.blocks) || payload.blocks.length > MAX_BLOCKS) {
-    throw new ApiError(400, `Email template must have between 1 and ${MAX_BLOCKS} blocks`)
+  if (!Array.isArray(payload?.blocks) || payload.blocks.length > maxBlocks) {
+    throw new ApiError(400, `Email template must have between 1 and ${maxBlocks} blocks`)
   }
 
   const seenIds = new Set()
   const blocks = payload.blocks.map((block, index) =>
     normalizeBlock(block, index, seenIds, defaultTemplate.blocks),
   )
+  if (blocks.filter((block) => block.type === 'trackingButton').length > 1) {
+    throw new ApiError(400, 'Only one tracking button is allowed')
+  }
   if (!blocks.some((block) => block.enabled)) {
     throw new ApiError(400, 'Enable at least one email block')
   }

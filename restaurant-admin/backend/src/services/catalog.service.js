@@ -7,6 +7,7 @@ import * as rbacService from './rbac.service.js'
 import { parseBranchId, parseBranchScope } from '../utils/branchQuery.js'
 import { sendAbandonedCartOfferEmail } from './orderNotification.service.js'
 import { applyWebsiteCategoryDiscounts, loadWebsiteDiscounts } from './categoryDiscount.service.js'
+import { isDealEnabledForChannel, isProductEnabledForChannel, normalizeChannelPrices, normalizeChannelSettings, priceProductForChannel } from './productChannels.js'
 
 function slugify(text) {
   return String(text || '')
@@ -65,6 +66,65 @@ async function resolveTaxFields(body, existing = null) {
 }
 
 // Categories
+const CATEGORY_BANNER_ICONS = new Set([
+  'utensils', 'sparkles', 'flame', 'coffee', 'cake', 'pizza',
+  'beef', 'sandwich', 'soup', 'salad', 'ice-cream', 'drink', 'none',
+])
+
+function normalizeCategoryBannerIcon(value) {
+  if (value == null || value === '') return ''
+  if (typeof value !== 'string' || !CATEGORY_BANNER_ICONS.has(value)) {
+    throw new ApiError(400, 'Invalid category banner icon')
+  }
+  return value
+}
+
+function normalizeCategoryBannerIconImage(value) {
+  if (value == null || value === '') return ''
+  if (typeof value !== 'string' || value.length > 500) {
+    throw new ApiError(400, 'Category icon image must be a valid image URL')
+  }
+  const url = value.trim()
+  if (/^\/uploads\/[\w-]+\.(?:jpe?g|png|webp|gif)$/i.test(url)) return url
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new ApiError(400, 'Category icon image must be a valid image URL')
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new ApiError(400, 'Category icon image must be a valid image URL')
+  }
+  return url
+}
+
+function normalizeCategoryBannerLayout(value) {
+  if (value == null) return null
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new ApiError(400, 'Category banner layout must be an object')
+  }
+  const layout = {}
+  for (const key of ['showLabel', 'showName', 'showDescription', 'showCount', 'showIcon']) {
+    if (value[key] !== undefined && typeof value[key] !== 'boolean') {
+      throw new ApiError(400, `${key} must be true or false`)
+    }
+    layout[key] = value[key] !== false
+  }
+  for (const key of ['mobileHeight', 'desktopHeight']) {
+    const raw = value[key]
+    if (raw == null || raw === '') {
+      layout[key] = null
+      continue
+    }
+    const height = typeof raw === 'number' || typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
+    if (!Number.isInteger(height) || height < 80 || height > 800) {
+      throw new ApiError(400, `${key} must be a whole number between 80 and 800 pixels`)
+    }
+    layout[key] = height
+  }
+  return layout
+}
+
 export async function listCategories(query = {}) {
   return catalog.findAllCategories({ branchId: parseBranchId(query) })
 }
@@ -103,6 +163,9 @@ export async function createCategory(body) {
     name,
     slug,
     image: body.image ?? '',
+    bannerIcon: normalizeCategoryBannerIcon(body.bannerIcon),
+    bannerIconImage: normalizeCategoryBannerIconImage(body.bannerIconImage),
+    bannerLayout: normalizeCategoryBannerLayout(body.bannerLayout),
     sortOrder: Number(body.sortOrder ?? 0),
     isVisible: body.isVisible === false ? 0 : 1,
     branchId: branches.branchId,
@@ -120,6 +183,9 @@ export async function updateCategory(id, body) {
     name,
     slug,
     image: body.image !== undefined ? body.image : existing.image,
+    bannerIcon: normalizeCategoryBannerIcon(body.bannerIcon !== undefined ? body.bannerIcon : existing.bannerIcon),
+    bannerIconImage: normalizeCategoryBannerIconImage(body.bannerIconImage !== undefined ? body.bannerIconImage : existing.bannerIconImage),
+    bannerLayout: normalizeCategoryBannerLayout(body.bannerLayout !== undefined ? body.bannerLayout : existing.bannerLayout),
     sortOrder: Number(body.sortOrder ?? existing.sortOrder ?? 0),
     isVisible: body.isVisible === false ? 0 : body.isVisible === true ? 1 : existing.isVisible ? 1 : 0,
     branchId: branches.branchId,
@@ -213,6 +279,51 @@ export async function removeAddon(id) {
   return { id }
 }
 
+// Make it Meal options
+export async function listMeals(query = {}) {
+  return catalog.findAllMeals({ branchId: parseBranchId(query) })
+}
+
+export async function createMeal(body) {
+  const originalPrice =
+    body.originalPrice === null || body.originalPrice === '' || body.originalPrice === undefined
+      ? null
+      : Number(body.originalPrice)
+  return catalog.insertMeal({
+    id: body.id || newId('meal'),
+    name: requireString(body.name, 'name'),
+    price: Number(body.price ?? 0),
+    originalPrice: Number.isFinite(originalPrice) ? originalPrice : null,
+    image: body.image ?? '',
+    status: body.status === 'inactive' ? 'inactive' : 'active',
+    branchId: resolveBranchId(body),
+  })
+}
+
+export async function updateMeal(id, body) {
+  const existing = await catalog.findMealById(id)
+  if (!existing) throw new ApiError(404, 'Meal not found')
+  let originalPrice = existing.originalPrice
+  if (body.originalPrice !== undefined) {
+    originalPrice =
+      body.originalPrice === null || body.originalPrice === '' ? null : Number(body.originalPrice)
+  }
+  return catalog.updateMealRecord(id, {
+    name: requireString(body.name ?? existing.name, 'name'),
+    price: Number(body.price ?? existing.price),
+    originalPrice:
+      originalPrice != null && Number.isFinite(Number(originalPrice)) ? Number(originalPrice) : null,
+    image: body.image !== undefined ? body.image : existing.image,
+    status: body.status ?? existing.status,
+    branchId: resolveBranchId(body, existing),
+  })
+}
+
+export async function removeMeal(id) {
+  if (!(await catalog.deleteMealRecord(id))) throw new ApiError(404, 'Meal not found')
+  return { id }
+}
+
 // Drinks
 export async function listDrinks(query = {}) {
   return catalog.findAllDrinks({ branchId: parseBranchId(query) })
@@ -280,6 +391,20 @@ function normalizeAddonIds(body) {
   return undefined
 }
 
+function normalizeMealIds(body) {
+  if (body.mealIds !== undefined) {
+    return Array.isArray(body.mealIds) ? body.mealIds : []
+  }
+  if (Array.isArray(body.meals)) {
+    return body.meals.map((m) => (typeof m === 'string' ? m : m?.id)).filter(Boolean)
+  }
+  return undefined
+}
+
+function normalizeMealMode(value, fallback = 'none') {
+  return ['none', 'all', 'selected'].includes(value) ? value : fallback
+}
+
 /** stock = -1 means unlimited (no stock tracking) */
 function normalizeStock(value, fallback = 0) {
   if (value === 'unlimited' || value === Infinity) return -1
@@ -343,6 +468,7 @@ function normalizeVariations(value, existing = undefined) {
             ? v.costPrice
             : previous?.costPrice,
         ),
+        channelPrices: normalizeChannelPrices(v?.channelPrices, previous?.channelPrices ?? null),
         discountedPrice:
           discountedPrice != null && Number.isFinite(discountedPrice) ? discountedPrice : null,
       }
@@ -384,9 +510,12 @@ export async function createProduct(body) {
     addonMode: ['none', 'all', 'selected'].includes(body.addonMode)
       ? body.addonMode
       : 'selected',
+    mealMode: normalizeMealMode(body.mealMode, 'none'),
     variations,
+    channelSettings: normalizeChannelSettings(body.channelSettings),
     branchId: resolveBranchId(body),
     addonIds: normalizeAddonIds(body) ?? [],
+    mealIds: normalizeMealIds(body) ?? [],
   })
 }
 
@@ -426,11 +555,15 @@ export async function updateProduct(id, body) {
           ? body.addonMode
           : existing.addonMode || 'selected'
         : existing.addonMode || 'selected',
+    mealMode: normalizeMealMode(body.mealMode, existing.mealMode || 'none'),
     variations: normalizeVariations(body.variations, existing.variations ?? null),
+    channelSettings: normalizeChannelSettings(body.channelSettings, existing.channelSettings),
     branchId: resolveBranchId(body, existing),
   }
   const addonIds = normalizeAddonIds(body)
   if (addonIds !== undefined) payload.addonIds = addonIds
+  const mealIds = normalizeMealIds(body)
+  if (mealIds !== undefined) payload.mealIds = mealIds
   return catalog.updateProductRecord(id, payload)
 }
 
@@ -459,7 +592,9 @@ export async function getPublicMenu(query = {}) {
     catalog.findAllTaxCodes(),
     loadWebsiteDiscounts(branchId),
   ])
-  const resolvedProducts = applyWebsiteCategoryDiscounts(products, discountData, branchId).map((product) => {
+  const websiteProducts = products.filter((product) => isProductEnabledForChannel(product, 'website'))
+    .map((product) => priceProductForChannel(product, 'website'))
+  const resolvedProducts = applyWebsiteCategoryDiscounts(websiteProducts, discountData, branchId).map((product) => {
     const p = withoutProductCost(product)
     const mode = p.addonMode || 'selected'
     if (mode === 'none') return { ...p, addons: [] }
@@ -475,11 +610,15 @@ export async function getPublicMenu(query = {}) {
   }
 }
 
-export function withoutProductCost(product) {
-  const { costPrice, ...publicProduct } = product
+export function withoutProductCost(product, { includeChannels = false } = {}) {
+  const { costPrice, channelSettings, channelPriceOverride, channelOriginalPrice, channelOriginalDiscountedPrice, ...publicProduct } = product
   return {
     ...publicProduct,
-    variations: product.variations?.map(({ costPrice: variationCost, ...variation }) => variation) ?? null,
+    ...(includeChannels ? { channelSettings } : {}),
+    variations: product.variations?.map(({ costPrice: variationCost, channelPrices, channelPriceOverride: variationOverride, channelOriginalPrice: variationOriginalPrice, channelOriginalDiscountedPrice: variationOriginalDiscountedPrice, ...variation }) => ({
+      ...variation,
+      ...(includeChannels ? { channelPrices } : {}),
+    })) ?? null,
   }
 }
 
@@ -807,7 +946,8 @@ export async function getPublicOffers(query = {}) {
   ])
   const productList = menu.products || []
   return offers
-    .filter((offer) => PUBLIC_OFFER_TYPES.has(offer.type))
+    .filter((offer) => PUBLIC_OFFER_TYPES.has(offer.type) &&
+      (offer.type !== 'freebie' || !offer.freeProductId || productList.some((product) => product.id === offer.freeProductId)))
     .map((offer) => {
       const badge = offerBadgeLabel(offer)
       const buyIds = new Set(offer.buyProductIds || [])
@@ -849,13 +989,15 @@ export async function listDeals(query = {}) {
 export async function getPublicDeals(query = {}) {
   const branchId = parseBranchId(query)
   if (!branchId) return []
-  const [deals, addons] = await Promise.all([
+  const [deals, addons, products] = await Promise.all([
     catalog.findActiveScheduledDeals({ branchId }),
     catalog.findActiveAddons({ branchId }),
+    catalog.findAllProducts({ branchId }),
   ])
   const now = new Date()
+  const productsById = new Map(products.map((product) => [product.id, product]))
   return deals
-    .filter((deal) => isDealVisibleNow(deal, now))
+    .filter((deal) => isDealVisibleNow(deal, now) && isDealEnabledForChannel(deal, productsById, 'website'))
     .map((deal) => ({
       ...deal,
       addons: resolveEntityAddons(deal.addonMode || 'none', deal.addonIds || [], addons),

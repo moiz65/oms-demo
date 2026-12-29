@@ -12,28 +12,45 @@ import { apiBranchParams } from '@/lib/branches'
 import { formatOrderId } from '@/lib/formatters'
 
 const POLL_INTERVAL_MS = 15_000
+const ALARM_REPEAT_MS = 6_000
 const NEW_ORDER_TOAST_ID = 'new-pending-orders'
 
+// Three loud pulses of a two-note alarm with harmonics, so it is clearly heard in a busy kitchen.
 export function playNewOrderChime() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
+    ctx.resume?.().catch(() => {})
     const now = ctx.currentTime
-    ;[880, 1175].forEach((freq, i) => {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.value = freq
-      gain.gain.setValueAtTime(0.0001, now)
-      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02 + i * 0.08)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25 + i * 0.08)
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start(now + i * 0.08)
-      osc.stop(now + 0.3 + i * 0.08)
-    })
-    window.setTimeout(() => ctx.close().catch(() => {}), 600)
+    const PULSES = 3
+    const PULSE_GAP = 0.45
+    const NOTES = [988, 1319]
+    const HARMONICS = [1, 2, 3]
+    const PEAK = 0.2
+
+    for (let p = 0; p < PULSES; p++) {
+      NOTES.forEach((freq, n) => {
+        const start = now + p * PULSE_GAP + n * 0.1
+        const end = start + 0.3
+        HARMONICS.forEach((mult, h) => {
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          osc.type = 'square'
+          osc.frequency.value = freq * mult
+          const level = PEAK / (h + 1) / (mult > 1 ? 2 : 1)
+          gain.gain.setValueAtTime(0.0001, start)
+          gain.gain.exponentialRampToValueAtTime(level, start + 0.01)
+          gain.gain.exponentialRampToValueAtTime(0.0001, end)
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+          osc.start(start)
+          osc.stop(end + 0.02)
+        })
+      })
+    }
+    const totalMs = (PULSES * PULSE_GAP + 0.5) * 1000
+    window.setTimeout(() => ctx.close().catch(() => {}), totalMs + 500)
   } catch {
     // ignore audio failures (autoplay policy, etc.)
   }
@@ -45,6 +62,18 @@ export function OrdersCustomersSync() {
   const permissions = user?.permissions
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const knownIdsRef = useRef(null)
+  const alarmRef = useRef(null)
+
+  // Keeps ringing every ALARM_REPEAT_MS while any order is still pending.
+  const startAlarm = () => {
+    if (alarmRef.current) return
+    alarmRef.current = window.setInterval(playNewOrderChime, ALARM_REPEAT_MS)
+  }
+  const stopAlarm = () => {
+    if (!alarmRef.current) return
+    window.clearInterval(alarmRef.current)
+    alarmRef.current = null
+  }
 
   useEffect(() => {
     knownIdsRef.current = null
@@ -102,6 +131,9 @@ export function OrdersCustomersSync() {
 
         if (pending.length === 0) {
           toast.dismiss(NEW_ORDER_TOAST_ID)
+          stopAlarm()
+        } else {
+          startAlarm()
         }
 
         dispatch(setOrders(orders))
@@ -126,6 +158,7 @@ export function OrdersCustomersSync() {
       active = false
       stopLive()
       window.clearInterval(intervalId)
+      stopAlarm()
     }
   }, [dispatch, isAuthenticated, token, selectedBranchId])
 

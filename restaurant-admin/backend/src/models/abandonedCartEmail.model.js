@@ -67,7 +67,15 @@ export async function findOrderUpdateEmailTemplate() {
     'SELECT * FROM order_update_email_settings WHERE id = :id LIMIT 1',
     { id: 'order_update_default' },
   )
-  return mapTemplate(rows[0], DEFAULT_ORDER_UPDATE_EMAIL_TEMPLATE)
+  const template = mapTemplate(rows[0], DEFAULT_ORDER_UPDATE_EMAIL_TEMPLATE)
+  if (!template.blocks.some((block) => block.type === 'trackingButton')) {
+    const trackingButton = DEFAULT_ORDER_UPDATE_EMAIL_TEMPLATE.blocks.find((block) => block.type === 'trackingButton')
+    const ids = new Set(template.blocks.map((block) => block.id))
+    let id = trackingButton.id
+    for (let suffix = 2; ids.has(id); suffix += 1) id = `trackingButton-${suffix}`
+    return { ...template, blocks: [...template.blocks, { ...trackingButton, id }] }
+  }
+  return template
 }
 
 export async function saveOrderUpdateEmailTemplate(template) {

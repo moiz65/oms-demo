@@ -15,6 +15,7 @@ import CustomersPage from '@/features/customers/CustomersPage'
 import ProductsPage from '@/features/products/ProductsPage'
 import CategoriesPage from '@/features/products/CategoriesPage'
 import AddonsPage from '@/features/products/AddonsPage'
+import MealsPage from '@/features/products/MealsPage'
 import DrinksPage from '@/features/products/DrinksPage'
 import BrandsPage from '@/features/products/BrandsPage'
 import ReviewsPage from '@/features/products/ReviewsPage'
@@ -77,6 +78,7 @@ export const router = createBrowserRouter([
       { path: 'products/categories', element: <CategoriesPage /> },
       { path: 'products/drinks', element: <DrinksPage /> },
       { path: 'products/addons', element: <AddonsPage /> },
+      { path: 'products/meals', element: <MealsPage /> },
       { path: 'products/brands', element: <BrandsPage /> },
       { path: 'products/reviews', element: <ReviewsPage /> },
       { path: 'abandoned-carts', element: <AbandonedCartsPage /> },

@@ -10,7 +10,7 @@ const KNOWN_PREFIXES = [
 ]
 
 function isItemExtraLine(line) {
-  return / (addons|extras): /.test(line) || / note: /.test(line)
+  return / (addons|extras|Make it Meal): /.test(line) || / note: /.test(line)
 }
 
 function isKnownLine(line) {

@@ -491,7 +491,7 @@ export function Footer() {
                 Freshly made, packed with care and delivered fast. Browse the menu and order in a few taps.
               </p>
               <div className="flex flex-wrap items-center gap-3">
-                {orderButton}
+                {/* {orderButton} */}
                 {renderSocial(false, "sm")}
               </div>
             </div>

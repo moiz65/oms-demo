@@ -40,6 +40,10 @@ router.get('/addons', requirePermission('products.view', 'pos.view'), catalog.li
 router.post('/addons', requirePermission('products.manage'), catalog.createAddon)
 router.patch('/addons/:id', requirePermission('products.manage'), catalog.updateAddon)
 router.delete('/addons/:id', requirePermission('products.manage'), catalog.removeAddon)
+router.get('/meals', requirePermission('products.view', 'pos.view'), catalog.listMeals)
+router.post('/meals', requirePermission('products.manage'), catalog.createMeal)
+router.patch('/meals/:id', requirePermission('products.manage'), catalog.updateMeal)
+router.delete('/meals/:id', requirePermission('products.manage'), catalog.removeMeal)
 
 router.get('/drinks', requirePermission('products.view', 'pos.view'), catalog.listDrinks)
 router.post('/drinks', requirePermission('products.manage'), catalog.createDrink)

@@ -182,8 +182,10 @@ export function OrderTracking({ orderId, phone }: OrderTrackingProps) {
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-sm sm:text-base text-muted-foreground">Track ID</p>
-                <p className="font-mono font-bold text-lg sm:text-2xl">
+                {/* <p className="text-sm sm:text-base text-muted-foreground">Track ID</p> */}
+                {/* <p className="font-mono font-bold text-lg sm:text-2xl"> */}
+                <p className="text-xs sm:text-sm text-muted-foreground">Order #</p>
+                <p className="font-mono font-bold text-base sm:text-xl">
                   {formatOrderId(order.id)}
                 </p>
               </div>

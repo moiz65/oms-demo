@@ -26,6 +26,12 @@ export function mapOrderItem(row) {
     addons: typeof row.addons_snapshot === 'string'
       ? JSON.parse(row.addons_snapshot)
       : row.addons_snapshot ?? null,
+    meals: typeof row.meal_snapshot === 'string'
+      ? JSON.parse(row.meal_snapshot)
+      : row.meal_snapshot ?? null,
+    dealItems: typeof row.deal_snapshot === 'string'
+      ? JSON.parse(row.deal_snapshot)
+      : row.deal_snapshot ?? null,
   }
 }
 

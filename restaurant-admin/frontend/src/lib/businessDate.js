@@ -12,6 +12,10 @@ export function addDays(dateStr, days) {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
+/**
+ * Business date (YYYY-MM-DD, Pakistan time) of a timestamp for a branch.
+ * Overnight shifts (e.g. 11:00 → 02:00) belong to the previous calendar date before closing.
+ */
 export function getBusinessDate(timestamp, branch) {
   const date = timestamp instanceof Date ? timestamp : new Date(timestamp)
   if (!Number.isFinite(date.getTime())) return ''
@@ -39,3 +43,4 @@ export function getBusinessDate(timestamp, branch) {
   }
   return day
 }
+

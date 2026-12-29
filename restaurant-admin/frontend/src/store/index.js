@@ -16,6 +16,7 @@ import productsReducer from './slices/productsSlice'
 import categoriesReducer from './slices/categoriesSlice'
 import brandsReducer from './slices/brandsSlice'
 import addonsReducer from './slices/addonsSlice'
+import mealsReducer from './slices/mealsSlice'
 import drinksReducer from './slices/drinksSlice'
 import reviewsReducer from './slices/reviewsSlice'
 import cartsReducer from './slices/cartsSlice'
@@ -35,6 +36,7 @@ const rootReducer = combineReducers({
   categories: categoriesReducer,
   brands: brandsReducer,
   addons: addonsReducer,
+  meals: mealsReducer,
   drinks: drinksReducer,
   reviews: reviewsReducer,
   carts: cartsReducer,

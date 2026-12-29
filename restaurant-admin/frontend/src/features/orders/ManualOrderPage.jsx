@@ -20,6 +20,7 @@ import {
   selectAuth,
   selectBranchAddons,
   selectBranchDrinks,
+  selectBranchMeals,
   selectBranchProducts,
   selectCustomers,
   selectIsAllBranches,
@@ -46,6 +47,7 @@ const emptyItem = {
   price: '',
   basePrice: '',
   addons: [],
+  meals: [],
   itemNote: '',
 }
 
@@ -70,6 +72,7 @@ export default function ManualOrderPage() {
   const products = useAppSelector(selectBranchProducts)
   const drinks = useAppSelector(selectBranchDrinks)
   const catalogAddons = useAppSelector(selectBranchAddons)
+  const catalogMeals = useAppSelector(selectBranchMeals)
   const writeBranchId = useAppSelector(selectWriteBranchId)
   const selectedBranchId = useAppSelector(selectSelectedBranchId)
   const allMode = useAppSelector(selectIsAllBranches)
@@ -88,9 +91,13 @@ export default function ManualOrderPage() {
     const merged = { ...item, ...next }
     const base = parseFloat(merged.basePrice) || 0
     const addonsTotal = calcAddonsTotal(catalogAddons, merged.addons || [])
+    const mealsTotal = (merged.meals || []).reduce((sum, id) => {
+      const meal = catalogMeals.find((m) => m.id === id)
+      return sum + (meal ? Number(meal.price) || 0 : 0)
+    }, 0)
     return {
       ...merged,
-      price: String(base + addonsTotal),
+      price: String(base + addonsTotal + mealsTotal),
     }
   }
 
@@ -100,7 +107,7 @@ export default function ManualOrderPage() {
       items: prev.items.map((item, i) => {
         if (i !== index) return item
         if (field === 'price') {
-          return { ...item, price: value, basePrice: value, addons: [] }
+          return { ...item, price: value, basePrice: value, addons: [], meals: [] }
         }
         if (field === 'name') {
           return { ...item, name: value, productId: '', itemKind: '' }
@@ -123,6 +130,7 @@ export default function ManualOrderPage() {
           basePrice: String(unit ?? 0),
           itemKind: product.kind || product.itemType || 'product',
           addons: [],
+          meals: [],
         })
       }),
     }))
@@ -139,6 +147,25 @@ export default function ManualOrderPage() {
         return syncItemPrice(item, { addons })
       }),
     }))
+  }
+
+  const toggleMeal = (index, mealId) => {
+    setForm((prev) => ({
+      ...prev,
+      items: prev.items.map((item, i) => {
+        if (i !== index) return item
+        const meals = (item.meals || []).includes(mealId)
+          ? item.meals.filter((id) => id !== mealId)
+          : [...(item.meals || []), mealId]
+        return syncItemPrice(item, { meals })
+      }),
+    }))
+  }
+
+  const availableMealsForItem = (item) => {
+    const selectedMenuItem = menuItems.find((p) => p.id === item.productId) || null
+    const ids = new Set((selectedMenuItem?.meals || []).map((m) => m.id))
+    return catalogMeals.filter((m) => ids.has(m.id) && m.status !== 'inactive')
   }
 
   const availableAddonsForItem = (item) => {
@@ -230,6 +257,9 @@ export default function ManualOrderPage() {
         addonNames: getAddonNames(catalogAddons, item.addons),
         selectedAddons: item.addons.map((id) => getAddonById(catalogAddons, id)).filter(Boolean)
           .map(({ id, name, price }) => ({ id, name, price })),
+        selectedMeals: (item.meals || []).map((id) => catalogMeals.find((m) => m.id === id))
+          .filter(Boolean)
+          .map(({ id, name, price }) => ({ id, name, price })),
         itemNote: item.itemNote,
       }))
 
@@ -259,12 +289,13 @@ export default function ManualOrderPage() {
         couponCode: form.couponCode.trim() || undefined,
         source: 'admin',
         branchId: writeBranchId,
-        items: prepared.map(({ productId, name, qty, price, selectedAddons }) => ({
+        items: prepared.map(({ productId, name, qty, price, selectedAddons, selectedMeals }) => ({
           productId,
           name,
           qty,
           price,
           selectedAddons,
+          selectedMeals,
         })),
       }
 
@@ -468,6 +499,33 @@ export default function ManualOrderPage() {
                               <span>{addon.name}</span>
                               <span className="text-muted-foreground">
                                 +{formatCurrency(addon.price)}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })()}
+
+                  {(() => {
+                    const itemMeals = availableMealsForItem(item)
+                    if (!itemMeals.length) return null
+                    return (
+                      <div className="space-y-2">
+                        <Label className="text-xs">Make it Meal</Label>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {itemMeals.map((meal) => (
+                            <label
+                              key={meal.id}
+                              className="flex cursor-pointer items-center gap-2 text-sm"
+                            >
+                              <Checkbox
+                                checked={(item.meals || []).includes(meal.id)}
+                                onCheckedChange={() => toggleMeal(index, meal.id)}
+                              />
+                              <span>{meal.name}</span>
+                              <span className="text-muted-foreground">
+                                +{formatCurrency(meal.price)}
                               </span>
                             </label>
                           ))}

@@ -71,9 +71,16 @@ export function applyChannelDiscounts(products = [], categories = [], discounts 
   if (!eligible.length) return products
 
   return products.map((product) => {
-    if (product.discountedPrice != null && product.discountedPrice !== '') return product
+    const hasProductSale = product.discountedPrice != null && product.discountedPrice !== ''
+    if (hasProductSale && !product.variations?.some((variation) => variation.channelPriceOverride)) return product
     const categoryName = names.get(product.categoryId)
-    const discount = eligible.find((d) => discountAppliesToCategory(d, categoryName))
+    const applicable = eligible.filter((d) => discountAppliesToCategory(d, categoryName))
+    const originalPrice = product.channelPriceOverride ? product.channelOriginalPrice : product.price
+    const originalSale = product.channelPriceOverride ? product.channelOriginalDiscountedPrice : product.discountedPrice
+    const discount = (originalSale != null && originalSale !== '' ? applicable.find((candidate) => {
+      const sale = applyDiscountToPrice(originalPrice, candidate)
+      return sale != null && Math.abs(sale - Number(originalSale)) < 0.02
+    }) : null) || applicable[0]
     if (!discount) return product
     const apply = (item) => {
       if (item.discountedPrice != null && item.discountedPrice !== '') return item
@@ -82,7 +89,9 @@ export function applyChannelDiscounts(products = [], categories = [], discounts 
     }
     const priced = apply(product)
     return product.variations?.length
-      ? { ...priced, variations: product.variations.map(apply) }
+      ? { ...priced, variations: product.variations.map((variation) =>
+          hasProductSale && !variation.channelPriceOverride ? variation : apply(variation),
+        ) }
       : priced
   })
 }

@@ -5,7 +5,8 @@ import {
   getDeliveryChargeSettings,
 } from './deliveryCharge.service.js'
 import * as deliveryAreaService from './deliveryArea.service.js'
-import { applyWebsiteCategoryDiscounts, loadWebsiteDiscounts } from './categoryDiscount.service.js'
+import { applyCategoryDiscounts, loadWebsiteDiscounts } from './categoryDiscount.service.js'
+import { isDealEnabledForChannel, isProductEnabledForChannel, priceProductForChannel } from './productChannels.js'
 
 function roundMoney(n) {
   return Math.round((Number(n) || 0) * 100) / 100
@@ -297,6 +298,27 @@ function buildAppliedOfferSummary(offer, productMap) {
 }
 
 /**
+ * Make it Meal selections for a product line. Website orders are priced from the
+ * product's catalog meals; POS/admin orders fall back to the client's meal data.
+ */
+function resolveSelectedMeals(item, product, trustClientPrices) {
+  const selected = Array.isArray(item.selectedMeals) ? item.selectedMeals : []
+  if (!selected.length) return []
+  const catalogMeals = product?.meals || []
+  return selected.map((meal) => {
+    const catalogMeal = catalogMeals.find((m) => m.id === meal?.id)
+    if (!catalogMeal && !trustClientPrices) {
+      throw new ApiError(400, 'Selected meal is not available for this product')
+    }
+    return {
+      id: catalogMeal?.id ?? meal?.id ?? null,
+      name: String(catalogMeal?.name ?? meal?.name ?? '').trim(),
+      price: roundMoney(Number(catalogMeal ? catalogMeal.price : meal?.price) || 0),
+    }
+  })
+}
+
+/**
  * Build priced cart from client items.
  */
 export async function quoteCart({
@@ -304,6 +326,7 @@ export async function quoteCart({
   couponCode = null,
   branchId = null,
   trustClientPrices = false,
+  productChannel = null,
   deliveryType = 'delivery',
   shippingMethodId = null,
   deliveryAreaId = null,
@@ -319,15 +342,24 @@ export async function quoteCart({
     catalog.findAllDeals(),
     catalog.findEnabledShippingMethods(),
     getDeliveryChargeSettings(),
-    trustClientPrices ? null : loadWebsiteDiscounts(branchId),
+    trustClientPrices && !productChannel ? null : loadWebsiteDiscounts(branchId),
   ])
+  const channel = productChannel || (trustClientPrices ? null : 'website')
   const pricedProducts = discountData
-    ? applyWebsiteCategoryDiscounts(products, discountData, branchId)
+    ? applyCategoryDiscounts(
+        products.map((product) => priceProductForChannel(product, channel)),
+        discountData, branchId, channel === 'foodpanda' ? 'pos' : channel,
+      )
     : products
   const productMap = new Map(pricedProducts.map((p) => [p.id, p]))
   const dealMap = new Map(deals.map((d) => [d.id, d]))
+  const eligibleOffers = channel ? activeOffers.filter((offer) => {
+    if (offer.type !== 'freebie' || !offer.freeProductId) return true
+    const product = productMap.get(offer.freeProductId)
+    return product && isProductEnabledForChannel(product, channel)
+  }) : activeOffers
 
-  for (const offer of activeOffers) {
+  for (const offer of eligibleOffers) {
     if (offer.type === 'freebie' && offer.freeProductId) {
       const p = productMap.get(offer.freeProductId)
       offer._freeProductPrice = p ? Number(p.discountedPrice ?? p.price ?? 0) : 0
@@ -347,6 +379,9 @@ export async function quoteCart({
     if (dealId) {
       const deal = dealMap.get(dealId)
       if (!deal && !trustClientPrices) throw new ApiError(400, `Deal not found: ${dealId}`)
+      if (deal && channel && !isDealEnabledForChannel(deal, productMap, channel)) {
+        throw new ApiError(400, `Deal contains a product not available for ${channel}`)
+      }
       // POS / admin: honor client unit price (after discounts); still take tax from catalog.
       const basePrice =
         trustClientPrices && item.price != null && item.price !== ''
@@ -382,6 +417,12 @@ export async function quoteCart({
     if (!product && !trustClientPrices && productId) {
       throw new ApiError(400, `Product not found: ${productId}`)
     }
+    if (!trustClientPrices && product && !isProductEnabledForChannel(product, 'website')) {
+      throw new ApiError(400, 'Product is not available on the website')
+    }
+    if (trustClientPrices && productChannel && product && !isProductEnabledForChannel(product, productChannel)) {
+      throw new ApiError(400, `Product is not available for ${productChannel}`)
+    }
     const variation = item.variationId
       ? product?.variations?.find((option) => option.id === item.variationId)
       : null
@@ -394,19 +435,22 @@ export async function quoteCart({
         : product
           ? Number(variation?.discountedPrice ?? variation?.price ?? product.discountedPrice ?? product.price ?? 0)
           : Number(item.price) || 0
-    const addonExtra =
-      trustClientPrices && item.price != null && item.price !== ''
-        ? 0
-        : Array.isArray(item.selectedAddons)
-          ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
-          : Number(item.addonTotal) || 0
-    const unitPrice = roundMoney(basePrice + addonExtra)
+    const clientPriceSent = trustClientPrices && item.price != null && item.price !== ''
+    const addonExtra = clientPriceSent
+      ? 0
+      : Array.isArray(item.selectedAddons)
+        ? item.selectedAddons.reduce((s, a) => s + Number(a?.price || 0), 0)
+        : Number(item.addonTotal) || 0
+    const meals = resolveSelectedMeals(item, product, trustClientPrices)
+    const mealExtra = clientPriceSent ? 0 : meals.reduce((s, m) => s + m.price, 0)
+    const unitPrice = roundMoney(basePrice + addonExtra + mealExtra)
     const lineTotal = lineGross(qty, unitPrice)
     lines.push({
       kind: 'product',
       productId: productId || null,
       dealId: null,
       name: variation ? `${product.name} (${variation.name})` : product?.name || item.name || 'Item',
+      meals,
       qty,
       unitPrice,
       lineTotal,
@@ -434,7 +478,7 @@ export async function quoteCart({
   let offerDiscount = 0
   let appliedOffer = null
   if (!appliedCoupon) {
-    const best = pickBestOffer(activeOffers, lines, subtotal)
+    const best = pickBestOffer(eligibleOffers, lines, subtotal)
     offerDiscount = best.amount
     appliedOffer = best.offer
   }
@@ -468,6 +512,7 @@ export async function quoteCart({
       name: line.name,
       qty: line.qty,
       price: line.unitPrice,
+      meals: line.meals,
       lineTotal: line.lineTotal,
       tax,
       taxMode: line.taxMode,
@@ -518,7 +563,7 @@ export async function quoteCart({
       Boolean(appliedCoupon?.branchId)
     const fdOffer = isAbandonedCartCoupon
       ? null
-      : pickFreeDeliveryOffer(activeOffers, lines, subtotal, normalizedDelivery)
+      : pickFreeDeliveryOffer(eligibleOffers, lines, subtotal, normalizedDelivery)
     if (fdOffer && shippingFee > 0) {
       shippingFee = 0
       freeDeliveryApplied = true

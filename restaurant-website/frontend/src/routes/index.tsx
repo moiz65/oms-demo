@@ -22,7 +22,15 @@ export const Route = createFileRoute("/")({
       { title: "Restaurant — Online Ordering & Full Menu" },
       {
         name: "description",
-        content: "Order food and tea online — hot deals, exclusive offers, categorized menu, and fast Karachi delivery.",
+        content:
+          "Order food and tea online — hot deals, exclusive offers, categorized menu, and fast Karachi delivery.",
+      },
+    ],
+    links: [
+      {
+        rel: "icon",
+        type: "image/png",
+        href: "https://psyche.digiouspos.com/wp-content/uploads/2026/12/logo-png-01-scaled.png",
       },
     ],
   }),

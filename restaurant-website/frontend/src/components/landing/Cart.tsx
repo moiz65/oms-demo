@@ -440,7 +440,7 @@ export function Cart({
             ) : null}
 
             {/* Scrollable Content */}
-            <div className="flex-1 overflow-y-auto px-4 py-7 space-y-3.5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-7 space-y-3.5">
               {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <div className="h-20 w-20 rounded-full bg-card border border-border flex items-center justify-center mb-4 shadow-xs">
@@ -699,6 +699,22 @@ export function Cart({
                                   </div>
                                 ) : null}
 
+                                {item.selectedMeals?.length ? (
+                                  <div className="space-y-0.5">
+                                    <p className="font-semibold text-foreground">
+                                      Make it Meal:
+                                    </p>
+                                    {item.selectedMeals.map((meal) => (
+                                      <p
+                                        key={meal.id}
+                                        className="text-muted-foreground pl-2 text-[11px]"
+                                      >
+                                        + {meal.name}
+                                      </p>
+                                    ))}
+                                  </div>
+                                ) : null}
+
                                 {item.specialInstructions ? (
                                   <div className="flex items-start gap-1 text-[11px] text-muted-foreground pt-0.5">
                                     <MessageSquare className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
@@ -709,6 +725,7 @@ export function Cart({
                                 ) : null}
 
                                 {!item.addons?.length &&
+                                !item.selectedMeals?.length &&
                                 !item.includedItems?.length &&
                                 !item.specialInstructions ? (
                                   <p className="text-muted-foreground/70 italic text-[11px] text-center py-0.5">
@@ -818,12 +835,12 @@ export function Cart({
                     <div className="bg-card rounded-2xl p-4 border border-border shadow-xs space-y-2 mt-2">
                       <p className="text-xs font-semibold text-foreground">
                         {subtotal >= freeDeliveryMin ? (
-                          <span className="theme-success">You've unlocked FREE delivery!</span>
+                          <span className="theme-success">You've unlocked FREE delivery! 🎉</span>
                         ) : (
                           <>
                             Add items worth{" "}
                             <span className="text-primary">{currency}{formatAmount(freeDeliveryMin - subtotal)}</span>{" "}
-                            to get FREE Delivery
+                            to get FREE Delivery 🏍️
                           </>
                         )}
                       </p>
@@ -886,40 +903,38 @@ export function Cart({
                     </div>
                   </div>
 
-                  {/* Checkout Button */}
-                  <div className="pt-1 space-y-3">
-                    <button
-                      onClick={handleCheckout}
-                      disabled={isCheckingOut || shiftClosed}
-                      className="w-full h-12 bg-primary hover:bg-primary/90 active:scale-[0.99] text-primary-foreground font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md shadow-primary/25 hover:shadow-lg transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
-                    >
-                      <span>
-                        {shiftClosed ? "Closed — checkout unavailable" : isCheckingOut ? "Processing…" : "Checkout"}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-
-                    {/* Delivery Estimate Box */}
-                    {deliveryType === "delivery" ? (
-                      <div className="pt-1 text-center sm:text-left">
-                        <p className="text-xs text-muted-foreground font-normal leading-relaxed">
-                          Your order will be delivered approximately in 45 minutes on
-                        </p>
-                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-xs text-foreground">
-                            {deliveryEstimate.datePart}
-                          </span>
-                          <span className="text-xs text-muted-foreground">at</span>
-                          <span className="inline-block bg-surface border border-border text-foreground font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
-                            {deliveryEstimate.timePart}
-                          </span>
-                        </div>
+                  {deliveryType === "delivery" ? (
+                    <div className="pt-1 text-center">
+                      <p className="text-xs text-muted-foreground font-normal leading-relaxed">
+                        Your order will be delivered approximately in 45 minutes on
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap justify-center">
+                        <span className="font-bold text-xs text-foreground">{deliveryEstimate.datePart}</span>
+                        <span className="text-xs text-muted-foreground">at</span>
+                        <span className="inline-block bg-surface border border-border text-foreground font-bold text-xs px-2 py-0.5 rounded-md shadow-xs">
+                          {deliveryEstimate.timePart}
+                        </span>
                       </div>
-                    ) : null}
-                  </div>
+                    </div>
+                  ) : null}
                 </>
               )}
             </div>
+            {items.length > 0 ? (
+              <div className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <button
+                  onClick={handleCheckout}
+                  disabled={isCheckingOut || shiftClosed}
+                  className="w-full h-12 bg-primary hover:bg-primary/90 active:scale-[0.99] text-primary-foreground font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-md shadow-primary/25 hover:shadow-lg transition-all cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  <span>{shiftClosed ? "Closed — checkout unavailable" : isCheckingOut ? "Processing…" : "Checkout"}</span>
+                  <span className="sm:hidden">
+                    · {grandTotal === null ? (quoteError ? "Total unavailable" : "Calculating…") : `${currency}${formatAmount(grandTotal)}`}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            ) : null}
           </motion.div>
         </motion.div>
       )}

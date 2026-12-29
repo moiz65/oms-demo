@@ -2,10 +2,11 @@ import { createSlice } from '@reduxjs/toolkit'
 
 const productsSlice = createSlice({
   name: 'products',
-  initialState: { items: [] },
+  initialState: { items: [], loaded: false },
   reducers: {
     setProducts: (state, action) => {
       state.items = action.payload
+      state.loaded = true
     },
     addProduct: (state, action) => {
       state.items.unshift(action.payload)

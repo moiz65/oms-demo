@@ -71,7 +71,7 @@ export const DEFAULT_ABANDONED_CART_EMAIL_TEMPLATE = {
       id: 'footer-1',
       type: 'footer',
       enabled: true,
-      text: 'Studio 7Teas · 123 Main St · Open 11am–11pm',
+      text: 'Restaurant Name · 123 Main St · Open 11am–11pm',
     },
   ],
 }
@@ -131,6 +131,7 @@ export const DEFAULT_ORDER_UPDATE_EMAIL_TEMPLATE = {
       playStoreUrl: '',
     },
     { id: 'button-1', type: 'button', enabled: false, text: 'View our menu', url: '' },
+    { id: 'trackingButton-1', type: 'trackingButton', enabled: false, text: 'Track your order', url: '' },
     {
       id: 'websiteButton-1',
       type: 'websiteButton',
