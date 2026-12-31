@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import {
   Bike,
   LayoutDashboard,
@@ -18,6 +19,7 @@ import {
 import { useAppSelector } from '@/store/hooks'
 import { selectCurrentBranch, selectIsAllBranches, selectPendingOrders, selectAuth } from '@/store/selectors'
 import { NAV_CHILD_PERMISSIONS, NAV_PERMISSIONS, hasPermission } from '@/lib/permissions'
+import { fetchTrackingSettings } from '@/lib/api'
 import {
   Sidebar,
   SidebarContent,
@@ -191,8 +193,26 @@ export function AppSidebar() {
   const pendingCount = useAppSelector(selectPendingOrders).length
   const allMode = useAppSelector(selectIsAllBranches)
   const currentBranch = useAppSelector(selectCurrentBranch)
-  const { user } = useAppSelector(selectAuth)
+  const { token, user } = useAppSelector(selectAuth)
   const permissions = user?.permissions || []
+  const [brandName, setBrandName] = useState('Digious OMS')
+
+  useEffect(() => {
+    if (!token) return
+    let active = true
+    fetchTrackingSettings(token)
+      .then((settings) => {
+        if (!active) return
+        const name = settings?.restaurantName?.trim()
+        if (name) setBrandName(name)
+      })
+      .catch(() => {
+        // Keep default 'Bunmates' if fetching fails
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   const visibleNav = navItems
     .map((item) => {
@@ -221,7 +241,7 @@ export function AppSidebar() {
                   <UtensilsCrossed className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Bunmates</span>
+                  <span className="truncate font-semibold">{brandName}</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {allMode ? 'All locations' : currentBranch?.name || 'Restaurant Portal'}
                   </span>

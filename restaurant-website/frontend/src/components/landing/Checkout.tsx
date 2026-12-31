@@ -1147,9 +1147,9 @@ export function CheckoutPage({ items, onConfirm, isSubmitting = false, submitErr
                         <span className="shrink-0 tabular-nums">−{items[0]?.currency || "Rs "}{formatAmount(offerDiscount)}</span>
                       ) : null}
                     </div>
-                    {appliedOfferDetail ? (
+                    {/* {appliedOfferDetail ? (
                       <p className="text-xs text-muted-foreground">{appliedOfferDetail}</p>
-                    ) : null}
+                    ) : null} */}
                   </div>
                 ) : null}
                 {couponDiscount > 0 ? (
